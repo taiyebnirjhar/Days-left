@@ -14,26 +14,51 @@ import java.net.URL;
  * them (resumable) and says whether the voice may be used.
  */
 final class NaturalVoice {
-    static final String BASE = "https://huggingface.co/csukuangfj/vits-piper-en_US-lessac-medium/resolve/main/";
-    static final String[] FILES = {"tokens.txt", "en_US-lessac-medium.onnx"};
-    static final long[] SIZES = {921, 63201425};
-    static final long TOTAL;
-    static { long t = 0; for (long s : SIZES) t += s; TOTAL = t; }
+    /** One Piper voice: where it comes from, which espeak voice it was trained on, how big. */
+    static final class Voice {
+        final String id, label, desc, repo, name, espeak; final long onnxSize, tokSize;
+        Voice(String id, String label, String desc, String repo, String name, String espeak, long onnxSize, long tokSize) {
+            this.id = id; this.label = label; this.desc = desc; this.repo = repo; this.name = name; this.espeak = espeak; this.onnxSize = onnxSize; this.tokSize = tokSize;
+        }
+        String onnxFile() { return name + ".onnx"; }
+        long total() { return onnxSize + tokSize; }
+    }
+
+    static final Voice[] VOICES = {
+        new Voice("lessac", "Lessac", "American woman, clear", "vits-piper-en_US-lessac-medium", "en_US-lessac-medium", "en-us", 63201425, 921),
+        new Voice("hfc", "HFC Female", "American woman, warm", "vits-piper-en_US-hfc_female-medium", "en_US-hfc_female-medium", "en-us", 63201425, 954),
+        new Voice("ryan", "Ryan", "American man", "vits-piper-en_US-ryan-medium", "en_US-ryan-medium", "en-us", 63201425, 921),
+        new Voice("amy", "Amy", "American woman, soft", "vits-piper-en_US-amy-medium", "en_US-amy-medium", "en-us", 63201425, 921),
+        new Voice("jenny", "Jenny", "British woman", "vits-piper-en_GB-jenny_dioco-medium", "en_GB-jenny_dioco-medium", "en-gb-x-rp", 63201430, 921),
+        new Voice("alan", "Alan", "British man", "vits-piper-en_GB-alan-medium", "en_GB-alan-medium", "en-gb-x-rp", 63201430, 921),
+    };
 
     static volatile int dlPct = -1;          // -1 = not downloading
     static volatile boolean downloading;
+    static volatile String downloadingId = "";
     static volatile String error = "";
 
-    static File dir(Context c) {
+    static Voice byId(String id) { for (Voice v : VOICES) if (v.id.equals(id)) return v; return VOICES[0]; }
+
+    static Voice current(Context c) { return byId(Store.sp(c).getString("nvVoice", "lessac")); }
+
+    static void setCurrent(Context c, Voice v) { Store.sp(c).edit().putString("nvVoice", v.id).apply(); }
+
+    static File dir(Context c, Voice v) {
         File old = new File(c.getFilesDir(), "voice/supertonic");   // the slower voice of v3.60-3.61: not used any more
         if (old.isDirectory()) { File[] fs = old.listFiles(); if (fs != null) for (File f : fs) f.delete(); old.delete(); }
-        File d = new File(c.getFilesDir(), "voice/piper"); d.mkdirs(); return d;
+        File d = new File(c.getFilesDir(), v.id.equals("lessac") ? "voice/piper" : "voice/" + v.id); d.mkdirs(); return d;
     }
 
-    static boolean installed(Context c) {
-        for (int i = 0; i < FILES.length; i++) { File f = new File(dir(c), FILES[i]); if (!f.exists() || f.length() != SIZES[i]) return false; }
-        return true;
+    static File dir(Context c) { return dir(c, current(c)); }
+
+    static boolean installed(Context c, Voice v) {
+        File d = dir(c, v);
+        File a = new File(d, "tokens.txt"), b = new File(d, v.onnxFile());
+        return a.exists() && a.length() == v.tokSize && b.exists() && b.length() == v.onnxSize;
     }
+
+    static boolean installed(Context c) { return installed(c, current(c)); }
 
     /** Installed and no native crash recorded: the reader may use it. */
     static boolean usable(Context c) {
@@ -58,12 +83,17 @@ final class NaturalVoice {
     interface Progress { void on(int percent); }
 
     /** Blocking; call from a worker thread. Files already complete are kept; a dropped connection carries on where it stopped (6 tries per file). */
-    static void download(Context c, Progress pr, boolean[] cancel) throws Exception {
-        downloading = true; error = "";
+    static void download(Context c, Progress pr, boolean[] cancel) throws Exception { download(c, current(c), pr, cancel); }
+
+    static void download(Context c, Voice v, Progress pr, boolean[] cancel) throws Exception {
+        downloading = true; downloadingId = v.id; error = "";
+        final String[] FILES = {"tokens.txt", v.onnxFile()};
+        final long[] SIZES = {v.tokSize, v.onnxSize};
+        final long TOTAL = v.total();
         try {
             long done = 0;
             for (int i = 0; i < FILES.length; i++) {
-                File f = new File(dir(c), FILES[i]);
+                File f = new File(dir(c, v), FILES[i]);
                 if (f.exists() && f.length() == SIZES[i]) { done += SIZES[i]; continue; }
                 File tmp = new File(f.getPath() + ".part");
                 Exception last = null;
@@ -73,7 +103,7 @@ final class NaturalVoice {
                     try {
                         long have = tmp.exists() ? tmp.length() : 0;
                         if (have > SIZES[i]) { tmp.delete(); have = 0; }
-                        HttpURLConnection con = (HttpURLConnection) new URL(BASE + FILES[i]).openConnection();
+                        HttpURLConnection con = (HttpURLConnection) new URL("https://huggingface.co/csukuangfj/" + v.repo + "/resolve/main/" + FILES[i]).openConnection();
                         con.setConnectTimeout(15000); con.setReadTimeout(20000); con.setInstanceFollowRedirects(true);
                         if (have > 0) con.setRequestProperty("Range", "bytes=" + have + "-");
                         int code = con.getResponseCode();
@@ -108,17 +138,18 @@ final class NaturalVoice {
     }
 
     /** Starts the download on its own thread; the Settings row polls dlPct / downloading / error. */
-    static boolean[] startDownload(Context c) {
+    static boolean[] startDownload(Context c) { return startDownload(c, current(c)); }
+
+    static boolean[] startDownload(Context c, final Voice v) {
         final Context app = c.getApplicationContext();
         final boolean[] cancel = new boolean[1];
         if (downloading) return cancel;
         dlPct = 0; error = ""; downloading = true;
         new Thread(() -> {
             try {
-                download(app, null, cancel);
+                download(app, v, null, cancel);
                 reset(app);
-                Store.setFlag(app, "nvOn", true);
-                Dbg.i("Voice", "natural voice downloaded");
+                Dbg.i("Voice", "natural voice downloaded: " + v.id);
             } catch (Exception e) {
                 if (!"cancelled".equals(e.getMessage())) { error = "Couldn't download the voice. Check the internet and try again."; Dbg.e("Voice", "download failed", e); }
             } finally { downloading = false; dlPct = -1; }
@@ -126,8 +157,8 @@ final class NaturalVoice {
         return cancel;
     }
 
-    static void delete(Context c) {
-        File[] fs = dir(c).listFiles();
+    static void delete(Context c, Voice v) {
+        File[] fs = dir(c, v).listFiles();
         if (fs != null) for (File f : fs) f.delete();
     }
 }

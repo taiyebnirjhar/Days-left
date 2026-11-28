@@ -16,7 +16,7 @@ final class Espeak {
 
     static native boolean nInit(String dataDir, String voice);
 
-    static native int[][] nPhonemize(String text);
+    static native int[][] nPhonemize(String text, String voice);
 
     static synchronized boolean init(Context c) {
         if (inited) return true;
@@ -43,8 +43,8 @@ final class Espeak {
     }
 
     /** One int[] per sentence: the codepoints of its IPA phonemes. Empty on failure. */
-    static int[][] phonemize(String text) {
-        try { int[][] r = nPhonemize(text); return r == null ? new int[0][] : r; } catch (Throwable e) { Dbg.e("Voice", "phonemize failed", e); return new int[0][]; }
+    static int[][] phonemize(String text, String voice) {
+        try { int[][] r = nPhonemize(text, voice); return r == null ? new int[0][] : r; } catch (Throwable e) { Dbg.e("Voice", "phonemize failed", e); return new int[0][]; }
     }
 
     private static String readStamp(File f) { try { return new String(java.nio.file.Files.readAllBytes(f.toPath())); } catch (Exception e) { return ""; } }

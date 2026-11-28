@@ -30,7 +30,8 @@ import java.util.concurrent.TimeUnit;
  */
 final class NeuralSpeaker implements Narrator {
     private static final int AHEAD = 6, CACHE = 48;
-    private static final float BASE_PACE = 0.86f;   // length scale ~1.16: about 2.6 words/s, a calm audiobook pace
+    static final float BASE_PACE_PUBLIC = 0.80f;
+    private static final float BASE_PACE = BASE_PACE_PUBLIC;   // length scale 1.25: about 2.6 words/s before the pauses, a calm audiobook pace
     private static final double START_LEAD_S = 6, RESUME_LEAD_S = 10;   // seconds of speech that must be ready before (re)starting
 
     private static final class Chunk {
@@ -43,6 +44,7 @@ final class NeuralSpeaker implements Narrator {
     private Narrator.Listener lis;
     private volatile boolean ready, failed, playing, dead;
     private OfflineTts tts;
+    private final NaturalVoice.Voice voice;
     private int sr = 22050;
     private BookIndex bi;
     private String[] tok;
@@ -50,9 +52,12 @@ final class NeuralSpeaker implements Narrator {
     private volatile int pos = -1;
     private volatile int gen;
     private final Object synthLock = new Object();
-    private final Map<Integer, short[]> cache = new LinkedHashMap<Integer, short[]>(64, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<Integer, short[]> e) { return size() > CACHE; }
+    private final Map<Long, short[]> cache = new LinkedHashMap<Long, short[]>(64, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Long, short[]> e) { return size() > CACHE; }
     };
+
+    /** A sentence made at one reading speed is not the same sound as at another. */
+    private long key(int from) { return from * 1000L + Math.round(rate * 100); }
     private AudioTrack track;
     private volatile boolean firstDone;
     private volatile Thread prodThread;
@@ -61,19 +66,20 @@ final class NeuralSpeaker implements Narrator {
     NeuralSpeaker(Context c, Narrator.Listener l) {
         app = c.getApplicationContext();
         lis = l;
+        voice = NaturalVoice.current(app);
         new Thread(() -> {
             try {
                 if (!Espeak.init(app)) throw new IllegalStateException("espeak did not start");
                 Store.sp(app).edit().putBoolean("nvLoading", true).commit();   // cleared after the first sentence worked: if the app dies inside the library it is still set next time
-                File d = NaturalVoice.dir(app);
+                File d = NaturalVoice.dir(app, voice);
                 OfflineTtsVitsModelConfig vits = OfflineTtsVitsModelConfig.builder()
-                        .setModel(new File(d, "en_US-lessac-medium.onnx").getPath())
+                        .setModel(new File(d, voice.onnxFile()).getPath())
                         .setTokens(new File(d, "tokens.txt").getPath()).build();
                 OfflineTtsModelConfig mc = OfflineTtsModelConfig.builder().setVits(vits).setNumThreads(3).setProvider("cpu").build();
                 long t0 = System.currentTimeMillis();
                 tts = new OfflineTts(OfflineTtsConfig.builder().setModel(mc).build());
                 sr = tts.getSampleRate();
-                Dbg.i("Voice", "natural voice loaded in " + (System.currentTimeMillis() - t0) + " ms, " + sr + " Hz");
+                Dbg.i("Voice", "natural voice " + voice.id + " loaded in " + (System.currentTimeMillis() - t0) + " ms, " + sr + " Hz");
                 ready = true;
             } catch (Throwable e) {
                 Store.sp(app).edit().putBoolean("nvLoading", false).commit();
@@ -88,7 +94,13 @@ final class NeuralSpeaker implements Narrator {
     @Override public boolean failed() { return failed; }
     @Override public boolean playing() { return playing; }
     @Override public int position() { return pos; }
-    @Override public void setRate(float r) { rate = r; }
+    @Override public void setRate(float r) {
+        if (Math.abs(r - rate) < 0.001f) return;
+        rate = r;
+        // the speed meter must be heard at once: drop what was made at the old speed and start this sentence again
+        if (playing && pos >= 0 && !dead) { final int at = pos; main.post(() -> { if (playing && !dead) playFrom(at); }); }
+        else if (ready && !dead && pos >= 0) prepareAhead(pos);
+    }
     boolean buffering() { return buffering; }
 
     @Override public void setBook(BookIndex b, int itemId) {
@@ -123,14 +135,14 @@ final class NeuralSpeaker implements Narrator {
                     String text = textOf(from, to);
                     if (text == null) continue;
                     short[] pcm;
-                    synchronized (cache) { pcm = cache.get(from); }
+                    synchronized (cache) { pcm = cache.get(key(from)); }
                     if (pcm == null) {
                         synchronized (synthLock) {
                             if (g != gen || playing || dead) return;
                             pcm = synth(text);
                         }
                         if (pcm == null) return;
-                        synchronized (cache) { cache.put(from, pcm); }
+                        synchronized (cache) { cache.put(key(from), pcm); }
                     }
                     have += pcm.length / (double) sr;
                 }
@@ -161,14 +173,14 @@ final class NeuralSpeaker implements Narrator {
                     String text = textOf(from, to);
                     if (text == null) continue;
                     short[] pcm;
-                    synchronized (cache) { pcm = cache.get(from); }
+                    synchronized (cache) { pcm = cache.get(key(from)); }
                     if (pcm == null) {
                         synchronized (synthLock) {
                             if (g != gen) return;
                             pcm = synth(text);
                         }
                         if (pcm == null) { if (g == gen) { failed = true; main.post(this::notifyState); } return; }
-                        synchronized (cache) { cache.put(from, pcm); }
+                        synchronized (cache) { cache.put(key(from), pcm); }
                     }
                     while (g == gen && !q.offer(new Chunk(from, to, pcm), 200, TimeUnit.MILLISECONDS)) { /* wait for room */ }
                 }
@@ -264,11 +276,11 @@ final class NeuralSpeaker implements Narrator {
         OfflineTts t = tts;
         if (t == null) return null;
         long t0 = System.currentTimeMillis();
-        int[][] ph = Espeak.phonemize(text);
+        int[][] ph = Espeak.phonemize(text, voice.espeak);
         if (ph.length == 0) return new short[0];
         GenerationConfig cfg = new GenerationConfig();
         cfg.setSid(0);
-        cfg.setSpeed(Math.max(0.55f, Math.min(2.2f, BASE_PACE * rate)));   // 1x is a calm reading pace (the voice's own pace is brisk)
+        cfg.setSpeed(Math.max(0.55f, Math.min(2.2f, BASE_PACE * rate * prosody(text))));   // 1x is a calm reading pace (the voice's own pace is brisk)
         cfg.setSilenceScale(1f);                                          // sherpa shrinks silences to 20% by default: that removed the pauses at commas
         cfg.setPhonemeCodepoints(ph);
         GeneratedAudio a = t.generateWithConfig("", cfg);
@@ -284,15 +296,28 @@ final class NeuralSpeaker implements Narrator {
         return out;
     }
 
+    /** A little life: lively exclamations and dialogue, a slower, more deliberate heading. */
+    private static float prosody(String text) {
+        int e = text.length();
+        while (e > 0 && "\"'”’)]»*".indexOf(text.charAt(e - 1)) >= 0) e--;
+        char last = e > 0 ? text.charAt(e - 1) : '.';
+        boolean quote = !text.isEmpty() && "\"“‘".indexOf(text.charAt(0)) >= 0;
+        int words = text.split("\\s+").length;
+        if (last == '!') return 1.06f;
+        if (quote) return 1.03f;
+        if (".?!…:;".indexOf(last) < 0 && words <= 8) return 0.92f;   // a heading
+        return 1f;
+    }
+
     /** Seconds of silence after a sentence, from how it ends. */
     private static double pauseAfter(String text) {
         int e = text.length();
         while (e > 0 && "\"'”’)]»*".indexOf(text.charAt(e - 1)) >= 0) e--;
         char c = e > 0 ? text.charAt(e - 1) : '.';
-        if (c == '?' || c == '!') return 0.50;
-        if (c == ':' || c == ';') return 0.45;
-        if (c == '.' || c == '…') return 0.42;
-        return 0.30;   // a heading or a line without punctuation
+        if (c == '?' || c == '!') return 0.60;
+        if (c == ':' || c == ';') return 0.55;
+        if (c == '.' || c == '…') return 0.50;
+        return 0.80;   // a heading or a line without punctuation: a longer breath after it
     }
 
     private String textOf(int from, int to) {

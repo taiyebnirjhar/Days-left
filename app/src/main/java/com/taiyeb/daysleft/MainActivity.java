@@ -1096,38 +1096,70 @@ public class MainActivity extends Activity {
     }
 
     // ====================== in-app update ======================
-    /** The natural reading voice: download once (about 63 MB). Read aloud uses only this voice. */
+    /** The natural reading voice: pick one of a few Piper voices (63 MB each, downloaded when picked) and hear a sample. Read aloud uses only this voice. */
     LinearLayout voiceRow() {
-        LinearLayout r = row("Natural voice", " ", null, null);
+        LinearLayout r = row("Natural voice", " ", null, v -> showVoices());
         TextView sub = (TextView) ((LinearLayout) r.getChildAt(0)).getChildAt(1);
-        boolean[][] cancel = {null};
-        Runnable[] draw = new Runnable[1];
-        draw[0] = () -> {
-            if (NaturalVoice.downloading) sub.setText("Downloading… " + Math.max(0, NaturalVoice.dlPct) + "%. Tap to stop");
-            else if (!NaturalVoice.installed(this)) sub.setText(NaturalVoice.error.isEmpty() ? "Needed for Read aloud. 63 MB, downloaded once" : NaturalVoice.error);
-            else if (Store.flag(this, "nvCrashed", false)) sub.setText("It stopped working on this phone. Tap to try again");
-            else sub.setText("Installed. Every book that is read aloud uses it");
-        };
-        r.setOnClickListener(v -> {
-            if (NaturalVoice.downloading) { if (cancel[0] != null) cancel[0][0] = true; draw[0].run(); return; }
-            if (!NaturalVoice.installed(this)) { cancel[0] = NaturalVoice.startDownload(this); draw[0].run(); return; }
-            if (Store.flag(this, "nvCrashed", false)) NaturalVoice.reset(this);
-            draw[0].run();
-        });
-        draw[0].run();
-        Runnable poll = new Runnable() {
-            @Override public void run() {
-                if (screen != 2 || sub.getParent() == null) return;
-                draw[0].run();
-                if (NaturalVoice.downloading) h.postDelayed(this, 500);
-            }
-        };
-        h.postDelayed(poll, 500);
-        r.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) { if (NaturalVoice.downloading) h.postDelayed(poll, 500); }
-            @Override public void onViewDetachedFromWindow(View v) {}
-        });
+        NaturalVoice.Voice cur = NaturalVoice.current(this);
+        sub.setText(NaturalVoice.installed(this) ? cur.label + " · " + cur.desc + ". Tap to change" : "Needed for Read aloud. Tap to choose a voice (63 MB each)");
         return r;
+    }
+
+    void showVoices() {
+        LinearLayout b = col();
+        TextView hint = tv("Tap a voice to hear it. The first time it is downloaded (63 MB).", 13, SUB, false);
+        b.addView(hint, lp(-1, -2, 4, 0, 0, 10));
+        final java.util.List<Runnable> redraw = new java.util.ArrayList<>();
+        final Dialog[] dlg = new Dialog[1];
+        final boolean[][] cancel = {null};
+        for (NaturalVoice.Voice v : NaturalVoice.VOICES) {
+            TextView mark = tv("", 14, ACC[0], true);
+            LinearLayout row = row(v.label, v.desc, mark, null);
+            row.setBackground(rr(CARD2, 18));
+            TextView vsub = (TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(1);
+            Runnable draw = () -> {
+                boolean mine = NaturalVoice.downloading && NaturalVoice.downloadingId.equals(v.id);
+                boolean inst = NaturalVoice.installed(this, v);
+                boolean sel = NaturalVoice.current(this).id.equals(v.id) && inst;
+                mark.setText(mine ? Math.max(0, NaturalVoice.dlPct) + "%" : sel ? "In use" : inst ? "Use" : "Get");
+                vsub.setText(mine ? "Downloading… tap to stop" : v.desc);
+            };
+            redraw.add(draw);
+            row.setOnClickListener(x -> {
+                if (NaturalVoice.downloading) {
+                    if (NaturalVoice.downloadingId.equals(v.id) && cancel[0] != null) cancel[0][0] = true;
+                    return;
+                }
+                if (NaturalVoice.installed(this, v)) {
+                    NaturalVoice.setCurrent(this, v);
+                    VoicePreview.stop();
+                    VoicePreview.play(this, v, problem -> runOnUiThread(() -> { if (problem != null) Toast.makeText(this, problem, Toast.LENGTH_SHORT).show(); }));
+                    Toast.makeText(this, v.label + ": playing a sample…", Toast.LENGTH_SHORT).show();
+                    for (Runnable d : redraw) d.run();
+                    if (screen == 2) showSettings();
+                } else {
+                    cancel[0] = NaturalVoice.startDownload(this, v);
+                    for (Runnable d : redraw) d.run();
+                    h.postDelayed(new Runnable() {
+                        @Override public void run() {
+                            if (dlg[0] == null || !dlg[0].isShowing()) return;
+                            for (Runnable d : redraw) d.run();
+                            if (NaturalVoice.downloading) h.postDelayed(this, 500);
+                            else if (NaturalVoice.installed(MainActivity.this, v)) {
+                                NaturalVoice.setCurrent(MainActivity.this, v);
+                                VoicePreview.play(MainActivity.this, v, problem -> {});
+                                if (screen == 2) showSettings();
+                            }
+                        }
+                    }, 500);
+                }
+            });
+            draw.run();
+            b.addView(row, lp(-1, -2, 0, 0, 0, 8));
+        }
+        dlg[0] = sheet("Natural voice", b);
+        dlg[0].setOnDismissListener(x -> VoicePreview.stop());
+        dlg[0].show();
     }
 
     LinearLayout updateRow() {

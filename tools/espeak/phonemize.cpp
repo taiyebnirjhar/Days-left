@@ -14,6 +14,7 @@ static const int CLAUSE_SEMICOLON = 30 | CLAUSE_INTONATION_COMMA | CLAUSE_TYPE_C
 
 static std::mutex g_mu;
 static bool g_ok = false;
+static std::string g_voice;
 
 bool piper_init(const char *dataDir, const char *voice) {
     std::lock_guard<std::mutex> lk(g_mu);
@@ -21,6 +22,7 @@ bool piper_init(const char *dataDir, const char *voice) {
     int r = espeak_Initialize(AUDIO_OUTPUT_SYNCHRONOUS, 0, dataDir, 0);
     if (r < 0) return false;
     if (espeak_SetVoiceByName(voice) != EE_OK) return false;
+    g_voice = voice;
     g_ok = true;
     return true;
 }
@@ -39,10 +41,14 @@ static void append_utf8(const std::string &s, std::vector<int> &out) {
     }
 }
 
-std::vector<std::vector<int>> piper_phonemize(const std::string &text) {
+std::vector<std::vector<int>> piper_phonemize(const std::string &text, const std::string &voice) {
     std::lock_guard<std::mutex> lk(g_mu);
     std::vector<std::vector<int>> sentences;
     if (!g_ok) return sentences;
+    if (!voice.empty() && voice != g_voice) {   // each Piper voice was trained on one espeak voice (en-us, en-gb-x-rp)
+        if (espeak_SetVoiceByName(voice.c_str()) != EE_OK) return sentences;
+        g_voice = voice;
+    }
     std::vector<int> cur;
     const char *p = text.c_str();
     while (p != nullptr && *p) {

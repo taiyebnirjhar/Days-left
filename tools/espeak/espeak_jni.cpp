@@ -14,10 +14,12 @@ JNIEXPORT jboolean JNICALL Java_com_taiyeb_daysleft_Espeak_nInit(JNIEnv *env, jc
 }
 
 // returns one int[] per sentence: the codepoints of its IPA phonemes (punctuation put back as piper-phonemize does)
-JNIEXPORT jobjectArray JNICALL Java_com_taiyeb_daysleft_Espeak_nPhonemize(JNIEnv *env, jclass, jstring text) {
+JNIEXPORT jobjectArray JNICALL Java_com_taiyeb_daysleft_Espeak_nPhonemize(JNIEnv *env, jclass, jstring text, jstring voice) {
     const char *t = env->GetStringUTFChars(text, nullptr);
-    auto sentences = piper_phonemize(t);
+    const char *v = env->GetStringUTFChars(voice, nullptr);
+    auto sentences = piper_phonemize(t, v);
     env->ReleaseStringUTFChars(text, t);
+    env->ReleaseStringUTFChars(voice, v);
     jclass ic = env->FindClass("[I");
     jobjectArray out = env->NewObjectArray((jsize) sentences.size(), ic, nullptr);
     for (size_t i = 0; i < sentences.size(); i++) {
