@@ -11,4 +11,6 @@ javac -cp "$OUT:$AJ" -d "$OUT" $SRC/Highlight.java $SRC/MarkerTrack.java tests/h
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.MarkerCheck
 javac -cp "$OUT:$AJ" -d "$OUT" $SRC/Timeline.java tests/host/TimelineCheck.java
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.TimelineCheck
+javac -cp "$OUT:$AJ" -d "$OUT" $SRC/SpeechText.java tests/host/SpeechTextCheck.java
+java -cp "$OUT:$AJ" com.taiyeb.daysleft.SpeechTextCheck
 python3 tests/host/check_services.py

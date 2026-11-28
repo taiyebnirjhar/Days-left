@@ -333,7 +333,8 @@ final class NeuralSpeaker implements Narrator {
             sb.append(t);
         }
         if (letters < 2) return null;   // page numbers and lone figures: nothing to read
-        return sb.toString().trim();
+        String clean = SpeechText.clean(sb.toString());
+        return clean.isEmpty() ? null : clean;
     }
 
     private void stopWorkers() {
