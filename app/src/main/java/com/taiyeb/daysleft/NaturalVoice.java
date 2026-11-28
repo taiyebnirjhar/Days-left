@@ -25,6 +25,8 @@ final class NaturalVoice {
     }
 
     static final Voice[] VOICES = {
+        new Voice("miro", "Miro", "American man, deep, high quality", "vits-piper-en_US-miro-high", "en_US-miro-high", "en-us", 63153781, 954),
+        new Voice("miroGB", "Miro UK", "British man, deep, high quality", "vits-piper-en_GB-miro-high", "en_GB-miro-high", "en-gb-x-rp", 63153791, 954),
         new Voice("joe", "Joe", "American man, deep, documentary", "vits-piper-en_US-joe-medium", "en_US-joe-medium", "en-us", 63201425, 899),
         new Voice("norman", "Norman", "American man, deep, steady", "vits-piper-en_US-norman-medium", "en_US-norman-medium", "en-us", 63531507, 940),
         new Voice("kusal", "Kusal", "American man, warm", "vits-piper-en_US-kusal-medium", "en_US-kusal-medium", "en-us", 63201425, 921),
@@ -44,16 +46,14 @@ final class NaturalVoice {
     static Voice byId(String id) { for (Voice v : VOICES) if (v.id.equals(id)) return v; return VOICES[0]; }
 
     /**
-     * The picked voice. Never picked: the deep documentary voice (Joe) if it is on the phone, else whichever voice is installed (the
-     * first versions only offered Lessac), else Joe (it is fetched the first time Read aloud is turned on).
+     * The picked voice. Never picked: the first installed voice in the list (Miro, the deep high-quality one, comes first; the first
+     * versions only offered Lessac), else Miro (it is fetched the first time Read aloud is turned on).
      */
     static Voice current(Context c) {
         String saved = Store.sp(c).getString("nvVoice", "");
         if (!saved.isEmpty()) return byId(saved);
-        Voice joe = VOICES[0];
-        if (installed(c, joe)) return joe;
         for (Voice v : VOICES) if (installed(c, v)) return v;
-        return joe;
+        return VOICES[0];
     }
 
     static void setCurrent(Context c, Voice v) { Store.sp(c).edit().putString("nvVoice", v.id).apply(); }
