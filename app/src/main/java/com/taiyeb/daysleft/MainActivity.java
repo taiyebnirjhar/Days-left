@@ -1096,7 +1096,7 @@ public class MainActivity extends Activity {
     }
 
     // ====================== in-app update ======================
-    /** The natural reading voice: download once (about 145 MB), then on/off. Books the phone reads aloud use it when it is on. */
+    /** The natural reading voice: download once (about 63 MB). Read aloud uses only this voice. */
     LinearLayout voiceRow() {
         LinearLayout r = row("Natural voice", " ", null, null);
         TextView sub = (TextView) ((LinearLayout) r.getChildAt(0)).getChildAt(1);
@@ -1104,15 +1104,14 @@ public class MainActivity extends Activity {
         Runnable[] draw = new Runnable[1];
         draw[0] = () -> {
             if (NaturalVoice.downloading) sub.setText("Downloading… " + Math.max(0, NaturalVoice.dlPct) + "%. Tap to stop");
-            else if (!NaturalVoice.installed(this)) sub.setText(NaturalVoice.error.isEmpty() ? "A natural voice for books the phone reads aloud. 145 MB, downloaded once" : NaturalVoice.error);
-            else if (Store.flag(this, "nvCrashed", false) || Store.flag(this, "nvSlow", false)) sub.setText("Off: it did not work well on this phone. Tap to try again");
-            else sub.setText(Store.flag(this, "nvOn", true) ? "On. Used when the phone reads a book aloud. Tap to switch off" : "Off. The phone's own voice is used. Tap to switch on");
+            else if (!NaturalVoice.installed(this)) sub.setText(NaturalVoice.error.isEmpty() ? "Needed for Read aloud. 63 MB, downloaded once" : NaturalVoice.error);
+            else if (Store.flag(this, "nvCrashed", false)) sub.setText("It stopped working on this phone. Tap to try again");
+            else sub.setText("Installed. Every book that is read aloud uses it");
         };
         r.setOnClickListener(v -> {
             if (NaturalVoice.downloading) { if (cancel[0] != null) cancel[0][0] = true; draw[0].run(); return; }
             if (!NaturalVoice.installed(this)) { cancel[0] = NaturalVoice.startDownload(this); draw[0].run(); return; }
-            if (Store.flag(this, "nvCrashed", false) || Store.flag(this, "nvSlow", false)) { NaturalVoice.reset(this); Store.setFlag(this, "nvOn", true); }
-            else Store.setFlag(this, "nvOn", !Store.flag(this, "nvOn", true));
+            if (Store.flag(this, "nvCrashed", false)) NaturalVoice.reset(this);
             draw[0].run();
         });
         draw[0].run();

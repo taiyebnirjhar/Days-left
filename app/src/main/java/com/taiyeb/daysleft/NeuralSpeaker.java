@@ -12,25 +12,25 @@ import com.k2fsa.sherpa.onnx.GenerationConfig;
 import com.k2fsa.sherpa.onnx.OfflineTts;
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig;
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig;
-import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig;
 
 import java.io.File;
 import java.util.ArrayDeque;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The natural voice. One sentence at a time is turned into sound by Supertonic (sherpa-onnx), a few sentences ahead of what is playing, and
- * streamed to an AudioTrack. Which sentence is audible is read from the track's playback position, so the marker follows the real voice.
- * If synthesis cannot keep ahead of playback on this phone (the listener hears gaps), it reports onSlow and the player falls back to the
- * phone's own voice.
+ * The natural voice (Piper, via sherpa-onnx; phonemes from espeak-ng). One sentence at a time is turned into sound, several sentences ahead of
+ * what is playing, and streamed to an AudioTrack. Which sentence is audible is read from the track's playback position, so the marker follows
+ * the real voice. Playback starts once there is a short lead, and if the voice ever falls behind it pauses softly ("Preparing the voice") and
+ * carries on by itself: the phone's robotic voice is never used. While idle the first sentences after the playhead are made in advance, so Play
+ * is usually instant.
  */
 final class NeuralSpeaker implements Narrator {
-    private static final int AHEAD = 3, CACHE = 10;
-    private static final float BASE_SPEED = 1.15f;   // Supertonic's natural pace is slow for reading a book
+    private static final int AHEAD = 6, CACHE = 48;
+    private static final double START_LEAD_S = 6, RESUME_LEAD_S = 10;   // seconds of speech that must be ready before (re)starting
 
     private static final class Chunk {
         final int from, to; final short[] pcm;
@@ -42,37 +42,33 @@ final class NeuralSpeaker implements Narrator {
     private Narrator.Listener lis;
     private volatile boolean ready, failed, playing, dead;
     private OfflineTts tts;
-    private int sr = 44100;
+    private int sr = 22050;
     private BookIndex bi;
     private String[] tok;
     private volatile float rate = 1f;
     private volatile int pos = -1;
     private volatile int gen;
-    private final Map<Integer, short[]> cache = new LinkedHashMap<Integer, short[]>(16, 0.75f, true) {
+    private final Object synthLock = new Object();
+    private final Map<Integer, short[]> cache = new LinkedHashMap<Integer, short[]>(64, 0.75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<Integer, short[]> e) { return size() > CACHE; }
     };
     private AudioTrack track;
-    private final int sid;
     private volatile boolean firstDone;
     private volatile Thread prodThread;
+    private volatile boolean buffering;
 
     NeuralSpeaker(Context c, Narrator.Listener l) {
         app = c.getApplicationContext();
         lis = l;
-        sid = Math.max(0, Math.min(9, Store.num(app, "nvSid", 0)));
         new Thread(() -> {
             try {
+                if (!Espeak.init(app)) throw new IllegalStateException("espeak did not start");
                 Store.sp(app).edit().putBoolean("nvLoading", true).commit();   // cleared after the first sentence worked: if the app dies inside the library it is still set next time
                 File d = NaturalVoice.dir(app);
-                OfflineTtsSupertonicModelConfig sc = OfflineTtsSupertonicModelConfig.builder()
-                        .setDurationPredictor(new File(d, "duration_predictor.int8.onnx").getPath())
-                        .setTextEncoder(new File(d, "text_encoder.int8.onnx").getPath())
-                        .setVectorEstimator(new File(d, "vector_estimator.int8.onnx").getPath())
-                        .setVocoder(new File(d, "vocoder.int8.onnx").getPath())
-                        .setTtsJson(new File(d, "tts.json").getPath())
-                        .setUnicodeIndexer(new File(d, "unicode_indexer.bin").getPath())
-                        .setVoiceStyle(new File(d, "voice.bin").getPath()).build();
-                OfflineTtsModelConfig mc = OfflineTtsModelConfig.builder().setSupertonic(sc).setNumThreads(4).setProvider("cpu").build();
+                OfflineTtsVitsModelConfig vits = OfflineTtsVitsModelConfig.builder()
+                        .setModel(new File(d, "en_US-lessac-medium.onnx").getPath())
+                        .setTokens(new File(d, "tokens.txt").getPath()).build();
+                OfflineTtsModelConfig mc = OfflineTtsModelConfig.builder().setVits(vits).setNumThreads(3).setProvider("cpu").build();
                 long t0 = System.currentTimeMillis();
                 tts = new OfflineTts(OfflineTtsConfig.builder().setModel(mc).build());
                 sr = tts.getSampleRate();
@@ -92,6 +88,7 @@ final class NeuralSpeaker implements Narrator {
     @Override public boolean playing() { return playing; }
     @Override public int position() { return pos; }
     @Override public void setRate(float r) { rate = r; }
+    boolean buffering() { return buffering; }
 
     @Override public void setBook(BookIndex b, int itemId) {
         bi = b;
@@ -103,6 +100,45 @@ final class NeuralSpeaker implements Narrator {
 
     private void notifyState() { Narrator.Listener l = lis; if (l != null) l.onState(); }
 
+    private void setBuffering(boolean on) {
+        if (buffering == on) return;
+        buffering = on;
+        main.post(this::notifyState);
+    }
+
+    /** Idle time: make the first sentences after this place ahead of Play, so pressing Play starts at once. */
+    void prepareAhead(final int word) {
+        if (!ready || bi == null || dead) return;
+        final int g = gen;
+        final int start = bi.sentenceAround(Math.max(0, Math.min(bi.count() - 1, word)))[0];
+        Thread t = new Thread(() -> {
+            try {
+                int cursor = start;
+                double have = 0;
+                while (g == gen && !playing && !dead && have < 20 && cursor < bi.count()) {
+                    int[] s = bi.sentenceAround(cursor);
+                    int from = Math.max(s[0], cursor), to = s[1];
+                    cursor = to + 1;
+                    String text = textOf(from, to);
+                    if (text == null) continue;
+                    short[] pcm;
+                    synchronized (cache) { pcm = cache.get(from); }
+                    if (pcm == null) {
+                        synchronized (synthLock) {
+                            if (g != gen || playing || dead) return;
+                            pcm = synth(text);
+                        }
+                        if (pcm == null) return;
+                        synchronized (cache) { cache.put(from, pcm); }
+                    }
+                    have += pcm.length / (double) sr;
+                }
+            } catch (Throwable e) { Dbg.e("Voice", "preparing ahead failed", e); }
+        }, "voice-ahead");
+        t.setPriority(Thread.MIN_PRIORITY + 1);
+        t.start();
+    }
+
     @Override public void playFrom(int word) {
         if (!ready || bi == null || dead) return;
         stopWorkers();
@@ -113,7 +149,7 @@ final class NeuralSpeaker implements Narrator {
         notifyState();
         final LinkedBlockingQueue<Chunk> q = new LinkedBlockingQueue<>(AHEAD);
         final Chunk END = new Chunk(-1, -1, new short[0]);
-        // producer: synthesis, a few sentences ahead
+        // producer: synthesis, several sentences ahead
         Thread prod = new Thread(() -> {
             try {
                 int cursor = start;
@@ -126,7 +162,10 @@ final class NeuralSpeaker implements Narrator {
                     short[] pcm;
                     synchronized (cache) { pcm = cache.get(from); }
                     if (pcm == null) {
-                        pcm = synth(text);
+                        synchronized (synthLock) {
+                            if (g != gen) return;
+                            pcm = synth(text);
+                        }
                         if (pcm == null) { if (g == gen) { failed = true; main.post(this::notifyState); } return; }
                         synchronized (cache) { cache.put(from, pcm); }
                     }
@@ -143,7 +182,6 @@ final class NeuralSpeaker implements Narrator {
             AudioTrack tr = null;
             final ArrayDeque<long[]> marks = new ArrayDeque<>();   // {startFrame, from, to}
             long written = 0;
-            int slowRun = 0;
             try {
                 int minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
                 tr = new AudioTrack.Builder()
@@ -152,7 +190,6 @@ final class NeuralSpeaker implements Narrator {
                         .setBufferSizeInBytes(Math.max(minBuf, sr * 2))   // 1 s
                         .setTransferMode(AudioTrack.MODE_STREAM).build();
                 synchronized (this) { track = tr; }
-                tr.play();
                 final AudioTrack ft = tr;
                 // marker clock: the sentence whose first frame has been played is the one being heard
                 main.post(new Runnable() {
@@ -172,16 +209,33 @@ final class NeuralSpeaker implements Narrator {
                         main.postDelayed(this, 40);
                     }
                 });
+                boolean started = false;
                 while (g == gen) {
-                    long w0 = System.currentTimeMillis();
+                    // a lead before (re)starting: START_LEAD_S the first time, RESUME_LEAD_S after the voice fell behind
+                    long head = ft.getPlaybackHeadPosition() & 0xFFFFFFFFL;
+                    boolean dry = started && head >= written;
+                    if (!started || dry) {
+                        double need = started ? RESUME_LEAD_S : START_LEAD_S;
+                        if (dry) ft.pause();
+                        long w0 = System.currentTimeMillis();
+                        setBuffering(true);
+                        double lead = 0; boolean ended = false;
+                        // wait until enough speech is queued (or the book ends)
+                        while (g == gen) {
+                            lead = 0;
+                            for (Chunk k : q) lead += k.pcm.length / (double) sr;
+                            if (lead >= need || q.contains(END) || System.currentTimeMillis() - w0 > 120000) break;
+                            Thread.sleep(100);
+                        }
+                        setBuffering(false);
+                        if (g != gen) break;
+                        if (dry) Dbg.i("Voice", "waited " + (System.currentTimeMillis() - w0) + " ms for the voice to get ahead");
+                        ft.play();
+                        started = true;
+                    }
                     Chunk ch = q.poll(300, TimeUnit.MILLISECONDS);
-                    if (ch == null) continue;   // nothing ready yet: a gap is judged when the next sentence arrives
+                    if (ch == null) continue;
                     if (ch == END) break;
-                    long waitedMs = System.currentTimeMillis() - w0;
-                    long headNow = ft.getPlaybackHeadPosition() & 0xFFFFFFFFL;
-                    boolean dry = written > 0 && headNow >= written;   // everything written was already played: the listener heard silence
-                    if (dry) slowRun++; else if (waitedMs < 200) slowRun = 0;
-                    if (slowRun >= 3 && g == gen) { Narrator.Listener l = lis; if (l != null) main.post(l::onSlow); return; }
                     synchronized (marks) { marks.addLast(new long[]{written, ch.from, ch.to}); }
                     int off = 0;
                     while (off < ch.pcm.length && g == gen) { int n = ft.write(ch.pcm, off, ch.pcm.length - off); if (n < 0) throw new IllegalStateException("AudioTrack " + n); off += n; }
@@ -195,6 +249,7 @@ final class NeuralSpeaker implements Narrator {
                 Dbg.e("Voice", "playback failed", e);
                 if (g == gen) { failed = true; main.post(this::notifyState); }
             } finally {
+                setBuffering(false);
                 try { if (tr != null) { tr.stop(); tr.release(); } } catch (Throwable ignored) {}
                 synchronized (NeuralSpeaker.this) { if (track == tr) track = null; }
             }
@@ -208,21 +263,20 @@ final class NeuralSpeaker implements Narrator {
         OfflineTts t = tts;
         if (t == null) return null;
         long t0 = System.currentTimeMillis();
+        int[][] ph = Espeak.phonemize(text);
+        if (ph.length == 0) return new short[0];
         GenerationConfig cfg = new GenerationConfig();
-        cfg.setSid(sid);
-        cfg.setSpeed(Math.max(0.7f, Math.min(2.4f, BASE_SPEED * rate)));
-        cfg.setNumSteps(5);
-        Map<String, String> ex = new HashMap<>();
-        ex.put("lang", "en");
-        cfg.setExtra(ex);
-        GeneratedAudio a = t.generateWithConfig(text, cfg);
+        cfg.setSid(0);
+        cfg.setSpeed(Math.max(0.6f, Math.min(2.2f, rate)));
+        cfg.setPhonemeCodepoints(ph);
+        GeneratedAudio a = t.generateWithConfig("", cfg);
         float[] f = a == null ? null : a.getSamples();
         if (f == null || f.length == 0) return new short[0];
         short[] out = new short[f.length];
         for (int i = 0; i < f.length; i++) { float v = Math.max(-1f, Math.min(1f, f[i])); out[i] = (short) (v * 32767f); }
         if (!firstDone) { firstDone = true; Store.sp(app).edit().putBoolean("nvLoading", false).commit(); }
-        double secs = f.length / (double) sr;
-        Dbg.i("Voice", "sentence " + String.format(java.util.Locale.ENGLISH, "%.1f s of speech in %.1f s", secs, (System.currentTimeMillis() - t0) / 1000.0));
+        double secs = f.length / (double) sr, took = (System.currentTimeMillis() - t0) / 1000.0;
+        Dbg.i("Voice", String.format(java.util.Locale.ENGLISH, "sentence %.1f s of speech in %.1f s (%.2f x real time)", secs, took, took / Math.max(0.1, secs)));
         return out;
     }
 
@@ -250,6 +304,7 @@ final class NeuralSpeaker implements Narrator {
         if (!playing) return;
         playing = false;
         stopWorkers();   // pos stays on the sentence that was audible; resuming starts it again from the cache
+        setBuffering(false);
         notifyState();
     }
 
@@ -263,7 +318,7 @@ final class NeuralSpeaker implements Narrator {
         tts = null;
         if (t != null) new Thread(() -> {   // never free the native engine while a sentence is still being made
             try { if (p != null) p.join(20000); } catch (InterruptedException ignored) {}
-            try { t.release(); } catch (Throwable ignored) {}
+            try { synchronized (synthLock) { t.release(); } } catch (Throwable ignored) {}
         }, "voice-free").start();
     }
 }

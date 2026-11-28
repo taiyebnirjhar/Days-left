@@ -590,11 +590,11 @@ final class LearnUi {
             prepCancel[0] = null;
             if (prepping[0]) { prepping[0] = false; saveState[0].run(); }
         };
-        startPrepR[0] = () -> {
+        Runnable bookPhase = () -> {
             final String uri = pdf[0];
             final boolean samePdf = !isNew && uri.equals(it.pdf);
-            if (samePdf && BookText.ready(a, it.id)) { prepFor[0] = ""; prepId[0] = 0; if (speakSub[0] != null) speakSub[0].setText("Ready. The phone reads this book in a natural voice."); return; }
-            if (prepFor[0].equals(uri) && prepId[0] > 0 && BookText.ready(a, prepId[0])) { if (speakSub[0] != null) speakSub[0].setText("Ready. The phone reads this book in a natural voice."); return; }
+            if (samePdf && BookText.ready(a, it.id)) { prepFor[0] = ""; prepId[0] = 0; if (speakSub[0] != null) speakSub[0].setText("Ready. Read aloud in a natural voice."); return; }
+            if (prepFor[0].equals(uri) && prepId[0] > 0 && BookText.ready(a, prepId[0])) { if (speakSub[0] != null) speakSub[0].setText("Ready. Read aloud in a natural voice."); return; }
             if (prepId[0] == 0) prepId[0] = samePdf ? it.id : 900000 + (int) (System.currentTimeMillis() % 90000);
             final int fid = prepId[0];
             final boolean[] cancel = {false};
@@ -620,10 +620,10 @@ final class LearnUi {
                             Toast.makeText(a, "This PDF is made of page pictures, so there is no text to read aloud.", Toast.LENGTH_LONG).show();
                             speak[0] = false;
                             if (speakSw[0] != null) { swGuard[0] = true; speakSw[0].setChecked(false); swGuard[0] = false; }
-                            if (speakSub[0] != null) speakSub[0].setText("No audio file? The phone reads the book to you");
+                            if (speakSub[0] != null) speakSub[0].setText("Read aloud in a natural voice (no audio file needed)");
                         } else {
                             prepFor[0] = uri;
-                            if (speakSub[0] != null) speakSub[0].setText("Ready. The phone reads this book in a natural voice.");
+                            if (speakSub[0] != null) speakSub[0].setText("Ready. Read aloud in a natural voice.");
                         }
                         saveState[0].run();
                     });
@@ -633,11 +633,48 @@ final class LearnUi {
                         prepping[0] = false; prepCancel[0] = null; speak[0] = false;
                         Toast.makeText(a, "Couldn't read this PDF's text.", Toast.LENGTH_LONG).show();
                         if (speakSw[0] != null) { swGuard[0] = true; speakSw[0].setChecked(false); swGuard[0] = false; }
-                        if (speakSub[0] != null) speakSub[0].setText("No audio file? The phone reads the book to you");
+                        if (speakSub[0] != null) speakSub[0].setText("Read aloud in a natural voice (no audio file needed)");
                         saveState[0].run();
                     });
                 }
             }, "prepare-book").start();
+        };
+        // Read aloud uses only the natural voice: it is fetched first (once per phone), then the book's text. Save waits for both.
+        startPrepR[0] = () -> {
+            if (NaturalVoice.installed(a)) { bookPhase.run(); return; }
+            final boolean[] cancel = {false};
+            prepCancel[0] = cancel;
+            prepping[0] = true; prepPct[0] = 0;
+            if (speakSub[0] != null) speakSub[0].setText("Getting the natural voice… 0%");
+            saveState[0].run();
+            new Thread(() -> {
+                try {
+                    while (NaturalVoice.downloading && !cancel[0]) Thread.sleep(300);   // started from Settings meanwhile: wait for it
+                    if (!NaturalVoice.installed(a)) {
+                        NaturalVoice.download(a, pc -> a.runOnUiThread(() -> {
+                            if (cancel[0]) return;
+                            prepPct[0] = pc;
+                            if (speakSub[0] != null) speakSub[0].setText("Getting the natural voice… " + pc + "%");
+                            saveState[0].run();
+                        }), cancel);
+                    }
+                    NaturalVoice.reset(a);
+                    a.runOnUiThread(() -> {
+                        if (cancel[0]) return;
+                        prepping[0] = false; prepCancel[0] = null;
+                        bookPhase.run();
+                    });
+                } catch (Exception e) {
+                    a.runOnUiThread(() -> {
+                        if (cancel[0]) return;
+                        prepping[0] = false; prepCancel[0] = null; speak[0] = false;
+                        Toast.makeText(a, "Couldn't download the voice. Check the internet and try again.", Toast.LENGTH_LONG).show();
+                        if (speakSw[0] != null) { swGuard[0] = true; speakSw[0].setChecked(false); swGuard[0] = false; }
+                        if (speakSub[0] != null) speakSub[0].setText("Read aloud with a natural voice");
+                        saveState[0].run();
+                    });
+                }
+            }, "prepare-voice").start();
         };
         LinearLayout abox = a.col();
         drawAud[0] = () -> {
@@ -663,7 +700,7 @@ final class LearnUi {
                 android.widget.Switch sw = new android.widget.Switch(a);
                 a.tint(sw);
                 sw.setChecked(speak[0]);
-                LinearLayout srow = a.row("Read it aloud for me", speak[0] && !prepping[0] ? "Ready. The phone reads this book in a natural voice." : prepping[0] ? "Getting the book ready…" : "No audio file? The phone reads the book to you", sw, v -> sw.toggle());
+                LinearLayout srow = a.row("Read it aloud for me", speak[0] && !prepping[0] ? "Ready. Read aloud in a natural voice." : prepping[0] ? "Getting the book ready…" : "Read aloud in a natural voice (no audio file needed)", sw, v -> sw.toggle());
                 srow.setBackground(a.rr(MainActivity.CARD2, 18));
                 speakSub[0] = (TextView) ((LinearLayout) srow.getChildAt(0)).getChildAt(1);
                 sw.setOnCheckedChangeListener((cb, on) -> {
@@ -675,7 +712,7 @@ final class LearnUi {
                     } else {
                         speak[0] = false;
                         cancelPrepR[0].run();
-                        speakSub[0].setText("No audio file? The phone reads the book to you");
+                        speakSub[0].setText("Read aloud in a natural voice (no audio file needed)");
                     }
                 });
                 speakSw[0] = sw;

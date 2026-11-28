@@ -9,13 +9,14 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * The natural reading voice: Supertonic 3 (int8) run by sherpa-onnx. About 145 MB, downloaded once, used instead of the phone's own speech engine
- * when a book is read aloud. This class knows where the files are, downloads them (resumable) and says whether the voice may be used.
+ * The natural reading voice: Piper "lessac" (medium) run by sherpa-onnx, with espeak-ng for the phonemes. About 63 MB, downloaded once. This is
+ * the only voice used when a book is read aloud (the phone's own robotic one is never used). This class knows where the files are, downloads
+ * them (resumable) and says whether the voice may be used.
  */
 final class NaturalVoice {
-    static final String BASE = "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/main/";
-    static final String[] FILES = {"tts.json", "unicode_indexer.bin", "voice.bin", "duration_predictor.int8.onnx", "text_encoder.int8.onnx", "vocoder.int8.onnx", "vector_estimator.int8.onnx"};
-    static final long[] SIZES = {8253, 262144, 517168, 3700147, 36416150, 25991073, 78400833};
+    static final String BASE = "https://huggingface.co/csukuangfj/vits-piper-en_US-lessac-medium/resolve/main/";
+    static final String[] FILES = {"tokens.txt", "en_US-lessac-medium.onnx"};
+    static final long[] SIZES = {921, 63201425};
     static final long TOTAL;
     static { long t = 0; for (long s : SIZES) t += s; TOTAL = t; }
 
@@ -23,16 +24,20 @@ final class NaturalVoice {
     static volatile boolean downloading;
     static volatile String error = "";
 
-    static File dir(Context c) { File d = new File(c.getFilesDir(), "voice/supertonic"); d.mkdirs(); return d; }
+    static File dir(Context c) {
+        File old = new File(c.getFilesDir(), "voice/supertonic");   // the slower voice of v3.60-3.61: not used any more
+        if (old.isDirectory()) { File[] fs = old.listFiles(); if (fs != null) for (File f : fs) f.delete(); old.delete(); }
+        File d = new File(c.getFilesDir(), "voice/piper"); d.mkdirs(); return d;
+    }
 
     static boolean installed(Context c) {
         for (int i = 0; i < FILES.length; i++) { File f = new File(dir(c), FILES[i]); if (!f.exists() || f.length() != SIZES[i]) return false; }
         return true;
     }
 
-    /** Installed, switched on, and no native crash recorded: the reader may use it. */
+    /** Installed and no native crash recorded: the reader may use it. */
     static boolean usable(Context c) {
-        return installed(c) && Store.flag(c, "nvOn", true) && !Store.flag(c, "nvCrashed", false) && !Store.flag(c, "nvSlow", false);
+        return installed(c) && !Store.flag(c, "nvCrashed", false);
     }
 
     /** Called at the start of every run: a 'loading' mark that was never cleared means the last run died inside the native library. */

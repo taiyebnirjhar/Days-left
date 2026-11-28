@@ -533,6 +533,7 @@ public class ReaderActivity extends Activity {
         else if (pendingText != null) t = pendingText;
         else if (mine && !SyncService.cancel && (SyncService.dlPct >= 0 || SyncService.textPct >= 0 || !SyncService.modelOk || !SyncService.textOk)) t = SyncService.statusText();
         else if (jobText != null) t = jobText;
+        else if (Player.buffering()) t = "Preparing the voice…";
         else if (mine && !SyncService.cancel && !SyncService.ready && SyncService.anchorCount == 0) t = SyncService.statusText();
         else if (!SyncService.running && !SyncService.error.isEmpty() && SyncService.itemId == item.id && SyncService.wanted(this, item.id) && !SyncService.fullFor(this, item.id))
             t = "Sync paused: " + SyncService.error + "\nTap to try again";

@@ -1,0 +1,11 @@
+# libdaysespeak.so: espeak-ng (static) + the small JNI phonemizer. Build: tools/espeak/build.sh
+cmake_minimum_required(VERSION 3.22)
+project(daysespeak C CXX)
+set(ESPEAK_SRC "" CACHE PATH "espeak-ng source tree")
+set(ENABLE_TESTS OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+add_subdirectory(${ESPEAK_SRC} espeak EXCLUDE_FROM_ALL)
+add_library(daysespeak SHARED espeak_jni.cpp phonemize.cpp)
+target_include_directories(daysespeak PRIVATE ${ESPEAK_SRC}/src/include)
+target_link_libraries(daysespeak espeak-ng log)
+target_link_options(daysespeak PRIVATE -Wl,--gc-sections -Wl,-z,max-page-size=16384)

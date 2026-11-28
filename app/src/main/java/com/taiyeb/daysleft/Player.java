@@ -93,7 +93,7 @@ class Player {
     static double pos() {
         if (virtual) {
             if (!ready || tl == null) return 0;
-            if (vSpeaking && spk != null && spk.playing()) lastPos = Math.min(vSentEnd, vSentStart + (System.currentTimeMillis() - vWall) / 1000.0 * speed);
+            if (vSpeaking && spk != null && spk.playing()) lastPos = Math.min(vSentEnd, vSentStart + ((vBufSince > 0 ? vBufSince : System.currentTimeMillis()) - vWall) / 1000.0 * speed);
             else lastPos = vT;
             return lastPos;
         }
@@ -118,9 +118,9 @@ class Player {
                     if (itemId != id || !virtual) return;
                     tl = t;
                     vBook = b;
+                    preparedOnce = false;
                     spk = makeNarrator(app, id);
-                    spk.setBook(b, id);
-                    spk.setRate(speed);
+                    if (spk != null) { spk.setBook(b, id); spk.setRate(speed); }
                     if (vT > tl.total) vT = 0;
                     ready = true;
                     Dbg.i("Player", "read-aloud ready, " + (int) tl.total + " s nominal");
@@ -135,50 +135,20 @@ class Player {
     }
 
     private static BookIndex vBook;
-    private static boolean neural;
+    private static long vBufSince;           // when the voice started waiting to get ahead (0 = not waiting)
+    private static boolean lastBuf;
 
+    /** True while the natural voice is getting ahead of the playback ("Preparing the voice"). */
+    static boolean buffering() { return virtual && spk instanceof NeuralSpeaker && ((NeuralSpeaker) spk).buffering(); }
+
+    /** The natural voice, or null when it is not installed or stopped working (the phone's robotic voice is never used). */
     private static Narrator makeNarrator(Context app, int id) {
         NaturalVoice.checkCrash(app);
-        Narrator.Listener l = new Narrator.Listener() {
-            @Override public void onSentence(int from, int to) {
-                if (tl == null) return;
-                int s = tl.sentenceOf(from);
-                vSentStart = tl.start[s]; vSentEnd = tl.end[s]; vWall = System.currentTimeMillis(); vSpeaking = true; vT = vSentStart;
-            }
-            @Override public void onEnd() { vSpeaking = false; vT = tl == null ? 0 : tl.total; PlaybackService.sync(app); }
-            @Override public void onSlow() {
-                Dbg.e("Voice", "the natural voice cannot keep up on this phone: switching to the phone's own voice", null);
-                Store.setFlag(app, "nvSlow", true);
-                main.post(() -> { android.widget.Toast.makeText(app, "The natural voice is too slow on this phone. Using the phone's own voice.", android.widget.Toast.LENGTH_LONG).show(); useSystemVoice(app, id); });
-            }
-            @Override public void onState() {
-                if (spk != null && spk.failed() && neural) { main.post(() -> useSystemVoice(app, id)); return; }
-                if (vPending && spk != null && spk.ready()) { vPending = false; startAt(app); }
-                if (spk != null && spk.failed() && vPending) { vPending = false; main.post(() -> android.widget.Toast.makeText(app, "No speech engine found. Install \"Speech Services by Google\" from the Play Store.", android.widget.Toast.LENGTH_LONG).show()); }
-                PlaybackService.sync(app);
-            }
-        };
-        neural = NaturalVoice.usable(app);
-        Narrator n = neural ? new NeuralSpeaker(app, l) : new Speaker(app, l);
-        Dbg.i("Player", "reading with the " + (neural ? "natural voice" : "phone's own voice"));
-        return n;
-    }
-
-    /** The natural voice failed or is too slow: carry on with the phone's own engine from the same place. */
-    private static void useSystemVoice(Context app, int id) {
-        if (!virtual || itemId != id || !neural) return;
-        boolean was = spk != null && spk.playing();
-        double at = pos();
-        if (spk != null) spk.shutdown();
-        neural = false;
-        vT = at; vSpeaking = false;
-        Narrator n = makeSystem(app, id);
-        spk = n;
-        n.setBook(vBook, id); n.setRate(speed);
-        if (was || vPending) { vPending = true; if (n.ready()) { vPending = false; startAt(app); } }
-    }
-
-    private static Narrator makeSystem(Context app, int id) {
+        if (!NaturalVoice.usable(app)) {
+            final boolean crashed = Store.flag(app, "nvCrashed", false);
+            main.post(() -> android.widget.Toast.makeText(app, crashed ? "The natural voice stopped working on this phone. Settings > Natural voice > try again." : "Read aloud needs the natural voice. Get it in Settings > Natural voice.", android.widget.Toast.LENGTH_LONG).show());
+            return null;
+        }
         Narrator.Listener l = new Narrator.Listener() {
             @Override public void onSentence(int from, int to) {
                 if (tl == null) return;
@@ -187,13 +157,24 @@ class Player {
             }
             @Override public void onEnd() { vSpeaking = false; vT = tl == null ? 0 : tl.total; PlaybackService.sync(app); }
             @Override public void onState() {
+                boolean nb = buffering();
+                if (nb && !lastBuf) vBufSince = System.currentTimeMillis();
+                if (!nb && lastBuf && vBufSince > 0) { vWall += System.currentTimeMillis() - vBufSince; vBufSince = 0; }   // the clock stood still while waiting
+                lastBuf = nb;
+                if (spk != null && spk.failed()) {
+                    vPending = false;
+                    main.post(() -> android.widget.Toast.makeText(app, "The natural voice stopped. Settings > Natural voice > try again.", android.widget.Toast.LENGTH_LONG).show());
+                    Store.setFlag(app, "nvCrashed", true);
+                }
                 if (vPending && spk != null && spk.ready()) { vPending = false; startAt(app); }
-                if (spk != null && spk.failed() && vPending) { vPending = false; main.post(() -> android.widget.Toast.makeText(app, "No speech engine found. Install \"Speech Services by Google\" from the Play Store.", android.widget.Toast.LENGTH_LONG).show()); }
+                else if (spk != null && spk.ready() && !spk.playing() && tl != null && spk instanceof NeuralSpeaker && !preparedOnce) { preparedOnce = true; ((NeuralSpeaker) spk).prepareAhead(tl.wordAt(vT)); }
                 PlaybackService.sync(app);
             }
         };
-        return new Speaker(app, l);
+        return new NeuralSpeaker(app, l);
     }
+
+    private static boolean preparedOnce;
 
     private static void startAt(Context app) {
         if (spk == null || tl == null) return;
@@ -229,7 +210,8 @@ class Player {
     static void play(Context c) {
         Context app = c.getApplicationContext();
         if (virtual) {
-            if (!ready || spk == null) { playWhenReady = true; return; }
+            if (!ready) { playWhenReady = true; return; }
+            if (spk == null) { main.post(() -> android.widget.Toast.makeText(app, "Read aloud needs the natural voice. Get it in Settings > Natural voice.", android.widget.Toast.LENGTH_LONG).show()); return; }
             getFocus(app);
             spk.setRate(speed);
             if (spk.ready()) startAt(app); else vPending = true;
@@ -301,6 +283,7 @@ class Player {
             int s = tl.sentenceAt(vT);
             vSentStart = tl.start[s]; vSentEnd = tl.end[s]; vWall = System.currentTimeMillis();
             if (spk != null && spk.playing()) { vSpeaking = false; spk.playFrom(tl.wordAt(vT)); }
+            else if (spk instanceof NeuralSpeaker && spk.ready()) ((NeuralSpeaker) spk).prepareAhead(tl.wordAt(vT));
             return;
         }
         try { if (mp != null && ready) mp.seekTo(Math.max(0, ms)); } catch (Exception ignored) {}
