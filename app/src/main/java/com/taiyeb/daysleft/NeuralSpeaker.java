@@ -108,7 +108,9 @@ final class NeuralSpeaker implements Narrator {
         tok = new String[b.count()];
         BookText.Disp d = null;
         try { d = BookText.display(app, itemId, b.count()); } catch (Throwable ignored) {}
-        for (int i = 0; i < tok.length; i++) tok[i] = d != null && d.tok[i] != null && !d.tok[i].isEmpty() ? d.tok[i] : b.w[i];
+        // a printed token that was split in several words ('long-term' -> long, term) is stored whole on its first word and as "" on the others:
+        // an empty one must stay empty, or the second word is read twice ('long-term term')
+        for (int i = 0; i < tok.length; i++) tok[i] = d != null && d.tok[i] != null ? d.tok[i] : b.w[i];
     }
 
     private void notifyState() { Narrator.Listener l = lis; if (l != null) l.onState(); }
@@ -325,6 +327,7 @@ final class NeuralSpeaker implements Narrator {
         int letters = 0;
         for (int k = from; k <= to && k < tok.length; k++) {
             String t = tok[k];
+            if (t.isEmpty()) continue;
             for (int i = 0; i < t.length(); i++) if (Character.isLetter(t.charAt(i))) letters++;
             if (sb.length() > 0) sb.append(' ');
             sb.append(t);

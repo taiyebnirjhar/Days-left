@@ -25,12 +25,15 @@ final class NaturalVoice {
     }
 
     static final Voice[] VOICES = {
+        new Voice("joe", "Joe", "American man, deep, documentary", "vits-piper-en_US-joe-medium", "en_US-joe-medium", "en-us", 63201425, 899),
+        new Voice("norman", "Norman", "American man, deep, steady", "vits-piper-en_US-norman-medium", "en_US-norman-medium", "en-us", 63531507, 940),
+        new Voice("kusal", "Kusal", "American man, warm", "vits-piper-en_US-kusal-medium", "en_US-kusal-medium", "en-us", 63201425, 921),
+        new Voice("alan", "Alan", "British man, calm", "vits-piper-en_GB-alan-medium", "en_GB-alan-medium", "en-gb-x-rp", 63201430, 921),
+        new Voice("ryan", "Ryan", "American man", "vits-piper-en_US-ryan-medium", "en_US-ryan-medium", "en-us", 63201425, 921),
         new Voice("lessac", "Lessac", "American woman, clear", "vits-piper-en_US-lessac-medium", "en_US-lessac-medium", "en-us", 63201425, 921),
         new Voice("hfc", "HFC Female", "American woman, warm", "vits-piper-en_US-hfc_female-medium", "en_US-hfc_female-medium", "en-us", 63201425, 954),
-        new Voice("ryan", "Ryan", "American man", "vits-piper-en_US-ryan-medium", "en_US-ryan-medium", "en-us", 63201425, 921),
         new Voice("amy", "Amy", "American woman, soft", "vits-piper-en_US-amy-medium", "en_US-amy-medium", "en-us", 63201425, 921),
         new Voice("jenny", "Jenny", "British woman", "vits-piper-en_GB-jenny_dioco-medium", "en_GB-jenny_dioco-medium", "en-gb-x-rp", 63201430, 921),
-        new Voice("alan", "Alan", "British man", "vits-piper-en_GB-alan-medium", "en_GB-alan-medium", "en-gb-x-rp", 63201430, 921),
     };
 
     static volatile int dlPct = -1;          // -1 = not downloading
@@ -40,7 +43,18 @@ final class NaturalVoice {
 
     static Voice byId(String id) { for (Voice v : VOICES) if (v.id.equals(id)) return v; return VOICES[0]; }
 
-    static Voice current(Context c) { return byId(Store.sp(c).getString("nvVoice", "lessac")); }
+    /**
+     * The picked voice. Never picked: the deep documentary voice (Joe) if it is on the phone, else whichever voice is installed (the
+     * first versions only offered Lessac), else Joe (it is fetched the first time Read aloud is turned on).
+     */
+    static Voice current(Context c) {
+        String saved = Store.sp(c).getString("nvVoice", "");
+        if (!saved.isEmpty()) return byId(saved);
+        Voice joe = VOICES[0];
+        if (installed(c, joe)) return joe;
+        for (Voice v : VOICES) if (installed(c, v)) return v;
+        return joe;
+    }
 
     static void setCurrent(Context c, Voice v) { Store.sp(c).edit().putString("nvVoice", v.id).apply(); }
 
