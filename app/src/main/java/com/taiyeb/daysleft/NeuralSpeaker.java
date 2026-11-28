@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit;
  */
 final class NeuralSpeaker implements Narrator {
     private static final int AHEAD = 6, CACHE = 48;
+    private static final float BASE_PACE = 0.86f;   // length scale ~1.16: about 2.6 words/s, a calm audiobook pace
     private static final double START_LEAD_S = 6, RESUME_LEAD_S = 10;   // seconds of speech that must be ready before (re)starting
 
     private static final class Chunk {
@@ -267,17 +268,31 @@ final class NeuralSpeaker implements Narrator {
         if (ph.length == 0) return new short[0];
         GenerationConfig cfg = new GenerationConfig();
         cfg.setSid(0);
-        cfg.setSpeed(Math.max(0.6f, Math.min(2.2f, rate)));
+        cfg.setSpeed(Math.max(0.55f, Math.min(2.2f, BASE_PACE * rate)));   // 1x is a calm reading pace (the voice's own pace is brisk)
+        cfg.setSilenceScale(1f);                                          // sherpa shrinks silences to 20% by default: that removed the pauses at commas
         cfg.setPhonemeCodepoints(ph);
         GeneratedAudio a = t.generateWithConfig("", cfg);
         float[] f = a == null ? null : a.getSamples();
         if (f == null || f.length == 0) return new short[0];
-        short[] out = new short[f.length];
+        // the pause a reader leaves after the sentence (shorter when reading faster)
+        int tail = (int) (pauseAfter(text) / Math.max(0.7f, Math.min(1.6f, rate)) * sr);
+        short[] out = new short[f.length + tail];
         for (int i = 0; i < f.length; i++) { float v = Math.max(-1f, Math.min(1f, f[i])); out[i] = (short) (v * 32767f); }
         if (!firstDone) { firstDone = true; Store.sp(app).edit().putBoolean("nvLoading", false).commit(); }
         double secs = f.length / (double) sr, took = (System.currentTimeMillis() - t0) / 1000.0;
         Dbg.i("Voice", String.format(java.util.Locale.ENGLISH, "sentence %.1f s of speech in %.1f s (%.2f x real time)", secs, took, took / Math.max(0.1, secs)));
         return out;
+    }
+
+    /** Seconds of silence after a sentence, from how it ends. */
+    private static double pauseAfter(String text) {
+        int e = text.length();
+        while (e > 0 && "\"'”’)]»*".indexOf(text.charAt(e - 1)) >= 0) e--;
+        char c = e > 0 ? text.charAt(e - 1) : '.';
+        if (c == '?' || c == '!') return 0.50;
+        if (c == ':' || c == ';') return 0.45;
+        if (c == '.' || c == '…') return 0.42;
+        return 0.30;   // a heading or a line without punctuation
     }
 
     private String textOf(int from, int to) {
