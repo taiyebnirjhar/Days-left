@@ -639,42 +639,14 @@ final class LearnUi {
                 }
             }, "prepare-book").start();
         };
-        // Read aloud uses only the natural voice: it is fetched first (once per phone), then the book's text. Save waits for both.
+        // Read aloud uses only the natural voice. It is fetched in the background (a service, with a notification): nothing here waits for it.
+        // Save only waits for the book's own text.
         startPrepR[0] = () -> {
-            if (NaturalVoice.installed(a)) { bookPhase.run(); return; }
-            final boolean[] cancel = {false};
-            prepCancel[0] = cancel;
-            prepping[0] = true; prepPct[0] = 0;
-            if (speakSub[0] != null) speakSub[0].setText("Getting the natural voice… 0%");
-            saveState[0].run();
-            new Thread(() -> {
-                try {
-                    while (NaturalVoice.downloading && !cancel[0]) Thread.sleep(300);   // started from Settings meanwhile: wait for it
-                    if (!NaturalVoice.installed(a)) {
-                        NaturalVoice.download(a, pc -> a.runOnUiThread(() -> {
-                            if (cancel[0]) return;
-                            prepPct[0] = pc;
-                            if (speakSub[0] != null) speakSub[0].setText("Getting the natural voice… " + pc + "%");
-                            saveState[0].run();
-                        }), cancel);
-                    }
-                    NaturalVoice.reset(a);
-                    a.runOnUiThread(() -> {
-                        if (cancel[0]) return;
-                        prepping[0] = false; prepCancel[0] = null;
-                        bookPhase.run();
-                    });
-                } catch (Exception e) {
-                    a.runOnUiThread(() -> {
-                        if (cancel[0]) return;
-                        prepping[0] = false; prepCancel[0] = null; speak[0] = false;
-                        Toast.makeText(a, "Couldn't download the voice. Check the internet and try again.", Toast.LENGTH_LONG).show();
-                        if (speakSw[0] != null) { swGuard[0] = true; speakSw[0].setChecked(false); swGuard[0] = false; }
-                        if (speakSub[0] != null) speakSub[0].setText("Read aloud with a natural voice");
-                        saveState[0].run();
-                    });
-                }
-            }, "prepare-voice").start();
+            if (!NaturalVoice.installed(a) && !NaturalVoice.downloading) {
+                NaturalVoice.startDownload(a, NaturalVoice.current(a));
+                Toast.makeText(a, "Downloading the natural voice in the background", Toast.LENGTH_SHORT).show();
+            }
+            bookPhase.run();
         };
         LinearLayout abox = a.col();
         drawAud[0] = () -> {

@@ -58,27 +58,30 @@ final class VoiceBench {
     private static void stage(Context c, String s) { Store.sp(c).edit().putString("benchStage", s).commit(); }
     private static void done(Context c) { Store.sp(c).edit().remove("benchStage").commit(); }
 
+    /** Queues the test in the background service (screen-independent); the sheet polls status / pct / report. */
     static void start(Context c, boolean kokoro) {
         if (running) return;
-        final Context app = c.getApplicationContext();
         running = true; cancel = false; pct = 0; status = "Starting…"; report = "";
-        new Thread(() -> {
-            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY); } catch (Throwable ignored) {}
-            StringBuilder out = new StringBuilder();
-            try {
-                run(app, kokoro, out);
-            } catch (Throwable e) {
-                Dbg.e("Bench", "speed test failed", e);
-                out.append("\nStopped: ").append(e.getMessage() == null ? e.toString() : e.getMessage());
-            } finally {
-                done(app);
-                report = out.toString().trim();
-                Dbg.i("Bench", "RESULT\n" + report);
-                status = "Done";
-                pct = 100;
-                running = false;
-            }
-        }, "voice-bench").start();
+        DownloadService.enqueue(c.getApplicationContext(), "bench:" + (kokoro ? "1" : "0"));
+    }
+
+    /** The test itself; blocking, called by DownloadService on its worker thread. */
+    static void work(Context app, boolean kokoro) {
+        try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY); } catch (Throwable ignored) {}
+        StringBuilder out = new StringBuilder();
+        try {
+            run(app, kokoro, out);
+        } catch (Throwable e) {
+            Dbg.e("Bench", "speed test failed", e);
+            out.append("\nStopped: ").append(e.getMessage() == null ? e.toString() : e.getMessage());
+        } finally {
+            done(app);
+            report = out.toString().trim();
+            Dbg.i("Bench", "RESULT\n" + report);
+            status = "Done";
+            pct = 100;
+            running = false;
+        }
     }
 
     private static String cpuInfo() {

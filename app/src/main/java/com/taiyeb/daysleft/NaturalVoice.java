@@ -155,20 +155,10 @@ final class NaturalVoice {
     static boolean[] startDownload(Context c) { return startDownload(c, current(c)); }
 
     static boolean[] startDownload(Context c, final Voice v) {
-        final Context app = c.getApplicationContext();
-        final boolean[] cancel = new boolean[1];
-        if (downloading) return cancel;
-        dlPct = 0; error = ""; downloading = true;
-        new Thread(() -> {
-            try {
-                download(app, v, null, cancel);
-                reset(app);
-                Dbg.i("Voice", "natural voice downloaded: " + v.id);
-            } catch (Exception e) {
-                if (!"cancelled".equals(e.getMessage())) { error = "Couldn't download the voice. Check the internet and try again."; Dbg.e("Voice", "download failed", e); }
-            } finally { downloading = false; dlPct = -1; }
-        }, "voice-download").start();
-        return cancel;
+        if (downloading) return DownloadService.cancel;
+        dlPct = 0; error = ""; downloading = true; downloadingId = v.id;   // the screens see it at once; the foreground service does the work
+        DownloadService.enqueue(c.getApplicationContext(), "voice:" + v.id);
+        return DownloadService.cancel;
     }
 
     static void delete(Context c, Voice v) {

@@ -150,7 +150,11 @@ class Player {
         NaturalVoice.checkCrash(app);
         if (!NaturalVoice.usable(app)) {
             final boolean crashed = Store.flag(app, "nvCrashed", false);
-            main.post(() -> android.widget.Toast.makeText(app, crashed ? "The natural voice stopped working on this phone. Settings > Natural voice > try again." : "Read aloud needs the natural voice. Get it in Settings > Natural voice.", android.widget.Toast.LENGTH_LONG).show());
+            // not on the phone yet: fetch it in the background (a notification shows it), nobody has to wait or look at a screen
+            final boolean fetching = !crashed && !NaturalVoice.installed(app);
+            if (fetching && !NaturalVoice.downloading) NaturalVoice.startDownload(app, NaturalVoice.current(app));
+            main.post(() -> android.widget.Toast.makeText(app, crashed ? "The natural voice stopped working on this phone. Settings > Natural voice > try again."
+                    : fetching ? "Getting the natural voice in the background. Press Play when it is ready." : "Read aloud needs the natural voice. Get it in Settings > Natural voice.", android.widget.Toast.LENGTH_LONG).show());
             return null;
         }
         Narrator.Listener l = new Narrator.Listener() {
@@ -215,7 +219,18 @@ class Player {
         Context app = c.getApplicationContext();
         if (virtual) {
             if (!ready) { playWhenReady = true; return; }
-            if (spk == null) { main.post(() -> android.widget.Toast.makeText(app, "Read aloud needs the natural voice. Get it in Settings > Natural voice.", android.widget.Toast.LENGTH_LONG).show()); return; }
+            if (spk == null && vBook != null && NaturalVoice.usable(app)) {   // the voice finished downloading in the background since the book was opened
+                spk = makeNarrator(app, itemId);
+                if (spk != null) { spk.setBook(vBook, itemId); spk.setRate(speed); preparedOnce = false; }
+            }
+            if (spk == null) {
+                final boolean busy = NaturalVoice.downloading;
+                final int pc = NaturalVoice.dlPct;
+                main.post(() -> android.widget.Toast.makeText(app, busy ? "The natural voice is downloading in the background" + (pc >= 0 ? " (" + pc + "%)" : "") + ". Press Play when it is ready."
+                        : "Read aloud needs the natural voice. Get it in Settings > Natural voice.", android.widget.Toast.LENGTH_LONG).show());
+                if (!busy && !NaturalVoice.installed(app)) NaturalVoice.startDownload(app, NaturalVoice.current(app));
+                return;
+            }
             getFocus(app);
             spk.setRate(speed);
             if (spk.ready()) startAt(app); else vPending = true;
