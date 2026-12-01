@@ -423,7 +423,7 @@ final class NeuralSpeaker implements Narrator {
         String clean = SpeechText.clean(sb.toString());
         if (clean.isEmpty()) return null;
         // a title or a label has no full stop in the book: give it one, so the voice drops and pauses like a person reading it out
-        if (st != null && to < st.length && (st[to] & (Structure.HEAD | Structure.LABEL)) != 0 && !Structure.terminal(clean) && !clean.endsWith(":") && !clean.endsWith(";") && !clean.endsWith(","))
+        if (st != null && to < st.length && (st[to] & (Structure.HEAD | Structure.LABEL | Structure.BULLET)) != 0 && !Structure.terminal(clean) && !clean.endsWith(":") && !clean.endsWith(";") && !clean.endsWith(","))
             clean = clean + ".";
         return clean;
     }
@@ -435,6 +435,7 @@ final class NeuralSpeaker implements Narrator {
         int m = st[to];
         if ((m & Structure.HEAD) != 0) return 0.45;
         if ((m & Structure.PARA) != 0) return 0.35;
+        if ((m & Structure.BULLET) != 0) return 0.25;   // between the items of a list
         if ((m & Structure.LABEL) != 0) return 0.15;
         return 0;
     }

@@ -24,10 +24,11 @@ final class NaturalVoice {
         long total() { return onnxSize + tokSize; }
     }
 
-    /** One man and one woman: Miro (deep, high quality, documentary) and Lessac (the voice of a professionally read audiobook corpus). */
+    /** Lessac (woman, the audiobook-narrator corpus, the one the owner likes) and two men picked by measurement on the laptop (v3.87): Ryan (clear, lively) and HFC Male (deep, the liveliest low voice). Miro (v3.66-3.86) was flat and was dropped. */
     static final Voice[] VOICES = {
-        new Voice("miro", "Miro", "Man · deep, high quality, documentary", "vits-piper-en_US-miro-high", "en_US-miro-high", "en-us", 63153781, 954),
         new Voice("lessac", "Lessac", "Woman · clear, audiobook narrator", "vits-piper-en_US-lessac-medium", "en_US-lessac-medium", "en-us", 63201425, 921),
+        new Voice("ryan", "Ryan", "Man · clear, expressive", "vits-piper-en_US-ryan-medium", "en_US-ryan-medium", "en-us", 63201425, 921),
+        new Voice("hfcmale", "Hudson", "Man · deep, expressive", "vits-piper-en_US-hfc_male-medium", "en_US-hfc_male-medium", "en-us", 63201425, 954),
     };
 
     static volatile int dlPct = -1;          // -1 = not downloading
@@ -87,6 +88,17 @@ final class NaturalVoice {
 
     /** Once: the other voices of earlier versions (63 MB each) and their saved sentences are deleted; a saved choice of a removed voice is forgotten. */
     static void pruneOld(Context c) {
+        if (!Store.flag(c, "nvMiroGone", false)) {   // v3.87: Miro was dropped; its 63 MB and its saved sentences go once
+            Store.setFlag(c, "nvMiroGone", true);
+            try {
+                File[] fs = new File(c.getFilesDir(), "voice/miro").listFiles();
+                if (fs != null) for (File f : fs) f.delete();
+                new File(c.getFilesDir(), "voice/miro").delete();
+                File[] cs = new File(c.getCacheDir(), "voicecache").listFiles();
+                if (cs != null) for (File d : cs) if (d.getName().startsWith("miro_")) { File[] ff = d.listFiles(); if (ff != null) for (File f : ff) f.delete(); d.delete(); }
+                if ("miro".equals(Store.sp(c).getString("nvVoice", ""))) Store.sp(c).edit().remove("nvVoice").apply();
+            } catch (Throwable e) { Dbg.e("Voice", "could not remove Miro", e); }
+        }
         if (Store.flag(c, "nvPruned2", false)) return;
         Store.setFlag(c, "nvPruned2", true);
         try {
@@ -94,7 +106,7 @@ final class NaturalVoice {
             File[] ds = root.listFiles();
             if (ds != null) for (File d : ds) {
                 String n = d.getName();
-                if (n.equals("piper") || n.equals("miro") || n.equals("kokoro-bench")) continue;
+                if (n.equals("piper") || n.equals("ryan") || n.equals("hfcmale") || n.equals("kokoro-bench")) continue;
                 File[] fs = d.listFiles();
                 if (fs != null) for (File f : fs) f.delete();
                 d.delete();
@@ -102,7 +114,7 @@ final class NaturalVoice {
             File vcRoot = new File(c.getCacheDir(), "voicecache");
             File[] cs = vcRoot.listFiles();
             if (cs != null) for (File d : cs) {
-                if (d.getName().startsWith("miro_") || d.getName().startsWith("lessac_")) continue;
+                if (d.getName().startsWith("ryan_") || d.getName().startsWith("hfcmale_") || d.getName().startsWith("lessac_")) continue;
                 File[] fs = d.listFiles();
                 if (fs != null) for (File f : fs) f.delete();
                 d.delete();

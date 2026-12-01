@@ -28,6 +28,9 @@ public class StructureCheck {
             line("Indented start of a new paragraph " + L, 0.16f, y, 12, false, null); y += 0.02f;
             line(L + " it ends here.", 0.12f, y, 12, false, null); y += 0.02f;
             line("last one.", 0.12f, y, 12, false, null); y += 0.06f;   // a gap
+            line("\u2022Keep the first item short" + (p == 0 ? "" : " " + "abcdefgh".substring(p, p + 1) + p), 0.14f, y, 12, false, null); y += 0.02f;
+            line("and its second line" + (p == 0 ? "" : " " + "xyzwvu".substring(p, p + 1)), 0.16f, y, 12, false, null); y += 0.02f;
+            line("\u2022Second item", 0.14f, y, 12, false, null); y += 0.02f;
             line("After the gap " + L, 0.12f, y, 12, false, null); y += 0.02f;
             line(L + " end.", 0.12f, y, 12, false, null);
             line(String.valueOf(p + 1), 0.5f, 0.95f, 9, false, null);
@@ -54,6 +57,11 @@ public class StructureCheck {
         check((st[ind - 1] & Structure.PARA) != 0, "indent starts a new paragraph");
         int aft = w.indexOf("After");
         check((st[aft - 1] & Structure.PARA) != 0, "gap starts a new paragraph");
+        // an unnumbered (bullet) list: every item is its own unit, a wrapped line does not break it, the list ends where the text returns to the margin
+        int b1 = w.indexOf("short"), b1e = w.indexOf("second") + 1, b2x = w.indexOf("\u2022Second") + 1;
+        check((st[b1] & Structure.BREAK) == 0, "no break inside a bullet item (before its wrapped line)");
+        check((st[b1e] & Structure.BREAK) != 0 && (st[b1e] & Structure.BULLET) != 0, "a bullet item ends before the next bullet");
+        check((st[b2x] & Structure.BREAK) != 0 && (st[b2x] & Structure.BULLET) != 0 && (st[b2x] & Structure.PARA) != 0, "the last bullet ends the list");
         // the long lines inside a paragraph must NOT break
         int mid = ind + 12; check((st[mid] & Structure.BREAK) == 0, "no break inside a paragraph");
         // a dialogue tag after a question is not a new sentence

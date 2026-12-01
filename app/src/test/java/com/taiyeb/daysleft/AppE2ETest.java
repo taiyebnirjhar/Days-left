@@ -140,13 +140,13 @@ public class AppE2ETest {
 
     @Test public void theDefaultsAreLightAndAnOldHeavyTuningIsResetOnce() {
         // v3.80-v3.84 had clean-up 25-45, room 8-10 and a pitch of up to +-4: it made the voice sound processed; the first run of the new version resets it
-        sp.edit().putBoolean("nvFxV4", false).putInt("nvClean", 45).putInt("nvRoom", 10).putInt("nvSmooth", 35).putInt("nvPace", 92).putInt("nvPitch_miro", 4).apply();
-        VoiceFx.P p = NaturalVoice.fx(a, NaturalVoice.byId("miro"), 1f);
+        sp.edit().putBoolean("nvFxV4", false).putInt("nvClean", 45).putInt("nvRoom", 10).putInt("nvSmooth", 35).putInt("nvPace", 92).putInt("nvPitch_lessac", 4).apply();
+        VoiceFx.P p = NaturalVoice.fx(a, NaturalVoice.byId("lessac"), 1f);
         assertEquals(10, p.clean); assertEquals(0, p.room); assertEquals(10, p.smooth); assertEquals(1f, p.speed, 1e-4f);
         assertEquals("the stored pitch is kept but never beyond +-3", 3f, p.pitch, 0f);
         // and a later change by the user is not reset again
         sp.edit().putInt("nvClean", 50).apply();
-        assertEquals(50, NaturalVoice.fx(a, NaturalVoice.byId("miro"), 1f).clean);
+        assertEquals(50, NaturalVoice.fx(a, NaturalVoice.byId("lessac"), 1f).clean);
     }
 
     @Test public void voiceSheetEverySliderSavesItsSetting() {
@@ -170,27 +170,27 @@ public class AppE2ETest {
     @Test public void pitchSliderChangesThePitchOfTheVoiceYouHear() {
         a.showVoices();
         View v = Ui.dialogRoot();
-        assertTrue("nothing playing: the pitch belongs to the voice in use", Ui.has(v, "Pitch · Miro"));
-        Ui.drag(v, "Pitch · Miro", 6);                         // -3 .. +3 -> +3
-        assertEquals(3, sp.getInt("nvPitch_miro", 99));
-        assertEquals(3f, NaturalVoice.fx(a, NaturalVoice.byId("miro"), 1f).pitch, 0f);
-        assertEquals("the other voice is not touched", 0f, NaturalVoice.fx(a, NaturalVoice.byId("lessac"), 1f).pitch, 0f);
+        assertTrue("nothing playing: the pitch belongs to the voice in use", Ui.has(v, "Pitch · Lessac"));
+        Ui.drag(v, "Pitch · Lessac", 6);                         // -3 .. +3 -> +3
+        assertEquals(3, sp.getInt("nvPitch_lessac", 99));
+        assertEquals(3f, NaturalVoice.fx(a, NaturalVoice.byId("lessac"), 1f).pitch, 0f);
+        assertEquals("the other voice is not touched", 0f, NaturalVoice.fx(a, NaturalVoice.byId("ryan"), 1f).pitch, 0f);
         // the rule the slider follows: the voice whose sample is playing, then the one loading, then the one in use
-        NaturalVoice.Voice miro = NaturalVoice.byId("miro");
-        assertEquals("lessac", NaturalVoice.pitchOwner("lessac", "", miro).id);
-        assertEquals("lessac", NaturalVoice.pitchOwner("", "lessac", miro).id);
-        assertEquals("miro", NaturalVoice.pitchOwner("", "", miro).id);
+        NaturalVoice.Voice ryan = NaturalVoice.byId("ryan");
+        assertEquals("lessac", NaturalVoice.pitchOwner("lessac", "", ryan).id);
+        assertEquals("lessac", NaturalVoice.pitchOwner("", "lessac", ryan).id);
+        assertEquals("ryan", NaturalVoice.pitchOwner("", "", ryan).id);
         // back to Natural resets the pitch too
         Ui.tap(v, "Back to Natural");
-        assertEquals(0, sp.getInt("nvPitch_miro", 99));
-        assertEquals(3, Ui.sliderOf(v, "Pitch · Miro").getProgress());
+        assertEquals(0, sp.getInt("nvPitch_lessac", 99));
+        assertEquals(3, Ui.sliderOf(v, "Pitch · Lessac").getProgress());
     }
 
-    @Test public void voiceListHasOneManAndOneWoman() {
-        assertEquals(2, NaturalVoice.VOICES.length);
+    @Test public void voiceListHasTwoMenAndOneWoman() {
+        assertEquals(3, NaturalVoice.VOICES.length);
         a.showVoices();
         View v = Ui.dialogRoot();
-        assertTrue(Ui.has(v, "Miro")); assertTrue(Ui.has(v, "Lessac"));
+        assertTrue(Ui.has(v, "Ryan")); assertTrue(Ui.has(v, "Lessac")); assertTrue(Ui.has(v, "Hudson"));
     }
 
     // ---------------------------------------------------------------- Ambient sound

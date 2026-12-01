@@ -8,7 +8,7 @@ import java.util.*;
  * and whether it ends a sentence. Pure Java so it can be tested away from the phone.
  */
 class BookIndex {
-    static final int MAGIC = 0xB00C0003;   // 3: one box per WORD (2 had one box per printed line)
+    static final int MAGIC = 0xB00C0004;   // 4: list bullets kept on the printed word; 3: one box per WORD (2 had one box per printed line)
     final String[] w;        // normalised words
     final int[] pageStart;   // first word of each page, plus one extra entry = word count
     final float[] box;       // x0,y0,x1,y1 per word, 0..1 of the page (y from the top)

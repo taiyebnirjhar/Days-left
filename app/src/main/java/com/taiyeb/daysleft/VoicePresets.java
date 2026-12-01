@@ -18,11 +18,11 @@ final class VoicePresets {
     static final String CUSTOM = "custom";
 
     static final P[] ALL = {
-        new P("documentary", "Documentary", "Deep, steady, unhurried", "miro", 96, -1, 2, 10, 5, 0, 1),
+        new P("documentary", "Documentary", "Deep, steady, unhurried", "hfcmale", 96, -1, 2, 10, 5, 0, 1),
         new P("audiobook", "Audiobook", "Clear woman, natural pace", "lessac", 100, 0, 0, 10, 10, 0, 1),
-        new P("bedtime", "Bedtime", "Slow, soft and low", "miro", 88, -2, 3, 20, 10, 0, 0),
+        new P("bedtime", "Bedtime", "Slow, soft and low", "hfcmale", 88, -2, 3, 20, 10, 0, 0),
         new P("storyteller", "Storyteller", "Warm woman, a little slower", "lessac", 94, -1, 2, 15, 10, 0, 1),
-        new P("focus", "Focus", "Brisk man for studying", "miro", 108, 0, 0, 10, 5, 0, 2),
+        new P("focus", "Focus", "Brisk man for studying", "ryan", 108, 0, 0, 10, 5, 0, 2),
         new P("bright", "Bright", "Light, quick woman", "lessac", 106, 1, -1, 10, 5, 0, 2),
     };
 

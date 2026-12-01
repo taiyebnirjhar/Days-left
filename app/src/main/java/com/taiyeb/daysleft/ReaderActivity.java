@@ -1677,6 +1677,12 @@ public class ReaderActivity extends Activity {
         if (ui) {
             settings.addView(switchRow("Highlight the spoken sentence", hlOn, on -> { hlOn = on; Store.setFlag(this, "rdHl", on); if (pv != null) pv.invalidate(); }), lpm(-1, -2, 0, 12, 0, 0));
             settings.addView(switchRow("Turn pages with the audio", followOn, on -> { followOn = on; Store.setFlag(this, "rdFollow", on); }), lpm(-1, -2, 0, 12, 0, 0));
+            // the background sound (chosen in Settings > Voice & sound) can be switched off for this book; on by default, for an attached audio file and for the app's own voice alike
+            settings.addView(switchRow("Background sound", Ambient.bookOn(this, item.id), on -> {
+                Ambient.setBookOn(this, item.id, on);
+                Ambient.update(this);
+                if (on && !Ambient.configured(this)) Toast.makeText(this, "Pick a sound in Settings > Voice & sound", Toast.LENGTH_LONG).show();
+            }), lpm(-1, -2, 0, 12, 0, 0));
             settings.addView(switchRow("Sync when I press Play", Store.flag(this, "syncAsk", true), on -> Store.setFlag(this, "syncAsk", on)), lpm(-1, -2, 0, 12, 0, 0));
             TextView hs = new TextView(this);
             hs.setText("Highlight style: " + (hlStyle == 0 ? "Marker" : "Underline") + "  ›");

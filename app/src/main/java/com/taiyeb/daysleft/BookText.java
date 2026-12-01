@@ -75,10 +75,18 @@ class BookText {
             }
             boolean aligned = off[pos.size()] == text.length();
             java.util.regex.Matcher tm = java.util.regex.Pattern.compile("\\S+").matcher(text);
+            boolean lineStart = true;
+            String bullet = null;   // a bullet sign standing alone at the start of the line: it has no word of its own, so it is carried onto the next word
             while (tm.find()) {
                 String tok = tm.group();
                 List<String> ws = PageMatcher.words(tok);
-                if (ws.isEmpty()) continue;
+                if (ws.isEmpty()) {
+                    if (lineStart && isBulletSign(tok)) bullet = "\u2022";
+                    lineStart = false;
+                    continue;
+                }
+                if (bullet != null) { tok = bullet + tok; bullet = null; }
+                lineStart = false;
                 float[] bx;
                 int[] lk;
                 if (aligned) {
@@ -126,6 +134,9 @@ class BookText {
             } catch (Exception ignored) {}
             return new int[]{bits, Math.round(t.getFontSizeInPt() * 2)};
         }
+
+        /** A list bullet printed as its own token: dots, squares, arrows, a dash or a star ('o' only counts as one in the symbol fonts' way: a lone letter o). */
+        static boolean isBulletSign(String t) { return t.length() == 1 && "\u2022\u25E6\u25AA\u25AB\u25CF\u25CB\u2023\u2043\u25A0\u25A1\u25C6\u25C7\u25BA\u25B6\u2219\u00B7-\u2013\u2014*+o\uF0B7\uF0A7\uF0D8".indexOf(t.charAt(0)) >= 0; }
 
         static float clamp(float v) { return Math.max(0f, Math.min(1f, v)); }
 

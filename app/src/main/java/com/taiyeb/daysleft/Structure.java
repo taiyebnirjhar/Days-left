@@ -16,7 +16,7 @@ import java.util.Map;
  * contents line, list item), SKIP = a running header or a page number (not read).
  */
 final class Structure {
-    static final int BREAK = 1, HEAD = 2, PARA = 4, LABEL = 8, SKIP = 16;
+    static final int BREAK = 1, HEAD = 2, PARA = 4, LABEL = 8, SKIP = 16, BULLET = 32;   // BULLET: the last word of a list item
 
     private static final class Line {
         int from, to, page;          // word range [from, to)
@@ -277,17 +277,29 @@ final class Structure {
             prevBody = l;
         }
         float margin = percentile(lefts, 0.2f, 0.1f), right = percentile(rights, 0.9f, 0.9f), pitch = percentile(pitches, 0.5f, 0.02f);
-        Line prev = null;
+        Line prev = null, item = null;   // item = the bullet line of the list item being read
         int displayEnd = -1;
         for (int k = 0; k < pg.size(); k++) {
             Line l = pg.get(k);
-            if (l.skip) { prev = null; continue; }
+            if (l.skip) { if (item != null && prev != null) st[prev.to - 1] |= BREAK | BULLET | PARA; item = null; prev = null; continue; }
             boolean display = l.size >= body * 1.25f;
             boolean headBold = !display && !boldBook && l.bold >= 0.8f && l.words <= 14 && !l.terminal && l.size >= body * 0.95f;
             boolean alone = prev == null || prev.terminal || (pitch > 0 && l.y - prev.y > 1.45f * pitch);
             boolean nextBreaks = k + 1 >= pg.size() || pg.get(k + 1).skip || (pitch > 0 && pg.get(k + 1).y - l.y > 1.45f * pitch)
                     || pg.get(k + 1).x0 > margin + 0.015f || pg.get(k + 1).size >= body * 1.25f || (pg.get(k + 1).words <= 10 && pg.get(k + 1).x1 < right - 0.08f && Character.isUpperCase(firstLetter(bi, tok, pg.get(k + 1))));
             boolean short_ = alone && nextBreaks && !l.terminal && l.words <= 10 && l.x1 < right - 0.08f && !display && !headBold;
+            if (isBullet(tok, l) && !display) {
+                // a list item: it ends where the next bullet starts, or where a line comes back to the margin
+                if (prev != null) st[prev.to - 1] |= BREAK | (item != null ? BULLET : 0);
+                item = l; prev = l;
+                continue;
+            }
+            if (item != null && prev != null) {
+                boolean cont = l.x0 > item.x0 + 0.008f && !(pitch > 0 && l.y - prev.y > 1.45f * pitch) && !display && !headBold;
+                if (cont) { prev = l; continue; }   // the item goes on (a wrapped line): no break here, whatever the indent looks like
+                st[prev.to - 1] |= BREAK | BULLET | PARA;   // the list ends
+                item = null;
+            }
             if (display || headBold || short_) {
                 if (prev != null) st[prev.to - 1] |= BREAK | (prev.terminal ? PARA : 0);   // whatever came before ends here
                 Line cur = l;
@@ -311,6 +323,13 @@ final class Structure {
             }
             prev = l;
         }
+        if (item != null && prev != null) st[prev.to - 1] |= BREAK | BULLET | PARA;   // the page ends inside a list
+    }
+
+    /** A line that starts with a list bullet (kept on its first printed word by the extraction). */
+    private static boolean isBullet(String[] tok, Line l) {
+        String t = tok[l.from];
+        return !t.isEmpty() && "\u2022\u25E6\u25AA\u25AB\u25CF\u25CB\u2023\u2043\u25A0\u25A1\u25C6\u25C7\u25BA\u25B6\u2219\u00B7\uF0B7\uF0A7\uF0D8".indexOf(t.charAt(0)) >= 0;
     }
 
     private static char firstLetter(BookIndex bi, String[] tok, Line l) {

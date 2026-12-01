@@ -115,4 +115,19 @@ public class ReadAloudE2ETest {
         Player.play(app); ShadowLooper.idleMainLooper();
         assertFalse(Ambient.running());
     }
+
+    @Test public void bookLevelSwitchTurnsTheSoundOffForThatBookOnly() throws Exception {
+        Ambient.choose(app, 0);
+        assertTrue("on by default", Ambient.bookOn(app, it.id));
+        Ambient.setBookOn(app, it.id, false);
+        Player.open(app, it); waitReady();
+        Player.play(app); ShadowLooper.idleMainLooper();
+        assertFalse("switched off for this book: no sound while it plays", Ambient.running());
+        Ambient.setBookOn(app, it.id, true);
+        Ambient.update(app);
+        assertTrue("switched on again: the sound comes", Ambient.running());
+        assertTrue("another book is not affected", Ambient.bookOn(app, it.id + 1));
+        Player.pause(app); ShadowLooper.idleMainLooper();
+        Ambient.choose(app, -1);
+    }
 }

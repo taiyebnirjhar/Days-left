@@ -53,6 +53,10 @@ final class Ambient {
         return best;
     }
 
+    /** Per book: the background sound plays with this book (audio file or the app's voice). On unless the reader switched it off. */
+    static boolean bookOn(Context c, int itemId) { return Store.flag(c, "ambBook_" + itemId, true); }
+    static void setBookOn(Context c, int itemId, boolean on) { Store.setFlag(c, "ambBook_" + itemId, on); }
+
     static boolean mixing(Context c) { return Store.sp(c).getBoolean("ambMix", false); }
     static void setMixing(Context c, boolean on) { Store.sp(c).edit().putBoolean("ambMix", on).apply(); }
 
@@ -92,7 +96,7 @@ final class Ambient {
     /** Starts or stops the sound to match the player (called whenever the player's state changes) or the Settings preview. */
     static void update(Context c) {
         final Context app = c.getApplicationContext();
-        boolean run = (Player.isPlaying() || previewing) && configured(app);
+        boolean run = (previewing || (Player.isPlaying() && bookOn(app, Player.itemId))) && configured(app);
         synchronized (lock) {
             wanted = run;
             if (run && th == null) {
