@@ -1,3 +1,6 @@
+#include <sched.h>
+#include <unistd.h>
+#include <sys/syscall.h>
 #include <jni.h>
 #include <string>
 #include <cstdio>
@@ -127,4 +130,14 @@ JNIEXPORT void JNICALL Java_com_taiyeb_daysleft_Whisper_nFree(JNIEnv *, jclass, 
     if (h) whisper_free((whisper_context *) h);
 }
 
+}
+
+// Pins the CALLING thread to the cores in `mask` (bit i = core i); mask 0 = every core again. Threads created later inherit it
+// (onnxruntime makes its worker threads when a session is created, so pinning before that pins them too).
+extern "C" JNIEXPORT jboolean JNICALL Java_com_taiyeb_daysleft_CpuPin_nPin(JNIEnv *, jclass, jlong mask) {
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    if (mask == 0) { for (int i = 0; i < 64 && i < CPU_SETSIZE; i++) CPU_SET(i, &set); }
+    else { for (int i = 0; i < 64; i++) if ((mask >> i) & 1) CPU_SET(i, &set); }
+    return sched_setaffinity(0, sizeof(set), &set) == 0;
 }

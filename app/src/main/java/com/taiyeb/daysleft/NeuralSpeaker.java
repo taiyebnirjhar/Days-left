@@ -60,6 +60,8 @@ final class NeuralSpeaker implements Narrator {
     private long key(int from) { return from * 1000L + Math.round(rate * 100); }
     private AudioTrack track;
     private volatile boolean firstDone;
+    private volatile boolean pinned;   // keep the synthesis threads on the fast cores (speed test result)
+    private final ThreadLocal<Boolean> pinDone = new ThreadLocal<>();
     private volatile Thread prodThread;
     private volatile boolean buffering;
 
@@ -75,7 +77,11 @@ final class NeuralSpeaker implements Narrator {
                 OfflineTtsVitsModelConfig vits = OfflineTtsVitsModelConfig.builder()
                         .setModel(new File(d, voice.onnxFile()).getPath())
                         .setTokens(new File(d, "tokens.txt").getPath()).build();
-                OfflineTtsModelConfig mc = OfflineTtsModelConfig.builder().setVits(vits).setNumThreads(3).setProvider("cpu").build();
+                String vc = Store.sp(app).getString("voiceCfg", "free:3");   // what the speed test found fastest on this phone
+                int thr = 3;
+                try { thr = Math.max(1, Math.min(8, Integer.parseInt(vc.substring(vc.indexOf(':') + 1)))); } catch (Exception ignored) {}
+                pinned = vc.startsWith("pin:") && CpuPin.pinBig();   // the engine's worker threads inherit the pinning when it is created
+                OfflineTtsModelConfig mc = OfflineTtsModelConfig.builder().setVits(vits).setNumThreads(thr).setProvider("cpu").build();
                 long t0 = System.currentTimeMillis();
                 tts = new OfflineTts(OfflineTtsConfig.builder().setModel(mc).build());
                 sr = tts.getSampleRate();
@@ -277,6 +283,7 @@ final class NeuralSpeaker implements Narrator {
     }
 
     private short[] synth(String text, double extra) {
+        if (pinned && pinDone.get() == null) { CpuPin.pinBig(); pinDone.set(true); }
         OfflineTts t = tts;
         if (t == null) return null;
         long t0 = System.currentTimeMillis();

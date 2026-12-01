@@ -107,16 +107,22 @@ final class VoiceBench {
         // ---------- Piper, the installed voice
         NaturalVoice.Voice v = NaturalVoice.current(app);
         if (NaturalVoice.installed(app, v) && Espeak.init(app)) {
-            int[] threads = {1, 2, 3, 4, 6, 8};
-            double bestRtf = 1e9; int bestT = 0;
+            // free = the system places the threads; pinned = only on the fast cores (phones with big and little cores)
+            int big = CpuPin.bigCores();
+            int[][] cfgs = big > 0 ? new int[][]{{1, 0}, {2, 0}, {3, 0}, {4, 0}, {6, 0}, {2, 1}, {3, 1}, {4, 1}} : new int[][]{{1, 0}, {2, 0}, {3, 0}, {4, 0}, {6, 0}, {8, 0}};
+            double bestRtf = 1e9, bestFree = 1e9; int bestT = 0, bestPin = 0;
             out.append("PIPER ").append(v.label).append(" (the voice in use now)\n");
-            int total = threads.length + (kokoro ? 4 : 0), step = 0;
-            for (int t : threads) {
+            if (big > 0) out.append("  ").append(big).append(" fast cores found; 'fast' = pinned to them\n");
+            int total = cfgs.length + (kokoro ? 2 : 0), step = 0;
+            for (int[] cf : cfgs) {
                 if (cancel) break;
-                status = "Piper, " + t + " thread" + (t > 1 ? "s" : "") + "…";
-                stage(app, "piper " + t + " threads");
+                int t = cf[0]; boolean pin = cf[1] == 1;
+                String name = (pin ? "fast cores, " : "any cores, ") + t + " thread" + (t > 1 ? "s" : "");
+                status = "Piper, " + name + "…";
+                stage(app, "piper " + name);
                 OfflineTts tts = null;
                 try {
+                    if (pin) CpuPin.pinBig();   // the worker threads of the engine inherit this when the engine is made
                     OfflineTtsVitsModelConfig vits = OfflineTtsVitsModelConfig.builder()
                             .setModel(new File(NaturalVoice.dir(app, v), v.onnxFile()).getPath())
                             .setTokens(new File(NaturalVoice.dir(app, v), "tokens.txt").getPath()).build();
@@ -126,15 +132,27 @@ final class VoiceBench {
                     long load = System.currentTimeMillis() - l0;
                     int sr = tts.getSampleRate();
                     double[] r = time(tts, sr, v.espeak, true, 0.80f);
-                    out.append(String.format(Locale.ENGLISH, "  %d thread%s: %.1f s of speech in %.1f s  =  RTF %.2f   (load %.1f s)\n", t, t > 1 ? "s" : " ", r[0], r[1], r[1] / r[0], load / 1000.0));
-                    if (r[1] / r[0] < bestRtf) { bestRtf = r[1] / r[0]; bestT = t; }
+                    double[] r2 = time(tts, sr, v.espeak, true, 0.80f);   // twice, keep the faster: one pass is noisy (other apps, heat)
+                    if (r2[1] / r2[0] < r[1] / r[0]) r = r2;
+                    double rtf = r[1] / r[0];
+                    out.append(String.format(Locale.ENGLISH, "  %-26s %.1f s of speech in %.1f s  =  RTF %.2f   (load %.1f s)\n", name + ":", r[0], r[1], rtf, load / 1000.0));
+                    if (rtf < bestRtf) { bestRtf = rtf; bestT = t; bestPin = pin ? 1 : 0; }
+                    if (!pin && rtf < bestFree) bestFree = rtf;
                 } catch (Throwable e) {
-                    out.append("  ").append(t).append(" threads: failed (").append(e.getMessage()).append(")\n");
-                } finally { if (tts != null) try { tts.release(); } catch (Throwable ignored) {} }
+                    out.append("  ").append(name).append(": failed (").append(e.getMessage()).append(")\n");
+                } finally {
+                    if (tts != null) try { tts.release(); } catch (Throwable ignored) {}
+                    if (pin) CpuPin.unpin();
+                }
                 pct = (++step) * 100 / total;
             }
-            if (bestT > 0) out.append(String.format(Locale.ENGLISH, "  best: %d threads, RTF %.2f\n", bestT, bestRtf));
-            Store.sp(app).edit().putInt("benchPiperThreads", bestT).putFloat("benchPiperRtf", (float) bestRtf).apply();
+            if (bestT > 0) {
+                out.append(String.format(Locale.ENGLISH, "  best: %s, %d thread%s, RTF %.2f\n", bestPin == 1 ? "fast cores" : "any cores", bestT, bestT > 1 ? "s" : "", bestRtf));
+                if (bestPin == 1 && bestFree < 1e8) out.append(String.format(Locale.ENGLISH, "  pinning gains %.0f%% over the best unpinned run\n", (1 - bestRtf / bestFree) * 100));
+                // the reading voice uses what measured best (NeuralSpeaker reads voiceCfg when it starts)
+                Store.sp(app).edit().putString("voiceCfg", (bestPin == 1 ? "pin:" : "free:") + bestT).putInt("benchPiperThreads", bestT).putFloat("benchPiperRtf", (float) bestRtf).apply();
+                out.append("  the reading voice will use this setting from now on\n");
+            }
             out.append('\n');
             if (kokoro && !cancel) kokoroPart(app, out, total, step);
         } else {
@@ -152,28 +170,36 @@ final class VoiceBench {
             if (cancel) return;
         }
         File d = kokoroDir(app);
-        int[] threads = {2, 3, 4, 6};
+        int big = CpuPin.bigCores();
+        int[][] cfgs = big > 0 ? new int[][]{{6, 0}, {4, 1}} : new int[][]{{4, 0}, {6, 0}};
         double bestRtf = 1e9; int bestT = 0;
-        for (int t : threads) {
+        int k = 0;
+        for (int[] cf : cfgs) {
             if (cancel) break;
-            status = "Kokoro, " + t + " threads…";
-            stage(app, "kokoro " + t + " threads");
+            int t = cf[0]; boolean pin = cf[1] == 1;
+            String name = (pin ? "fast cores, " : "any cores, ") + t + " threads";
+            status = "Kokoro, " + name + "…";
+            stage(app, "kokoro " + name);
             OfflineTts tts = null;
             try {
-                OfflineTtsKokoroModelConfig k = OfflineTtsKokoroModelConfig.builder()
+                if (pin) CpuPin.pinBig();
+                OfflineTtsKokoroModelConfig kc = OfflineTtsKokoroModelConfig.builder()
                         .setModel(new File(d, "model.int8.onnx").getPath()).setVoices(new File(d, "voices.bin").getPath())
                         .setTokens(new File(d, "tokens.txt").getPath()).setLexicon(new File(d, "lexicon-us-en.txt").getPath()).setLang("en-us").build();
-                OfflineTtsModelConfig mc = OfflineTtsModelConfig.builder().setKokoro(k).setNumThreads(t).setProvider("cpu").build();
+                OfflineTtsModelConfig mc = OfflineTtsModelConfig.builder().setKokoro(kc).setNumThreads(t).setProvider("cpu").build();
                 long l0 = System.currentTimeMillis();
                 tts = new OfflineTts(OfflineTtsConfig.builder().setModel(mc).build());
                 long load = System.currentTimeMillis() - l0;
                 double[] r = time(tts, tts.getSampleRate(), null, false, 1.0f);
-                out.append(String.format(Locale.ENGLISH, "  %d threads: %.1f s of speech in %.1f s  =  RTF %.2f   (load %.1f s)\n", t, r[0], r[1], r[1] / r[0], load / 1000.0));
+                out.append(String.format(Locale.ENGLISH, "  %-26s %.1f s of speech in %.1f s  =  RTF %.2f   (load %.1f s)\n", name + ":", r[0], r[1], r[1] / r[0], load / 1000.0));
                 if (r[1] / r[0] < bestRtf) { bestRtf = r[1] / r[0]; bestT = t; }
             } catch (Throwable e) {
-                out.append("  ").append(t).append(" threads: failed (").append(e.getMessage() == null ? e.toString() : e.getMessage()).append(")\n");
-            } finally { if (tts != null) try { tts.release(); } catch (Throwable ignored) {} }
-            pct = Math.min(99, (++step + 6) * 100 / (total + 6));
+                out.append("  ").append(name).append(": failed (").append(e.getMessage() == null ? e.toString() : e.getMessage()).append(")\n");
+            } finally {
+                if (tts != null) try { tts.release(); } catch (Throwable ignored) {}
+                if (pin) CpuPin.unpin();
+            }
+            pct = Math.min(99, 60 + (++k) * 18);
         }
         if (bestT > 0) {
             out.append(String.format(Locale.ENGLISH, "  best: %d threads, RTF %.2f\n", bestT, bestRtf));
