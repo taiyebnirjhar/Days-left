@@ -44,6 +44,16 @@ public class StretchCheck {
         short[] so = TimeStretch.stretch(sil, sr, 1.5f);
         check(rms(so) == 0 && Math.abs(so.length - sil.length / 1.5) < 2, "silence stretches to silence");
 
+        // PcmDecoder.toStereo: mono is copied to both sides, other rates are resampled to the output rate with the right length
+        short[] mono = new short[4410]; for (int i = 0; i < mono.length; i++) mono[i] = (short) (3000 * Math.sin(2 * Math.PI * 440 * i / 44100.0));
+        short[] st = PcmDecoder.toStereo(mono, mono.length, 1, 44100, 44100);
+        boolean same = st.length == mono.length * 2; for (int i = 0; same && i < mono.length; i++) if (st[2 * i] != mono[i] || st[2 * i + 1] != mono[i]) same = false;
+        check(same, "mono recording -> stereo: both sides carry the sound");
+        short[] up = PcmDecoder.toStereo(mono, mono.length, 1, 22050, 44100);
+        check(Math.abs(up.length / 2 - mono.length * 2) <= 2, "22.05 kHz recording -> 44.1 kHz: twice as many frames (" + up.length / 2 + ")");
+        short[] two = new short[mono.length * 2]; for (int i = 0; i < mono.length; i++) { two[2 * i] = mono[i]; two[2 * i + 1] = (short) -mono[i]; }
+        short[] kept = PcmDecoder.toStereo(two, mono.length, 2, 44100, 44100);
+        check(java.util.Arrays.equals(kept, two), "stereo recording at the output rate is left untouched");
         File d = Files.createTempDirectory("vc").toFile();
         VoiceCache c = new VoiceCache(d, 3000);
         String k1 = VoiceCache.key("miro", "1", "0.8", "v1", "Hello there.", "0.00");

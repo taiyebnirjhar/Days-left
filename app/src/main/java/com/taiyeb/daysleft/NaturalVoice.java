@@ -40,6 +40,12 @@ final class NaturalVoice {
     static void setLively(Context c, int v) { Store.sp(c).edit().putInt("nvLively", v).apply(); }
     static float[] noise(int lively) { return lively == 0 ? new float[]{0.50f, 0.60f} : lively == 2 ? new float[]{0.82f, 0.95f} : new float[]{0.667f, 0.80f}; }
 
+    /** Which voice the Pitch slider belongs to: the voice whose sample is playing, else the one loading, else the voice in use. */
+    static Voice pitchOwner(String playingId, String loadingId, Voice inUse) {
+        String id = playingId != null && !playingId.isEmpty() ? playingId : loadingId != null && !loadingId.isEmpty() ? loadingId : "";
+        return id.isEmpty() ? inUse : byId(id);
+    }
+
     /** Pitch of a voice in semitones (-4 deeper .. +4 brighter); applied to the sound after it is made, so saved sentences stay valid. */
     static int pitch(Context c, Voice v) { return Math.max(-4, Math.min(4, Store.sp(c).getInt("nvPitch_" + v.id, 0))); }
     static void setPitch(Context c, Voice v, int st) { Store.sp(c).edit().putInt("nvPitch_" + v.id, Math.max(-4, Math.min(4, st))).apply(); }

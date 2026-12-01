@@ -151,8 +151,12 @@ class Player {
     /** True while the natural voice is getting ahead of the playback ("Preparing the voice"). */
     static boolean buffering() { return virtual && spk instanceof NeuralSpeaker && ((NeuralSpeaker) spk).buffering(); }
 
+    /** Tests only: a stand-in for the natural voice (the real one needs the native engine). */
+    static java.util.function.Function<Narrator.Listener, Narrator> testNarrator;
+
     /** The natural voice, or null when it is not installed or stopped working (the phone's robotic voice is never used). */
     private static Narrator makeNarrator(Context app, int id) {
+        if (testNarrator != null) return testNarrator.apply(listener(app));
         NaturalVoice.checkCrash(app);
         if (!NaturalVoice.usable(app)) {
             final boolean crashed = Store.flag(app, "nvCrashed", false);
@@ -163,7 +167,12 @@ class Player {
                     : fetching ? "Getting the natural voice in the background. Press Play when it is ready." : "Read aloud needs the natural voice. Get it in Settings > Natural voice.", android.widget.Toast.LENGTH_LONG).show());
             return null;
         }
-        Narrator.Listener l = new Narrator.Listener() {
+        return new NeuralSpeaker(app, listener(app));
+    }
+
+    /** What the narrator tells the player: a sentence started, the book ended, the state changed. */
+    private static Narrator.Listener listener(final Context app) {
+        return new Narrator.Listener() {
             @Override public void onSentence(int from, int to) {
                 if (tl == null) return;
                 int s = tl.sentenceOf(from);
@@ -185,7 +194,6 @@ class Player {
                 PlaybackService.sync(app);
             }
         };
-        return new NeuralSpeaker(app, l);
     }
 
     private static boolean preparedOnce;

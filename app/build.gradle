@@ -7,8 +7,8 @@ android {
         applicationId 'com.taiyeb.daysleft'
         minSdk 26
         targetSdk 35
-        versionCode 97
-        versionName '3.83'
+        versionCode 98
+        versionName '3.84'
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild { cmake { arguments '-DCMAKE_BUILD_TYPE=Release', '-DANDROID_STL=c++_static' } }
     }
@@ -25,7 +25,23 @@ android {
             }
         }
     }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            returnDefaultValues = true
+            // Robolectric normally downloads its Android jar while the tests run; here it is fetched once into ROBOLECTRIC_DEPS (see tests/e2e-ui/README.md) and used offline
+            all {
+                systemProperty 'robolectric.offline', 'true'
+                systemProperty 'robolectric.dependency.dir', System.getenv('ROBOLECTRIC_DEPS') ?: '/tmp/claude-0/robolectric-deps'
+            }
+        }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
-dependencies { implementation 'com.tom-roush:pdfbox-android:2.0.27.0' }
+dependencies {
+    implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
+    // end-to-end UI tests that run on the JVM (gradle testDebugUnitTest): the real activities, sheets, sliders and settings, no phone needed
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}

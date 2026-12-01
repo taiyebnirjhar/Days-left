@@ -9,7 +9,12 @@ import json, os, re, subprocess, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 RAW = sys.argv[1]
+ONLY = sys.argv[2:]   # optional: only these scene keys are (re)built, the others are kept from ambient/manifest.json
 picks = json.load(open(os.path.join(ROOT, "tools/ambient/picks.json")))
+old = {}
+mp = os.path.join(ROOT, "ambient/manifest.json")
+if os.path.exists(mp):
+    for sc in json.load(open(mp)): old[sc["key"]] = sc
 
 def run(cmd):
     return subprocess.run(cmd, capture_output=True, text=True)
@@ -21,6 +26,8 @@ def probe(path):
 
 manifest = []
 for sc_i, sc in enumerate(picks):
+    if ONLY and sc["key"] not in ONLY and sc["key"] in old:
+        manifest.append(old[sc["key"]]); continue
     os.makedirs(os.path.join(ROOT, "ambient", sc["key"]), exist_ok=True)
     files = []
     for n, f in enumerate(sc["files"]):
@@ -39,7 +46,7 @@ for sc_i, sc in enumerate(picks):
         if r.returncode: print("FAIL", src, r.stderr[:300]); continue
         ch2, d2 = probe(dst)
         files.append({"path": rel, "bytes": os.path.getsize(dst), "seconds": round(d2, 2), "title": f["title"], "author": f["user"], "id": f["id"], "url": f["url"], "input_lufs": j["input_i"]})
-        print("%-9s %-40s %5.0fs %6.2f MB  (in %s LUFS)" % (sc["key"], f["title"][:40], d2, os.path.getsize(dst) / 1e6, j["input_i"]))
+        print("%-9s %-40s %5.0fs %6.2f MB  (in %s LUFS)" % (sc["key"], f["title"][:40], d2, os.path.getsize(dst) / 1e6, j["input_i"]), flush=True)
     manifest.append({"key": sc["key"], "name": sc["name"], "files": files})
 
 json.dump(manifest, open(os.path.join(ROOT, "ambient/manifest.json"), "w"), indent=1)

@@ -15,7 +15,7 @@ javac -cp "$OUT:$AJ" -d "$OUT" $SRC/SpeechText.java tests/host/SpeechTextCheck.j
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.SpeechTextCheck
 javac -cp "$OUT:$AJ" -d "$OUT" $SRC/Structure.java tests/host/StructureCheck.java
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.StructureCheck
-javac -cp "$OUT:$AJ" -d "$OUT" $SRC/TimeStretch.java $SRC/VoiceCache.java tests/host/StretchCheck.java
+javac -cp "$OUT:$AJ" -d "$OUT" $SRC/TimeStretch.java $SRC/VoiceCache.java $SRC/PcmDecoder.java tests/host/StretchCheck.java
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.StretchCheck
 javac -cp "$OUT:$AJ" -d "$OUT" $SRC/VoiceDsp.java tests/host/DspCheck.java
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.DspCheck

@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.*;
 import android.graphics.drawable.Icon;
+import android.os.Build;
 import android.os.*;
 import android.provider.Settings;
 import android.text.SpannableStringBuilder;
@@ -64,7 +65,8 @@ public class CountdownService extends Service {
             Notification first = act.isEmpty()
                     ? new Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_fg).setContentTitle("Days Left").build()
                     : build(act.get(0));
-            startForeground(act.isEmpty() ? 5998 : nid(act.get(0)), first, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            int fid = act.isEmpty() ? 5998 : nid(act.get(0));
+            if (Build.VERSION.SDK_INT >= 29) startForeground(fid, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(fid, first);
         } catch (Exception e) {
             Dbg.e("Countdown", "startForeground refused", e);
         }
@@ -79,7 +81,7 @@ public class CountdownService extends Service {
             return START_STICKY;
         }
         stopForeground(STOP_FOREGROUND_REMOVE);
-        startForeground(nid(act.get(0)), build(act.get(0)), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        if (Build.VERSION.SDK_INT >= 29) startForeground(nid(act.get(0)), build(act.get(0)), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(nid(act.get(0)), build(act.get(0)));
         Set<Integer> keep = new HashSet<>();
         for (Cd d : act) keep.add(nid(d));
         for (StatusBarNotification n : nm.getActiveNotifications())
@@ -234,7 +236,7 @@ public class CountdownService extends Service {
         p.gravity = Gravity.TOP | (right ? Gravity.END : Gravity.START);
         p.x = right ? rightMargin : leftX;
         p.y = y;
-        p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        if (Build.VERSION.SDK_INT >= 30) p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         try {
             if (ov == null) {
                 ov = new TextView(this);

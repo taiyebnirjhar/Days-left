@@ -22,16 +22,8 @@ final class Ambient {
     private static volatile float[] levels = new float[N];
     private static volatile float master = 0.4f;
 
-    // (rain, waves, fire, crickets, birds, wind, space, music) in percent, and the name
-    static final String[] PRESET_NAMES = {"Off", "Rainy night", "Seaside", "Campfire", "Forest dawn", "Deep space"};
-    static final int[][] PRESETS = {
-        {0, 0, 0, 0, 0, 0, 0, 0},
-        {70, 0, 0, 22, 0, 10, 0, 0},
-        {0, 70, 0, 0, 40, 14, 0, 0},
-        {0, 0, 70, 45, 0, 8, 0, 0},
-        {0, 0, 0, 0, 62, 32, 0, 14},
-        {0, 0, 0, 0, 0, 0, 80, 32},
-    };
+    /** True while the sound is meant to be playing (tests and the Settings row use it). */
+    static boolean running() { synchronized (lock) { return wanted && th != null; } }
 
     static String name(int i) { return AmbientCatalog.NAMES[i]; }
     static int level(Context c, int i) { return NaturalVoice.getInt(c, "amb_" + i, 0, 0, 100); }
@@ -39,12 +31,30 @@ final class Ambient {
     static int master(Context c) { return NaturalVoice.getInt(c, "ambMaster", 55, 0, 100); }
     static void setMaster(Context c, int pct) { NaturalVoice.setInt(c, "ambMaster", pct); settingsChanged(c); }
 
-    static void applyPreset(Context c, int idx) {
+    /** One sound at a time (the default): sound i at full level, every other one off. i < 0 = none. */
+    static void choose(Context c, int i) {
         android.content.SharedPreferences.Editor e = Store.sp(c).edit();
-        for (int i = 0; i < N; i++) e.putInt("amb_" + i, PRESETS[idx][i]);
-        e.putInt("ambPreset", idx).apply();
+        for (int k = 0; k < N; k++) e.putInt("amb_" + k, k == i ? 100 : 0);
+        e.apply();
         settingsChanged(c);
     }
+
+    /** The sound that is on when only one is: its index, or -1 (none, or several mixed). */
+    static int chosen(Context c) {
+        int on = -1, n = 0;
+        for (int i = 0; i < N; i++) if (level(c, i) > 0) { on = i; n++; }
+        return n == 1 ? on : -1;
+    }
+
+    /** The loudest sound (for going from a mix back to one sound), -1 if all are off. */
+    static int loudest(Context c) {
+        int best = -1, bl = 0;
+        for (int i = 0; i < N; i++) if (level(c, i) > bl) { bl = level(c, i); best = i; }
+        return best;
+    }
+
+    static boolean mixing(Context c) { return Store.sp(c).getBoolean("ambMix", false); }
+    static void setMixing(Context c, boolean on) { Store.sp(c).edit().putBoolean("ambMix", on).apply(); }
 
     static boolean configured(Context c) {
         if (master(c) <= 0) return false;
@@ -55,6 +65,8 @@ final class Ambient {
     /** A short description of the mix for the Settings row. */
     static String summary(Context c) {
         if (!configured(c)) return "Off · rain, waves, campfire, crickets, birds, wind, space, soft music";
+        int one = chosen(c);
+        if (one >= 0) return name(one);
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < N; i++) if (level(c, i) > 0) { if (sb.length() > 0) sb.append(", "); sb.append(name(i).toLowerCase()).append(' ').append(level(c, i)).append('%'); }
         return sb.toString();
@@ -87,6 +99,7 @@ final class Ambient {
                 load(app);
                 th = new Thread(() -> loop(app), "ambient");
                 th.setPriority(Thread.NORM_PRIORITY + 1);
+                th.setDaemon(true);
                 th.start();
             }
         }

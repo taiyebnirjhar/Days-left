@@ -1,0 +1,298 @@
+package com.taiyeb.daysleft;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Dialog;
+import android.content.SharedPreferences;
+import android.view.View;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The app driven the way a person drives it: every screen opens, every control does what it says. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35)
+public class AppE2ETest {
+    MainActivity a;
+    SharedPreferences sp;
+
+    @Before public void setUp() {
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        Store.setFlag(app, "toured", true);
+        NaturalVoice.downloading = false; NaturalVoice.dlPct = -1; VoiceBench.running = false; AmbientLibrary.dlScene = -1; AmbientLibrary.error = "";
+        a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        sp = Store.sp(a);
+    }
+
+    static View screen(MainActivity a) { return a.getWindow().getDecorView(); }
+
+    // ---------------------------------------------------------------- the screens
+    @Test public void everyScreenOpensWithoutCrashing() {
+        a.showHome();
+        a.showSettings();
+        assertTrue("Settings lists the voice", Ui.has(screen(a), "Natural voice"));
+        assertTrue("Settings lists the ambient sound", Ui.has(screen(a), "Ambient sound"));
+        assertTrue("Settings lists the speed test", Ui.has(screen(a), "Voice speed test"));
+        a.showLog();
+        a.showTemplates();
+        a.showEditor(new Cd(), true);
+        a.showVoices();
+        assertNotNull(ShadowDialog.getLatestDialog());
+        a.showAmbient();
+        a.showBench();
+        a.showTour();
+    }
+
+    @Test public void settingsRowsOpenTheirSheets() {
+        a.showSettings();
+        Ui.tap(screen(a), "Natural voice");
+        assertTrue(Ui.has(Ui.dialogRoot(), "Style"));
+        ShadowDialog.getLatestDialog().dismiss();
+        Ui.tap(screen(a), "Ambient sound");
+        assertTrue(Ui.has(Ui.dialogRoot(), "Volume"));
+        ShadowDialog.getLatestDialog().dismiss();
+        Ui.tap(screen(a), "Voice speed test");
+        assertTrue(Ui.has(Ui.dialogRoot(), "Voice speed test"));
+    }
+
+    // ---------------------------------------------------------------- the sliders that replaced the - / + counters
+    @Test public void sliderValuesComeOutRightAndApplyWhenTheFingerLifts() {
+        final int[] got = {-1};
+        android.widget.LinearLayout s = a.stepper("Nudge time", "Hour", 19, 0, 23, 1, ":00", v -> got[0] = v);
+        a.setContentView(s);
+        SeekBar sb = Ui.seekBars(s).get(0);
+        assertEquals(19, sb.getProgress());
+        assertTrue(Ui.has(s, "19:00"));
+        Ui.drag(sb, 7);
+        assertEquals(7, got[0]);
+        assertTrue("the value text follows", Ui.has(s, "7:00"));
+        Ui.drag(sb, 0);
+        assertEquals(0, got[0]);
+        Ui.drag(sb, 23);
+        assertEquals(23, got[0]);
+    }
+
+    @Test public void aLongRangeSliderUsesACurveAndStaysOnTheStep() {
+        final int[] got = {-1};
+        android.widget.LinearLayout s = a.stepper("Time", "Rough estimate", 60, 5, 3000, 5, " min", v -> got[0] = v);
+        SeekBar sb = Ui.seekBars(s).get(0);
+        Ui.drag(sb, 0); assertEquals(5, got[0]);
+        Ui.drag(sb, 1000); assertEquals(3000, got[0]);
+        Ui.drag(sb, 100); assertTrue("small values are easy to reach: " + got[0], got[0] < 80 && got[0] % 5 == 0);
+        Ui.drag(sb, 500); assertTrue("the middle is not the middle of the range: " + got[0], got[0] > 600 && got[0] < 900 && got[0] % 5 == 0);
+        // a value that is set shows where it should
+        android.widget.LinearLayout s2 = a.stepper("Time", null, 600, 5, 3000, 5, " min", v -> {});
+        int p = Ui.seekBars(s2).get(0).getProgress();
+        Ui.drag(Ui.seekBars(s2).get(0), p);
+        assertTrue(Ui.has(s2, "600 min"));
+    }
+
+    // ---------------------------------------------------------------- Natural voice
+    @Test public void voiceSheetPresetsMoveEverySlider() {
+        a.showVoices();
+        View v = Ui.dialogRoot();
+        Ui.tap(v, "Calm");
+        assertEquals(92, sp.getInt("nvPace", -1)); assertEquals(2, sp.getInt("nvWarm", -1)); assertEquals(45, sp.getInt("nvClean", -1));
+        assertEquals(35, sp.getInt("nvSmooth", -1)); assertEquals(10, sp.getInt("nvRoom", -1)); assertEquals(0, sp.getInt("nvLively", -1));
+        assertEquals("Speed of speech slider shows the preset", 92 - NaturalVoice.PACE_MIN, Ui.sliderOf(v, "Speed of speech").getProgress());
+        assertTrue(Ui.has(v, "92%"));
+        Ui.tap(v, "Lively");
+        assertEquals(105, sp.getInt("nvPace", -1)); assertEquals(-1, sp.getInt("nvWarm", 99)); assertEquals(2, sp.getInt("nvLively", -1));
+        assertEquals(105 - NaturalVoice.PACE_MIN, Ui.sliderOf(v, "Speed of speech").getProgress());
+        Ui.tap(v, "Natural");
+        assertEquals(100, sp.getInt("nvPace", -1)); assertEquals(0, sp.getInt("nvWarm", 99)); assertEquals(25, sp.getInt("nvClean", -1)); assertEquals(1, sp.getInt("nvLively", -1));
+    }
+
+    @Test public void voiceSheetEverySliderSavesItsSetting() {
+        a.showVoices();
+        View v = Ui.dialogRoot();
+        Ui.drag(v, "Speed of speech", 50 - 0);              // progress = value - min (70)
+        assertEquals(NaturalVoice.PACE_MIN + 50, sp.getInt("nvPace", -1));
+        Ui.drag(v, "Warmth", 12);                              // -6 .. +6 -> +6
+        assertEquals(6, sp.getInt("nvWarm", -99));
+        Ui.drag(v, "Noise clean-up (hiss)", 80);
+        assertEquals(80, sp.getInt("nvClean", -1));
+        Ui.drag(v, "Smoothness (less buzz, less metal)", 60);
+        assertEquals(60, sp.getInt("nvSmooth", -1));
+        Ui.drag(v, "Room (a studio feel)", 33);
+        assertEquals(33, sp.getInt("nvRoom", -1));
+        // the chain that the voice uses has them all
+        VoiceFx.P p = NaturalVoice.fx(a, NaturalVoice.current(a), 1f);
+        assertEquals(1.2f, p.speed, 1e-4f); assertEquals(6f, p.warmDb, 0f); assertEquals(80, p.clean); assertEquals(60, p.smooth); assertEquals(33, p.room);
+    }
+
+    @Test public void pitchSliderChangesThePitchOfTheVoiceYouHear() {
+        a.showVoices();
+        View v = Ui.dialogRoot();
+        assertTrue("nothing playing: the pitch belongs to the voice in use", Ui.has(v, "Pitch · Miro"));
+        Ui.drag(v, "Pitch · Miro", 8);                         // -4 .. +4 -> +4
+        assertEquals(4, sp.getInt("nvPitch_miro", 99));
+        assertEquals(4f, NaturalVoice.fx(a, NaturalVoice.byId("miro"), 1f).pitch, 0f);
+        assertEquals("the other voice is not touched", 0f, NaturalVoice.fx(a, NaturalVoice.byId("lessac"), 1f).pitch, 0f);
+        // the rule the slider follows: the voice whose sample is playing, then the one loading, then the one in use
+        NaturalVoice.Voice miro = NaturalVoice.byId("miro");
+        assertEquals("lessac", NaturalVoice.pitchOwner("lessac", "", miro).id);
+        assertEquals("lessac", NaturalVoice.pitchOwner("", "lessac", miro).id);
+        assertEquals("miro", NaturalVoice.pitchOwner("", "", miro).id);
+        // back to Natural resets the pitch too
+        Ui.tap(v, "Back to Natural");
+        assertEquals(0, sp.getInt("nvPitch_miro", 99));
+        assertEquals(8 - 4, Ui.sliderOf(v, "Pitch · Miro").getProgress());
+    }
+
+    @Test public void voiceListHasOneManAndOneWoman() {
+        assertEquals(2, NaturalVoice.VOICES.length);
+        a.showVoices();
+        View v = Ui.dialogRoot();
+        assertTrue(Ui.has(v, "Miro")); assertTrue(Ui.has(v, "Lessac"));
+    }
+
+    // ---------------------------------------------------------------- Ambient sound
+    private static int highlighted(View root, String[] labels) {
+        int n = 0;
+        for (String l : labels) if (Ui.text(root, l).getCurrentTextColor() == CountdownService.ACC[0]) n++;
+        return n;
+    }
+    static String[] choices() { String[] l = new String[Ambient.N + 1]; l[0] = "None"; for (int i = 0; i < Ambient.N; i++) l[i + 1] = Ambient.name(i); return l; }
+
+    @Test public void ambientPicksExactlyOneSoundAtATime() {
+        a.showAmbient();
+        View v = Ui.dialogRoot();
+        assertEquals("one choice is marked at the start", 1, highlighted(v, choices()));
+        Ui.tap(v, "Rain");
+        assertEquals(100, sp.getInt("amb_0", -1));
+        for (int i = 1; i < Ambient.N; i++) assertEquals("only Rain is on", 0, sp.getInt("amb_" + i, -1));
+        assertEquals("only one choice is marked", 1, highlighted(v, choices()));
+        assertEquals(CountdownService.ACC[0], Ui.text(v, "Rain").getCurrentTextColor());
+        Ui.tap(v, "Campfire");
+        assertEquals(0, sp.getInt("amb_0", -1)); assertEquals(100, sp.getInt("amb_2", -1));
+        assertEquals(1, highlighted(v, choices()));
+        assertEquals(CountdownService.ACC[0], Ui.text(v, "Campfire").getCurrentTextColor());
+        assertEquals(2, Ambient.chosen(a));
+        Ui.tap(v, "None");
+        for (int i = 0; i < Ambient.N; i++) assertEquals(0, sp.getInt("amb_" + i, -1));
+        assertEquals(1, highlighted(v, choices()));
+        assertFalse(Ambient.configured(a));
+    }
+
+    @Test public void ambientNamesAreTheEightSounds() {
+        String[] want = {"Rain", "Ocean waves", "Campfire", "Night crickets", "Morning birds", "Wind", "Deep space", "Soft music"};
+        for (int i = 0; i < want.length; i++) assertEquals(want[i], Ambient.name(i));
+        for (int i = 0; i < want.length; i++) assertTrue("recordings for " + want[i], AmbientCatalog.FILES[i].length >= 3);
+    }
+
+    @Test public void ambientVolumeAndMixer() {
+        a.showAmbient();
+        View v = Ui.dialogRoot();
+        Ui.drag(v, "Volume", 30);
+        assertEquals(30, sp.getInt("ambMaster", -1));
+        Ui.tap(v, "Wind");
+        assertEquals(5, Ambient.chosen(a));
+        // the mixer is hidden until it is switched on
+        assertFalse(Ambient.mixing(a));
+        Ui.tap(v, "Mix several sounds");
+        assertTrue(Ambient.mixing(a));
+        assertEquals("the mixer starts from the sound that was playing", 100, sp.getInt("amb_5", -1));
+        Ui.drag(v, "Wind", 0);
+        Ui.drag(v, "Rain", 40); assertEquals(40, sp.getInt("amb_0", -1));
+        Ui.drag(v, "Campfire", 70); assertEquals(70, sp.getInt("amb_2", -1));
+        assertEquals("several are on: no single choice", -1, Ambient.chosen(a));
+        assertEquals(2, Ambient.loudest(a));
+        Ui.tap(v, "Mix several sounds");   // back to one: the loudest of the mix stays
+        assertFalse(Ambient.mixing(a));
+        assertEquals(2, Ambient.chosen(a));
+        assertEquals(100, sp.getInt("amb_2", -1)); assertEquals(0, sp.getInt("amb_0", -1)); assertEquals(0, sp.getInt("amb_5", -1));
+    }
+
+    @Test public void ambientSummaryDescribesTheChoice() {
+        assertTrue(Ambient.summary(a).startsWith("Off"));
+        Ambient.choose(a, 1);
+        assertEquals("Ocean waves", Ambient.summary(a));
+        Ambient.choose(a, -1);
+        assertTrue(Ambient.summary(a).startsWith("Off"));
+    }
+
+    @Test public void ambientTellsWhatItNeedsToDownload() {
+        // nothing downloaded in a test: a picked sound says how big its recordings are, one that is not picked says when it is fetched
+        assertTrue(AmbientLibrary.status(a, 0, true).startsWith("Needs a download of"));
+        assertTrue(AmbientLibrary.status(a, 0, false).contains("downloaded when you switch it on"));
+        assertFalse(AmbientLibrary.installed(a, 0));
+    }
+
+    // ---------------------------------------------------------------- the countdown list
+    @Test public void addingACountdownShowsItOnTheHomeScreen() {
+        List<Cd> list = new ArrayList<>();
+        Cd c = new Cd(); c.id = 1; c.label = "Holiday"; c.emoji = "🏖"; long today = java.time.LocalDate.now().toEpochDay(); c.target = today + 10; c.start = today - 5;   // days since 1970
+        list.add(c);
+        Store.save(a, list);
+        a.showHome();
+        assertTrue(Ui.has(screen(a), "Holiday"));
+    }
+
+    // ---------------------------------------------------------------- the library and Learn items
+    @Test public void libraryScreensOpen() {
+        a.learn.addSheet();
+        a.learn.newBook();
+        Item it = new Item(); it.id = 5; it.title = "Deep Work"; it.type = 2; it.mins = 300;
+        Learn.upsert(a, it);
+        a.learn.itemSheet(it, true, () -> {}, false);
+        Dialog d = ShadowDialog.getLatestDialog();
+        assertNotNull(d);
+        View v = d.getWindow().getDecorView();
+        assertTrue("the time estimate is a slider now", Ui.has(v, "Time"));
+        // the time slider reaches the item when saved: 5 .. 3000 min on a curve, steps of 5
+        SeekBar sb = Ui.sliderOf(v, "Time");
+        Ui.drag(sb, 200);
+        assertTrue(Ui.texts(v).toString(), Ui.texts(v).stream().anyMatch(t -> t.endsWith(" min")));
+        a.learn.pasteSheet(0, () -> {});
+        a.learn.showPlanEditor(new Plan(), true);
+    }
+
+    // ---------------------------------------------------------------- everything that downloads runs in the background service
+    private String nextServiceJob() {
+        android.content.Intent i = org.robolectric.Shadows.shadowOf((android.app.Application) a.getApplicationContext()).getNextStartedService();
+        return i == null ? null : i.getComponent().getClassName();
+    }
+
+    @Test public void aVoiceThatIsNotOnThePhoneDownloadsInTheBackground() {
+        a.showVoices();
+        View v = Ui.dialogRoot();
+        Ui.tap(v, "Lessac");
+        assertTrue("the screens see the download at once", NaturalVoice.downloading);
+        assertEquals("lessac", NaturalVoice.downloadingId);
+        assertEquals("a foreground service does the work", "com.taiyeb.daysleft.DownloadService", nextServiceJob());
+    }
+
+    @Test public void theSpeedTestRunsInTheBackground() {
+        a.showBench();
+        View v = Ui.dialogRoot();
+        Ui.tap(v, "Start");
+        assertTrue(VoiceBench.running);
+        assertEquals("com.taiyeb.daysleft.DownloadService", nextServiceJob());
+        VoiceBench.running = false;
+    }
+
+    @Test public void pickingASoundFetchesItsRecordingsInTheBackground() {
+        a.showAmbient();
+        View v = Ui.dialogRoot();
+        Ui.tap(v, "Rain");
+        assertEquals("the pick starts the download", 0, AmbientLibrary.dlScene);
+        assertEquals("com.taiyeb.daysleft.DownloadService", nextServiceJob());
+        assertTrue("the sheet says so", AmbientLibrary.status(a, 0, true).startsWith("Downloading"));
+        // the engine is on (it plays nothing until the recordings are here)
+        assertTrue(Ambient.configured(a));
+    }
+}

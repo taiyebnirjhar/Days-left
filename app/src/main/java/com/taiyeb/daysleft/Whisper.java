@@ -9,7 +9,8 @@ import java.net.URL;
 
 /** Offline speech-to-text (whisper.cpp). The model is downloaded once and stays on the phone. */
 class Whisper {
-    static { System.loadLibrary("dayswhisper"); }
+    // a phone without the native library (or a test on a computer) must not die in the class initialiser: the natives then fail when called, where callers handle it
+    static { try { System.loadLibrary("dayswhisper"); } catch (UnsatisfiedLinkError e) { /* logged by the first caller that needs it */ } }
 
     // 0 = base (more accurate), 1 = tiny (about 3x faster)
     static final String[] MODELS = {"ggml-base.en-q5_1.bin", "ggml-tiny.en-q5_1.bin"};
@@ -28,7 +29,7 @@ class Whisper {
     static native void nFree(long ctx);
     static native void nAbort(boolean on);
     /** Makes a running transcription give up within a moment (or clears that). */
-    static void abort(boolean on) { nAbort(on); if (on) Dbg.i("Whisper", "abort requested"); }
+    static void abort(boolean on) { try { nAbort(on); } catch (UnsatisfiedLinkError e) { /* no native library: nothing is running */ } if (on) Dbg.i("Whisper", "abort requested"); }
 
     private static long ctx;
     private static int ctxModel = -1;

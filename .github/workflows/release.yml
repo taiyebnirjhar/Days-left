@@ -36,6 +36,19 @@ jobs:
           v=$(grep -oP "versionName '\K[^']+" app/build.gradle)
           echo "tag=v$v" >> $GITHUB_OUTPUT
           if gh release view "v$v" >/dev/null 2>&1; then echo "skip=true" >> $GITHUB_OUTPUT; else echo "skip=false" >> $GITHUB_OUTPUT; fi
+      # No release without the tests: the app is driven screen by screen on the build machine (Robolectric), and the voice / sync / text checks run.
+      - name: Android jar for the UI tests (Robolectric runs offline)
+        if: steps.v.outputs.skip == 'false'
+        run: |
+          mkdir -p "$RUNNER_TEMP/robolectric"
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/robolectric/android-all-instrumented-15-robolectric-12650502-i7.jar" https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar
+          echo "ROBOLECTRIC_DEPS=$RUNNER_TEMP/robolectric" >> $GITHUB_ENV
+      - name: Host checks (voice, sync, text, ambient)
+        if: steps.v.outputs.skip == 'false'
+        run: sh tests/host/run.sh
+      - name: App tests (every screen, every control, read aloud, services)
+        if: steps.v.outputs.skip == 'false'
+        run: chmod +x gradlew && ./gradlew testDebugUnitTest --no-daemon -q
       - if: steps.v.outputs.skip == 'false'
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon -q
       - name: Check the APK is signed with the key from the secret

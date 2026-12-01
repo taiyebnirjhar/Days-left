@@ -56,8 +56,8 @@ public class DownloadService extends Service {
         final boolean stopping = in != null && "stop".equals(in.getAction());
         try {
             Notification first = note();
-            if (Build.VERSION.SDK_INT >= 29) startForeground(7200, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-            else startForeground(7200, first);
+            if (Build.VERSION.SDK_INT >= 29) startForeground(7300, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            else startForeground(7300, first);
         } catch (Exception e) {
             Dbg.e("Download", "startForeground refused", e);
             if (!working) stopSelf();
@@ -85,7 +85,7 @@ public class DownloadService extends Service {
 
     private void tick() {
         if (!working) return;
-        try { nm.notify(7200, note()); } catch (Exception ignored) {}
+        try { nm.notify(7300, note()); } catch (Exception ignored) {}
         h.postDelayed(this::tick, 1000);
     }
 
@@ -107,7 +107,7 @@ public class DownloadService extends Service {
     private void finishNote(String t, String x) {
         Notification n = new Notification.Builder(this, "downloads").setSmallIcon(R.drawable.ic_fg).setContentTitle(t).setContentText(x)
                 .setAutoCancel(true).setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build();
-        nm.notify(7201, n);
+        nm.notify(7301, n);
     }
 
     private void loop() {

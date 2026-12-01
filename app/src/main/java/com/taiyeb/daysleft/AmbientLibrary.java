@@ -127,7 +127,10 @@ final class AmbientLibrary {
             history.add(new double[]{fi, start}); if (history.size() > 5) history.remove(0);
             lastFile[0] = fi;
             double dur = Double.parseDouble(fs[fi][2]);
-            return PcmDecoder.decode(file(c, scene, fi).getPath(), start, Math.min(seg, dur - 1), SR);
+            long t0 = System.currentTimeMillis();
+            short[] pcm = PcmDecoder.decode(file(c, scene, fi).getPath(), start, Math.min(seg, dur - 1), SR);
+            Dbg.i("Ambient", AmbientCatalog.NAMES[scene] + ": a stretch of " + (pcm.length / 2 / SR) + " s from recording " + fi + " at " + (int) start + " s, decoded in " + (System.currentTimeMillis() - t0) + " ms");
+            return pcm;
         };
     }
 }

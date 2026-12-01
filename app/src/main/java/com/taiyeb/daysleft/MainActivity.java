@@ -296,7 +296,7 @@ public class MainActivity extends Activity {
     String fmt(LocalDate d) { return CountdownService.fmt(d); }
 
     void sync() {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         try { CountdownService.sync(this); } catch (Exception ignored) {}
     }
@@ -1240,21 +1240,48 @@ public class MainActivity extends Activity {
         return box;
     }
 
-    /** Ambient soundscape: presets, a volume and a level for each sound. Plays while the sheet is open (so it can be judged) and while a book is read. */
+    /** A grid of choices where exactly one is selected (all rows share the selection). cur < 0 = none selected. */
+    LinearLayout choiceGrid(String[] labels, int cols, int cur, IntConsumer cb) {
+        LinearLayout col = col();
+        final int[] sel = {cur};
+        final TextView[] ts = new TextView[labels.length];
+        Runnable paint = () -> {
+            for (int i = 0; i < ts.length; i++) {
+                boolean on = i == sel[0];
+                ts[i].setBackground(rr(on ? alpha(ACC[0], 0x33) : CARD2, 14));
+                ts[i].setTextColor(on ? ACC[0] : SUB);
+            }
+        };
+        LinearLayout row = null;
+        for (int i = 0; i < labels.length; i++) {
+            if (i % cols == 0) { row = hrow(); col.addView(row, lp(-1, -2, 0, i == 0 ? 0 : 8, 0, 0)); }
+            final int idx = i;
+            ts[i] = tv(labels[i], 14, SUB, true);
+            ts[i].setGravity(Gravity.CENTER);
+            ts[i].setPadding(dp(6), dp(12), dp(6), dp(12));
+            ts[i].setOnClickListener(v -> { sel[0] = idx; paint.run(); cb.accept(idx); });
+            row.addView(ts[i], wt(i % cols == 0 ? 0 : 4, 0, i % cols == cols - 1 ? 0 : 4, 0));
+        }
+        paint.run();
+        return col;
+    }
+
+    /** Ambient sound: choose ONE recording (rain, waves, ...) and a volume; an optional switch opens a mixer for several at once. */
     void showAmbient() {
         LinearLayout b = col();
-        b.addView(tv("Real recordings of nature, played softly under the voice. They never loop: stretches are picked at random and faded into each other, so there is no start or end to hear. Each sound is downloaded once, in the background, when you first switch it on. Mix them as you like and hear every change at once.", 13, SUB, false), lp(-1, -2, 4, 0, 0, 10));
+        b.addView(tv("A real recording of nature, played softly under the voice. It never loops: stretches are picked at random and faded into each other, so there is no start or end to hear. A sound is downloaded once, in the background, the first time you pick it.", 13, SUB, false), lp(-1, -2, 4, 0, 0, 10));
         final java.util.List<Runnable> sliders = new java.util.ArrayList<>();
-        b.addView(tv("Scene", 13, SUB, true), lp(-1, -2, 4, 0, 0, 6));
-        int cur = Store.sp(this).getInt("ambPreset", 0);
-        b.addView(chips(new String[]{Ambient.PRESET_NAMES[0], Ambient.PRESET_NAMES[1], Ambient.PRESET_NAMES[2]}, cur < 3 ? cur : -1, i -> {
-            Ambient.applyPreset(this, i); for (Runnable r : sliders) r.run();
-        }), lp(-1, -2, 0, 0, 0, 8));
-        b.addView(chips(new String[]{Ambient.PRESET_NAMES[3], Ambient.PRESET_NAMES[4], Ambient.PRESET_NAMES[5]}, cur >= 3 ? cur - 3 : -1, i -> {
-            Ambient.applyPreset(this, i + 3); for (Runnable r : sliders) r.run();
-        }), lp(-1, -2, 0, 0, 0, 12));
-        b.addView(tuneRow("Volume", 0, 100, () -> Ambient.master(this), v -> v + "%", v -> Ambient.setMaster(this, v), sliders), lp(-1, -2, 0, 0, 0, 8));
-        b.addView(tv("Sounds", 13, SUB, true), lp(-1, -2, 4, 8, 0, 6));
+        // ---- one sound
+        final LinearLayout single = col();
+        String[] labels = new String[Ambient.N + 1];
+        labels[0] = "None";
+        for (int i = 0; i < Ambient.N; i++) labels[i + 1] = Ambient.name(i);
+        final TextView oneStatus = tv("", 12, SUB, false);
+        oneStatus.setPadding(dp(4), dp(8), 0, 0);
+        single.addView(choiceGrid(labels, 3, Ambient.chosen(this) + 1, i -> Ambient.choose(this, i - 1)));
+        single.addView(oneStatus);
+        // ---- several sounds (off by default)
+        final LinearLayout mix = col();
         final TextView[] status = new TextView[Ambient.N];
         for (int i = 0; i < Ambient.N; i++) {
             final int idx = i;
@@ -1262,11 +1289,23 @@ public class MainActivity extends Activity {
             status[i] = tv("", 12, SUB, false);
             status[i].setPadding(0, dp(2), 0, 0);
             card.addView(status[i]);
-            b.addView(card, lp(-1, -2, 0, 0, 0, 8));
+            mix.addView(card, lp(-1, -2, 0, 0, 0, 8));
         }
-        TextView off = button("Turn all off", CARD2, TXT);
-        off.setOnClickListener(x -> { Ambient.applyPreset(this, 0); for (Runnable r : sliders) r.run(); });
-        b.addView(off, lp(-1, -2, 0, 6, 0, 8));
+        b.addView(tv("Sound", 13, SUB, true), lp(-1, -2, 4, 0, 0, 6));
+        b.addView(single, lp(-1, -2, 0, 0, 0, 12));
+        b.addView(mix, lp(-1, -2, 0, 0, 0, 4));
+        b.addView(tuneRow("Volume", 0, 100, () -> Ambient.master(this), v -> v + "%", v -> Ambient.setMaster(this, v), sliders), lp(-1, -2, 0, 0, 0, 8));
+        final Runnable layout = () -> {
+            boolean m = Ambient.mixing(this);
+            single.setVisibility(m ? View.GONE : View.VISIBLE);
+            mix.setVisibility(m ? View.VISIBLE : View.GONE);
+        };
+        b.addView(switchRow("Mix several sounds", "Off: one sound at a time. On: a slider for each sound", Ambient.mixing(this), on -> {
+            Ambient.setMixing(this, on);
+            if (!on) Ambient.choose(this, Ambient.loudest(this));   // back to one sound: the loudest of the mix
+            layout.run();
+        }), lp(-1, -2, 0, 0, 0, 8));
+        layout.run();
         TextView credits = tv("Sound credits", 13, ACC[0], true);
         credits.setPadding(dp(4), dp(8), dp(4), dp(8));
         credits.setOnClickListener(x -> {
@@ -1282,11 +1321,14 @@ public class MainActivity extends Activity {
         sv.setVerticalScrollBarEnabled(false);
         sv.addView(b);
         Dialog dlg = sheet("Ambient sound", sv);
-        // the download state under each slider
+        // the download state under the pick (or under each slider in the mixer)
         final Runnable poll = new Runnable() {
             @Override public void run() {
                 if (!dlg.isShowing()) return;
-                for (int i = 0; i < Ambient.N; i++) { String t = Ambient.status(MainActivity.this, i); status[i].setText(t); status[i].setVisibility(t.isEmpty() ? View.GONE : View.VISIBLE); }
+                int one = Ambient.chosen(MainActivity.this);
+                String t = one >= 0 ? Ambient.status(MainActivity.this, one) : "";
+                oneStatus.setText(t); oneStatus.setVisibility(t.isEmpty() ? View.GONE : View.VISIBLE);
+                for (int i = 0; i < Ambient.N; i++) { String s2 = Ambient.status(MainActivity.this, i); status[i].setText(s2); status[i].setVisibility(s2.isEmpty() ? View.GONE : View.VISIBLE); }
                 h.postDelayed(this, 500);
             }
         };
@@ -1309,10 +1351,7 @@ public class MainActivity extends Activity {
         final String[] loading = {""};   // the voice whose sample is being prepared (the button spins)
         // the pitch slider belongs to the voice you are hearing (its sample is playing), else to the voice in use: before, it always changed the voice in use,
         // so moving it while the OTHER voice played changed nothing you could hear
-        final java.util.function.Supplier<NaturalVoice.Voice> pitchVoice = () -> {
-            String id = !playing[0].isEmpty() ? playing[0] : !loading[0].isEmpty() ? loading[0] : "";
-            return id.isEmpty() ? NaturalVoice.current(this) : NaturalVoice.byId(id);
-        };
+        final java.util.function.Supplier<NaturalVoice.Voice> pitchVoice = () -> NaturalVoice.pitchOwner(playing[0], loading[0], NaturalVoice.current(this));
         // every change of a control: the sample that is playing and a book that is being read aloud use it at once
         final Runnable tuned = () -> { VoicePreview.refresh(); Player.voiceSettingsChanged(); };
         // ---- style presets: they set every slider below

@@ -8,7 +8,7 @@ import java.io.File;
  * frequency, read from sysfs, so it follows whatever phone this runs on. A thread created by a pinned thread inherits the pinning.
  */
 final class CpuPin {
-    static { System.loadLibrary("dayswhisper"); }
+    static { try { System.loadLibrary("dayswhisper"); } catch (UnsatisfiedLinkError e) { /* pinning is optional */ } }
     private static native boolean nPin(long mask);
 
     private static long bigMask = -1;
