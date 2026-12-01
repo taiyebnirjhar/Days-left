@@ -26,6 +26,10 @@ public class SpeechTextCheck {
         eq("Chapter 2: The Start", "Chapter 2: The Start");
         eq("Steps:", "Steps.");
         eq("24/7 support and 50% off.", "24/7 support and 50% off.");
+        eq("Forever\u2014and forever.", "Forever, and forever.");
+        eq("It was late \u2014 very late.", "It was late, very late.");
+        eq("Pages 3\u20135 and a well-known fact.", "Pages 3\u20135 and a well-known fact.");
+        eq("He said\u2014 \"No.\"", "He said, \"No.\"");
         System.out.println(bad == 0 ? "SPEECH TEXT CHECKS PASSED" : "SPEECH TEXT CHECKS FAILED");
         if (bad != 0) System.exit(1);
     }

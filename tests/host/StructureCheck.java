@@ -56,6 +56,15 @@ public class StructureCheck {
         check((st[aft - 1] & Structure.PARA) != 0, "gap starts a new paragraph");
         // the long lines inside a paragraph must NOT break
         int mid = ind + 12; check((st[mid] & Structure.BREAK) == 0, "no break inside a paragraph");
+        // a dialogue tag after a question is not a new sentence
+        String[] t = {"\"Why?\"", "asked", "Bob.", "Next", "one."};
+        String[] nw2 = {"why", "asked", "bob", "next", "one"};
+        BookIndex b2 = new BookIndex(nw2, new int[]{0, 5}, new float[20], new byte[]{1, 0, 1, 0, 1});
+        byte[] flags = b2.flag;
+        flags[0] = 1;
+        Structure.apply(b2, t, new byte[5], new short[]{24, 24, 24, 24, 24});
+        check((b2.flag[0] & 1) == 0, "tag after a quoted question joins it");
+        check((b2.flag[2] & 1) != 0, "capital after a full stop still ends the sentence");
         if (fails > 0) { System.out.println("StructureCheck: " + fails + " FAILED"); System.exit(1); }
         System.out.println("StructureCheck OK");
     }

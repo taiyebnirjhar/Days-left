@@ -30,6 +30,17 @@ final class Structure {
         if (bi.struct != null || tok == null || tok.length != bi.count()) return;
         byte[] st = analyse(bi, tok, bits, half);
         for (int j = 0; j < st.length; j++) if ((st[j] & BREAK) != 0) bi.flag[j] |= 1;
+        // a full stop that is followed by a lower-case word is not a sentence end: '\"What is entropy?\" shrilled Jerrodette', 'p. cm.', 'et al. found'.
+        // (a layout break stays: a title is followed by a capital anyway)
+        for (int j = 0; j + 1 < st.length; j++) {
+            if ((bi.flag[j] & 1) == 0) continue;   // nothing starts in lower case after a real end: that break was a wrong guess
+            int jn = j + 1;
+            while (jn + 1 < tok.length && tok[jn].isEmpty()) jn++;
+            String nx = tok[jn];
+            int q = 0;
+            while (q < nx.length() && "\"'“‘(\u201C\u2018[".indexOf(nx.charAt(q)) >= 0) q++;
+            if (q < nx.length() && Character.isLowerCase(nx.charAt(q))) bi.flag[j] &= ~1;
+        }
         bi.struct = st;
         bi.rebuildSentences();
     }

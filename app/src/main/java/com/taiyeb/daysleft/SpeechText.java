@@ -42,6 +42,8 @@ final class SpeechText {
         s = sb.toString();
         s = s.replaceAll("(?<=[\\p{L}\\d]):(?=[\\p{L}])", ": ").replaceAll("(?<=\\p{L}):(?=\\d)", ": ");
         s = s.replaceAll("(?i)\\band/or\\b", "and or").replaceAll("(?<=\\p{L}\\p{L})/(?=\\p{L}\\p{L})", " or ");   // and/or, he/she
+        s = s.replaceAll("\\s*[\u2014\u2015]+\\s*|\\s+[\u2013-]\\s+|(?<=\\p{L})\\u2013(?=\\p{L})", ", ");   // a dash is a breath: 'forever\u2014and' -> 'forever, and'
+        s = s.replaceAll(",\\s*,+", ",").replaceAll("([.!?])\\s*,", "$1");
         s = s.replaceAll("\\s+([:;,.!?])", "$1");                                  // 'Note : text' -> 'Note: text'
         s = s.replaceAll("(?<=\\p{L})(?:\\.{3,}|…)$", ".").replaceAll("\\.{3,}|…", ", "); // a trailing ellipsis ends the sentence, an inner one is a pause
         s = s.replaceAll("[ \\t]{2,}", " ").trim();

@@ -316,9 +316,15 @@ final class NeuralSpeaker implements Narrator {
         int e = text.length();
         while (e > 0 && "\"'”’)]»*".indexOf(text.charAt(e - 1)) >= 0) e--;
         char c = e > 0 ? text.charAt(e - 1) : '.';
-        if (c == '?' || c == '!') return 0.60;
+        int words = text.trim().split("\\s+").length;
+        // inside a spoken quote (opened, not closed yet) the next sentence follows at once; a very short sentence needs little air
+        int open = 0;
+        for (int i = 0; i < text.length(); i++) { char q = text.charAt(i); if (q == '\u201C' || q == '"') open ^= 1; }
+        boolean inQuote = open == 1 && (text.charAt(0) == '"' || text.charAt(0) == '\u201C' || text.charAt(0) == '\u2018');
+        double k = inQuote ? 0.65 : words <= 3 ? 0.7 : words <= 6 ? 0.85 : 1.0;
+        if (c == '?' || c == '!') return 0.60 * k;
         if (c == ':' || c == ';') return 0.55;
-        if (c == '.' || c == '…') return 0.50;
+        if (c == '.' || c == '…') return 0.50 * k;
         return 0.80;   // a heading or a line without punctuation: a longer breath after it
     }
 
@@ -326,12 +332,17 @@ final class NeuralSpeaker implements Narrator {
         StringBuilder sb = new StringBuilder();
         int letters = 0;
         byte[] st = bi == null ? null : bi.struct;
+        boolean glue = false;
         for (int k = from; k <= to && k < tok.length; k++) {
             String t = tok[k];
             if (t.isEmpty() || (st != null && (st[k] & Structure.SKIP) != 0)) continue;   // running headers and page numbers are not read
             for (int i = 0; i < t.length(); i++) if (Character.isLetter(t.charAt(i))) letters++;
-            if (sb.length() > 0) sb.append(' ');
+            if (sb.length() > 0 && !glue) sb.append(' ');
+            glue = false;
             sb.append(t);
+            // a word broken at the end of a printed line ('self- control', 'five- dollar') is one word
+            if (t.length() > 1 && t.endsWith("-") && Character.isLetter(t.charAt(t.length() - 2)) && k + 1 <= to && k + 1 < tok.length
+                    && !tok[k + 1].isEmpty() && Character.isLowerCase(tok[k + 1].charAt(0))) glue = true;
         }
         if (letters < 2) return null;   // page numbers and lone figures: nothing to read
         String clean = SpeechText.clean(sb.toString());
