@@ -17,4 +17,6 @@ javac -cp "$OUT:$AJ" -d "$OUT" $SRC/Structure.java tests/host/StructureCheck.jav
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.StructureCheck
 javac -cp "$OUT:$AJ" -d "$OUT" $SRC/TimeStretch.java $SRC/VoiceCache.java tests/host/StretchCheck.java
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.StretchCheck
+javac -cp "$OUT:$AJ" -d "$OUT" $SRC/VoiceDsp.java tests/host/DspCheck.java
+java -cp "$OUT:$AJ" com.taiyeb.daysleft.DspCheck
 python3 tests/host/check_services.py

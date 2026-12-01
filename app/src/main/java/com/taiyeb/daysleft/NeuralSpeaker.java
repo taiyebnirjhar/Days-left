@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit;
 final class NeuralSpeaker implements Narrator {
     private static final int AHEAD = 64, CACHE = 48;
     private static final double LEAD_MAX_S = 90;   // how far ahead of the playhead the voice keeps making sentences (they are saved on the phone too)
-    private static final String CACHE_VERSION = "v1";
+    private static final String CACHE_VERSION = "v2";
     static final float BASE_PACE_PUBLIC = 0.80f;
     private static final float BASE_PACE = BASE_PACE_PUBLIC;   // length scale 1.25: about 2.6 words/s before the pauses, a calm audiobook pace
     private static final double START_LEAD_S = 6, RESUME_LEAD_S = 10;   // seconds of speech that must be ready before (re)starting
@@ -324,16 +324,19 @@ final class NeuralSpeaker implements Narrator {
         if (ph.length == 0) return new short[0];
         GenerationConfig cfg = new GenerationConfig();
         cfg.setSid(0);
-        cfg.setSpeed(Math.max(0.55f, Math.min(2.2f, BASE_PACE * prosody(text))));   // the natural pace; the speed meter is applied at playback (TimeStretch)
+        // a reader is never exactly regular: the pace of a sentence varies by +-3% and the pause after it by +-12%, repeatably (from the text)
+        final double[] jit = VoiceDsp.jitter(text);
+        cfg.setSpeed(Math.max(0.55f, Math.min(2.2f, (float) (BASE_PACE * prosody(text) * (0.97 + 0.06 * jit[0])))));   // the natural pace; the speed meter is applied at playback (TimeStretch)
         cfg.setSilenceScale(1f);                                          // sherpa shrinks silences to 20% by default: that removed the pauses at commas
         cfg.setPhonemeCodepoints(ph);
         GeneratedAudio a = t.generateWithConfig("", cfg);
         float[] f = a == null ? null : a.getSamples();
         if (f == null || f.length == 0) return new short[0];
         // the pause a reader leaves after the sentence (shorter when reading faster)
-        int tail = (int) ((pauseAfter(text) + extra) * sr);
-        short[] out = new short[f.length + tail];
-        for (int i = 0; i < f.length; i++) { float v = Math.max(-1f, Math.min(1f, f[i])); out[i] = (short) (v * 32767f); }
+        int tail = (int) ((pauseAfter(text) + extra) * (0.88 + 0.24 * jit[1]) * sr);
+        short[] speech = VoiceDsp.toPcm(f, sr);   // no clipping, one loudness, no clicks at the ends
+        short[] out = new short[speech.length + tail];
+        System.arraycopy(speech, 0, out, 0, speech.length);
         if (!firstDone) { firstDone = true; Store.sp(app).edit().putBoolean("nvLoading", false).commit(); }
         double secs = f.length / (double) sr, took = (System.currentTimeMillis() - t0) / 1000.0;
         Dbg.i("Voice", String.format(java.util.Locale.ENGLISH, "sentence %.1f s of speech in %.1f s (%.2f x real time)", secs, took, took / Math.max(0.1, secs)));
