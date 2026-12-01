@@ -38,6 +38,11 @@ public class SpeechTextCheck {
         eq("About 2\u20133 billion pages.", "About 2 to 3 billion pages.");
         eq("Fruit, nuts, etc.", "Fruit, nuts, et cetera.");
         eq("NOTE This book uses terms.", "NOTE, This book uses terms.");
+        java.util.Map<String, Integer> v = new java.util.HashMap<>();
+        v.put("product", 5); v.put("description", 3); v.put("code", 4); v.put("based", 4); v.put("self", 3); v.put("control", 3); v.put("process", 4);
+        boolean[] got = {SpeechText.brokenWord(v, "prod-", "uct"), SpeechText.brokenWord(v, "descrip-", "tion"), SpeechText.brokenWord(v, "code-", "based"), SpeechText.brokenWord(v, "self-", "control"), SpeechText.brokenWord(v, "pro-", "cess")};
+        boolean[] want = {true, true, false, false, true};
+        for (int i = 0; i < got.length; i++) { System.out.println((got[i] == want[i] ? "ok   " : "FAIL ") + "broken word #" + i); if (got[i] != want[i]) bad++; }
         System.out.println(bad == 0 ? "SPEECH TEXT CHECKS PASSED" : "SPEECH TEXT CHECKS FAILED");
         if (bad != 0) System.exit(1);
     }

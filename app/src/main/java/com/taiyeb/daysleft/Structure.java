@@ -173,6 +173,11 @@ final class Structure {
             if ((first || last) && l.words <= 12) { edge.add(l); seen.merge(l.key, 1, Integer::sum); }
             if (l.key.isEmpty() || isPageNumber(l, tok)) l.skip = true;
         }
+        // a promotional or legal line printed on many pages (not only at the edges): 'Install Bookey App to Unlock Full Text and Audio'
+        Map<String, Integer> all = new HashMap<>();
+        for (Line l : lines) if (l.words >= 5 && l.words <= 16 && !l.key.isEmpty()) all.merge(l.key, 1, Integer::sum);
+        int repeat = 3;   // an identical 5+ word line without a stop, on 3 or more pages, is boilerplate (prose never wraps the same way twice)
+        for (Line l : lines) if (l.words >= 5 && l.words <= 16 && all.getOrDefault(l.key, 0) >= repeat && !l.terminal) l.skip = true;
         int minPages = Math.max(3, bi.pages / 6);
         for (Line l : edge) if (!l.key.isEmpty() && seen.get(l.key) >= minPages) l.skip = true;
         // ---- classify page by page
@@ -184,6 +189,18 @@ final class Structure {
             i = pEnd;
         }
         for (Line l : lines) if (l.skip) for (int j = l.from; j < l.to; j++) st[j] |= SKIP;
+        // a running header printed letter by letter ('T H E A L M A N A C K O F N A V A L') that landed inside a sentence, with its page number
+        for (int j = 0; j < n; ) {
+            int e = j;
+            while (e < n && tok[e].length() == 1 && Character.isUpperCase(tok[e].charAt(0))) e++;
+            if (e - j >= 6) {
+                int a = j, b = e;
+                while (a > 0 && tok[a - 1].matches("\\d{1,4}")) a--;
+                while (b < n && tok[b].matches("\\d{1,4}")) b++;
+                for (int k = a; k < b; k++) st[k] |= SKIP;
+                j = b;
+            } else j = Math.max(e, j + 1);
+        }
         return st;
     }
 

@@ -105,6 +105,8 @@ final class NeuralSpeaker implements Narrator {
 
     @Override public void setBook(BookIndex b, int itemId) {
         bi = b;
+        vocab = new java.util.HashMap<>();
+        for (String x : b.w) if (x != null && x.length() > 2) vocab.merge(x, 1, Integer::sum);
         tok = new String[b.count()];
         BookText.Disp d = null;
         try { d = BookText.display(app, itemId, b.count()); } catch (Throwable ignored) {}
@@ -328,21 +330,27 @@ final class NeuralSpeaker implements Narrator {
         return 0.80;   // a heading or a line without punctuation: a longer breath after it
     }
 
+    private java.util.Map<String, Integer> vocab = new java.util.HashMap<>();
+
     private String textOf(int from, int to) {
         StringBuilder sb = new StringBuilder();
         int letters = 0;
         byte[] st = bi == null ? null : bi.struct;
-        boolean glue = false;
+        boolean glue = false, dropHyphen = false;
         for (int k = from; k <= to && k < tok.length; k++) {
             String t = tok[k];
             if (t.isEmpty() || (st != null && (st[k] & Structure.SKIP) != 0)) continue;   // running headers and page numbers are not read
             for (int i = 0; i < t.length(); i++) if (Character.isLetter(t.charAt(i))) letters++;
             if (sb.length() > 0 && !glue) sb.append(' ');
             glue = false;
+            if (dropHyphen) { sb.setLength(sb.length() - 1); dropHyphen = false; }
             sb.append(t);
             // a word broken at the end of a printed line ('self- control', 'five- dollar') is one word
             if (t.length() > 1 && t.endsWith("-") && Character.isLetter(t.charAt(t.length() - 2)) && k + 1 <= to && k + 1 < tok.length
-                    && !tok[k + 1].isEmpty() && Character.isLowerCase(tok[k + 1].charAt(0))) glue = true;
+                    && !tok[k + 1].isEmpty() && Character.isLowerCase(tok[k + 1].charAt(0))) {
+                glue = true;
+                dropHyphen = SpeechText.brokenWord(vocab, t, tok[k + 1]);   // 'prod- uct' is one word 'product'; 'code- based' stays 'code-based'
+            }
         }
         if (letters < 2) return null;   // page numbers and lone figures: nothing to read
         String clean = SpeechText.clean(sb.toString());

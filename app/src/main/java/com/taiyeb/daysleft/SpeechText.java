@@ -62,4 +62,21 @@ final class SpeechText {
         s = s.replaceAll("[,;:]+$", ".");                                          // never end on a comma/colon: it is the sentence end
         return s;
     }
+
+    private static final String[] FRAG = {"tion", "sion", "ment", "ness", "ible", "able", "ity", "ture", "ings", "ing", "ically", "ally", "ence", "ance", "uct", "ular", "ous", "ive", "ics", "ical", "ated", "ation"};
+
+    /** True when 'first-' + 'second' (a printed line broke the word) is really one word without the hyphen. */
+    static boolean brokenWord(java.util.Map<String, Integer> vocab, String first, String second) {
+        String a = first.substring(0, first.length() - 1).toLowerCase().replaceAll("[^a-z]", "");
+        String b = second.toLowerCase().replaceAll("[^a-z]", "");
+        if (a.length() < 2 || b.length() < 2) return false;
+        Integer c = vocab.get(a + b);
+        if (c != null && c >= 2) return true;
+        // the pieces are no words of their own while the joined word is: pro- cess
+        Integer ca = vocab.get(a);
+        if (c != null && (ca == null || ca < 2)) return true;
+        for (String f : FRAG) if (b.equals(f) || (b.startsWith(f) && b.length() <= f.length() + 2)) return ca == null || ca < 3;
+        return false;
+    }
+
 }
