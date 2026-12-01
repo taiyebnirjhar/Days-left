@@ -1,0 +1,58 @@
+package com.taiyeb.daysleft;
+
+import java.io.File;
+import java.nio.file.Files;
+
+/** TimeStretch: right length, same pitch, same loudness. VoiceCache: round trip, keys, pruning. */
+public class StretchCheck {
+    static int bad = 0;
+    static void check(boolean ok, String what) { System.out.println((ok ? "ok   " : "FAIL ") + what); if (!ok) bad++; }
+
+    static short[] tone(int sr, double secs, double f) {
+        short[] s = new short[(int) (sr * secs)];
+        for (int i = 0; i < s.length; i++) s[i] = (short) (8000 * Math.sin(2 * Math.PI * f * i / sr) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 3 * i / sr)));
+        return s;
+    }
+    static double freq(short[] s, int sr) {   // zero crossings upward
+        int c = 0;
+        for (int i = 1; i < s.length; i++) if (s[i - 1] < 0 && s[i] >= 0) c++;
+        return c / (s.length / (double) sr);
+    }
+    static double rms(short[] s) { double t = 0; for (short v : s) t += v * (double) v; return Math.sqrt(t / s.length); }
+
+    public static void main(String[] a) throws Exception {
+        int sr = 22050;
+        short[] in = tone(sr, 3, 180);
+        for (float sp : new float[]{0.75f, 1.25f, 1.5f, 2f}) {
+            short[] out = TimeStretch.stretch(in, sr, sp);
+            double ratio = out.length / (double) in.length * sp;
+            check(Math.abs(ratio - 1) < 0.02, "speed " + sp + ": length ratio " + String.format("%.3f", ratio));
+            double f = freq(out, sr);
+            check(Math.abs(f - 180) < 180 * 0.06, "speed " + sp + ": pitch " + String.format("%.1f", f) + " Hz (was 180)");
+            double r = rms(out) / rms(in);
+            check(r > 0.8 && r < 1.2, "speed " + sp + ": loudness kept " + String.format("%.2f", r));
+        }
+        check(TimeStretch.stretch(in, sr, 1.0f) == in, "speed 1 returns the input untouched");
+        // silence stays silence, a short pause scales with the speed
+        short[] sil = new short[sr * 2];
+        short[] so = TimeStretch.stretch(sil, sr, 1.5f);
+        check(rms(so) == 0 && Math.abs(so.length - sil.length / 1.5) < 2, "silence stretches to silence");
+
+        File d = Files.createTempDirectory("vc").toFile();
+        VoiceCache c = new VoiceCache(d, 3000);
+        String k1 = VoiceCache.key("miro", "1", "0.8", "v1", "Hello there.", "0.00");
+        String k2 = VoiceCache.key("miro", "2", "0.8", "v1", "Hello there.", "0.00");
+        check(!k1.equals(k2) && k1.length() == 40, "the key changes with the liveliness");
+        short[] p = tone(8000, 0.1, 200);
+        c.put(k1, p);
+        short[] back = c.get(k1);
+        check(back != null && java.util.Arrays.equals(back, p), "a saved sentence comes back exactly");
+        check(c.get(k2) == null, "a sentence never made is not found");
+        for (int i = 0; i < 5; i++) { File f = new File(d, "x" + i + ".pcm"); Files.write(f.toPath(), new byte[400]); f.setLastModified(1000L * (i + 1)); }
+        c.prune();
+        check(c.size() <= 3000, "pruning keeps the folder under the limit (" + c.size() + " bytes)");
+        check(new File(d, "x4.pcm").exists() && !new File(d, "x0.pcm").exists(), "the oldest files go first");
+        System.out.println(bad == 0 ? "STRETCH AND CACHE CHECKS PASSED" : "STRETCH AND CACHE CHECKS FAILED");
+        if (bad != 0) System.exit(1);
+    }
+}

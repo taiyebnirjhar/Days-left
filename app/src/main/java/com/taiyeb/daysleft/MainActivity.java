@@ -1121,13 +1121,19 @@ public class MainActivity extends Activity {
         LinearLayout b = col();
         TextView info = tv("Measures how many seconds the phone needs for one second of speech (under 1.0 it keeps up with playback). Nothing is played. Keep the screen on and the phone plugged in if you can.", 13, SUB, false);
         b.addView(info, lp(-1, -2, 4, 0, 0, 10));
-        final boolean[] withKokoro = {true};
+        final boolean[] withKokoro = {false};
         TextView opt = tv("", 14, TXT, false);
         Runnable drawOpt = () -> opt.setText((withKokoro[0] ? "☑  " : "☐  ") + "Also test Kokoro" + (VoiceBench.kokoroInstalled(this) ? " (already downloaded)" : " (downloads 150 MB)"));
         drawOpt.run();
         opt.setOnClickListener(x -> { withKokoro[0] = !withKokoro[0]; drawOpt.run(); });
         opt.setPadding(dp(4), dp(10), dp(4), dp(10));
         b.addView(opt, lp(-1, -2, 0, 0, 0, 6));
+        if (VoiceBench.kokoroInstalled(this)) {
+            TextView free = tv("Free 150 MB: delete the Kokoro test files", 14, 0xFFFF7A7A, true);
+            free.setPadding(dp(4), dp(8), dp(4), dp(10));
+            free.setOnClickListener(x -> { VoiceBench.deleteKokoro(this); free.setVisibility(View.GONE); drawOpt.run(); Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show(); });
+            b.addView(free, lp(-1, -2, 0, 0, 0, 6));
+        }
         final TextView stat = tv("", 14, ACC[0], true);
         final TextView rep = tv("", 12, TXT, false);
         rep.setTypeface(Typeface.MONOSPACE);
@@ -1174,6 +1180,12 @@ public class MainActivity extends Activity {
     void showVoices() {
         LinearLayout b = col();
         b.addView(tv("Tap the play button to hear a voice, tap the voice to use it. The first time it is downloaded (63 MB).", 13, SUB, false), lp(-1, -2, 4, 0, 0, 10));
+        // how much the voice varies its pitch and rhythm: the play buttons below use it, books use it the next time they are opened
+        b.addView(tv("Liveliness", 13, SUB, true), lp(-1, -2, 4, 0, 0, 6));
+        b.addView(chips(new String[]{"Calm", "Natural", "Lively"}, NaturalVoice.lively(this), i -> {
+            NaturalVoice.setLively(this, i);
+            Toast.makeText(this, "Press play to hear it. Books use it the next time they open", Toast.LENGTH_SHORT).show();
+        }), lp(-1, -2, 0, 0, 0, 12));
         final java.util.List<Runnable> redraw = new java.util.ArrayList<>();
         final Dialog[] dlg = new Dialog[1];
         final boolean[][] cancel = {null};

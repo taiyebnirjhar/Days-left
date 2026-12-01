@@ -43,6 +43,11 @@ final class NaturalVoice {
     static volatile String downloadingId = "";
     static volatile String error = "";
 
+    /** How lively the voice sounds: 0 calm, 1 natural (the model's own default), 2 lively. Maps to the voice's noise scales (variation of pitch and rhythm). */
+    static int lively(Context c) { return Math.max(0, Math.min(2, Store.sp(c).getInt("nvLively", 1))); }
+    static void setLively(Context c, int v) { Store.sp(c).edit().putInt("nvLively", v).apply(); }
+    static float[] noise(int lively) { return lively == 0 ? new float[]{0.50f, 0.60f} : lively == 2 ? new float[]{0.82f, 0.95f} : new float[]{0.667f, 0.80f}; }
+
     static Voice byId(String id) { for (Voice v : VOICES) if (v.id.equals(id)) return v; return VOICES[0]; }
 
     /**

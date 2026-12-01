@@ -39,7 +39,8 @@ final class VoicePreview {
             try {
                 if (!Espeak.init(app)) throw new IllegalStateException("espeak did not start");
                 File d = NaturalVoice.dir(app, v);
-                OfflineTtsVitsModelConfig vits = OfflineTtsVitsModelConfig.builder().setModel(new File(d, v.onnxFile()).getPath()).setTokens(new File(d, "tokens.txt").getPath()).build();
+                float[] nz = NaturalVoice.noise(NaturalVoice.lively(app));   // the liveliness picked in the voice list
+                OfflineTtsVitsModelConfig vits = OfflineTtsVitsModelConfig.builder().setModel(new File(d, v.onnxFile()).getPath()).setNoiseScale(nz[0]).setNoiseScaleW(nz[1]).setTokens(new File(d, "tokens.txt").getPath()).build();
                 OfflineTtsModelConfig mc = OfflineTtsModelConfig.builder().setVits(vits).setNumThreads(3).setProvider("cpu").build();
                 tts = new OfflineTts(OfflineTtsConfig.builder().setModel(mc).build());
                 if (my != token) return;
