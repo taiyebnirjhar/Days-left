@@ -4,6 +4,7 @@ package com.taiyeb.daysleft;
 final class AmbientCatalog {
     private AmbientCatalog() {}
     static final String BASE = "https://raw.githubusercontent.com/taiyebnirjhar/Days-left/main/ambient/";
+    static final String[] NAMES = {"Rain", "Ocean waves", "Campfire", "Night crickets", "Morning birds", "Wind", "Deep space", "Soft music"};
     /** per scene, per file: {path, bytes, seconds, title, author, freesound id} */
     static final String[][][] FILES = new String[8][0][];
 }

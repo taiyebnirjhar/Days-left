@@ -1,0 +1,300 @@
+[
+ {
+  "key": "rain",
+  "name": "Rain",
+  "lufs": -28,
+  "files": [
+   {
+    "id": "651676",
+    "user": "AmiableWookie",
+    "title": "Rain sounds1_unedited.wav",
+    "src_seconds": 306.525,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/AmiableWookie/sounds/651676/"
+   },
+   {
+    "id": "571245",
+    "user": "titi2",
+    "title": "heavy_rain_210511_0081.mp3",
+    "src_seconds": 193.216,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/titi2/sounds/571245/"
+   },
+   {
+    "id": "719056",
+    "user": "giddster",
+    "title": "Forest cabin summer rain 2",
+    "src_seconds": 152.323,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/giddster/sounds/719056/"
+   }
+  ],
+  "comp": false
+ },
+ {
+  "key": "waves",
+  "name": "Ocean waves",
+  "lufs": -28,
+  "files": [
+   {
+    "id": "827530",
+    "user": "YevgVerh",
+    "title": "Ocean_coast_04_092025_0659AM",
+    "src_seconds": 181.181,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/YevgVerh/sounds/827530/"
+   },
+   {
+    "id": "636552",
+    "user": "L.Finck",
+    "title": "Ocean-waves-binaural.WAV",
+    "src_seconds": 179.094,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/L.Finck/sounds/636552/"
+   },
+   {
+    "id": "583062",
+    "user": "Profispiesser",
+    "title": "BG SaSc Turkey Slow Ocean Waves Far Low.wav",
+    "src_seconds": 179.67,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/Profispiesser/sounds/583062/"
+   },
+   {
+    "id": "570954",
+    "user": "rj13",
+    "title": "OceanWaves",
+    "src_seconds": 255.885,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/rj13/sounds/570954/"
+   }
+  ],
+  "comp": true
+ },
+ {
+  "key": "fire",
+  "name": "Campfire",
+  "lufs": -29,
+  "files": [
+   {
+    "id": "40699",
+    "user": "Spandau",
+    "title": "campfire.wav",
+    "src_seconds": 236.203,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/Spandau/sounds/40699/"
+   },
+   {
+    "id": "809834",
+    "user": "rozhkovkirill",
+    "title": "Camp fire #2",
+    "src_seconds": 295.237,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/rozhkovkirill/sounds/809834/"
+   },
+   {
+    "id": "729396",
+    "user": "HECKFRICKER",
+    "title": "Campfire 02",
+    "src_seconds": 268,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/HECKFRICKER/sounds/729396/"
+   }
+  ],
+  "comp": false
+ },
+ {
+  "key": "crickets",
+  "name": "Night crickets",
+  "lufs": -31,
+  "files": [
+   {
+    "id": "750874",
+    "user": "LukaCafuka",
+    "title": "Crickets at night in a forest",
+    "src_seconds": 190.0,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/LukaCafuka/sounds/750874/"
+   },
+   {
+    "id": "479041",
+    "user": "felix.blume",
+    "title": "Crickets during the night, close to the beach in Mexico",
+    "src_seconds": 525.781,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/felix.blume/sounds/479041/"
+   },
+   {
+    "id": "531534",
+    "user": "siddharthgovindan",
+    "title": "2020_July_11_Portugal_Evora_Night_Cattle_Cows_Crickets_Distance_Night_Ambience.WAV",
+    "src_seconds": 293.556,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/siddharthgovindan/sounds/531534/"
+   }
+  ],
+  "comp": false
+ },
+ {
+  "key": "birds",
+  "name": "Morning birds",
+  "lufs": -30,
+  "files": [
+   {
+    "id": "745273",
+    "user": "SamsterBirdies",
+    "title": "Bird ambience. Coniferous forest dawn chorus.",
+    "src_seconds": 589.098,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/SamsterBirdies/sounds/745273/"
+   },
+   {
+    "id": "466242",
+    "user": "richwise",
+    "title": "Dawn chorus - Hampshire countryside Springtime",
+    "src_seconds": 592.778,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/richwise/sounds/466242/"
+   },
+   {
+    "id": "416205",
+    "user": "Alcappuccino",
+    "title": "Hungary Meadow Morning Birds",
+    "src_seconds": 211.04,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/Alcappuccino/sounds/416205/"
+   }
+  ],
+  "comp": true
+ },
+ {
+  "key": "wind",
+  "name": "Wind",
+  "lufs": -29,
+  "files": [
+   {
+    "id": "477187",
+    "user": "doxent",
+    "title": "Summer forest winds 18 July 2019",
+    "src_seconds": 1229.47,
+    "ss": 300,
+    "max": 420,
+    "url": "https://freesound.org/people/doxent/sounds/477187/"
+   },
+   {
+    "id": "655501",
+    "user": "felix.blume",
+    "title": "Wind in a pine tree, constant, with some birds and cricket, slight gust of wind at the evening in a little woods in the forest in New Mexico",
+    "src_seconds": 262.365,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/felix.blume/sounds/655501/"
+   },
+   {
+    "id": "335889",
+    "user": "Yoyodaman234",
+    "title": "Wind Through Trees",
+    "src_seconds": 284.852,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/Yoyodaman234/sounds/335889/"
+   }
+  ],
+  "comp": true
+ },
+ {
+  "key": "space",
+  "name": "Deep space",
+  "lufs": -29,
+  "files": [
+   {
+    "id": "443499",
+    "user": "PotatokingXII",
+    "title": "Spaceship Ambience",
+    "src_seconds": 300.0,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/PotatokingXII/sounds/443499/"
+   },
+   {
+    "id": "161615",
+    "user": "LogicMoon",
+    "title": "deep space.aif",
+    "src_seconds": 291.148,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/LogicMoon/sounds/161615/"
+   },
+   {
+    "id": "256269",
+    "user": "jmayoff",
+    "title": "Space ship atmosphere",
+    "src_seconds": 160.0,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/jmayoff/sounds/256269/"
+   }
+  ],
+  "comp": false
+ },
+ {
+  "key": "music",
+  "name": "Soft music",
+  "lufs": -27,
+  "files": [
+   {
+    "id": "455855",
+    "user": "Andrewkn",
+    "title": "Wandering",
+    "src_seconds": 289.5,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/Andrewkn/sounds/455855/"
+   },
+   {
+    "id": "447511",
+    "user": "Andrewkn",
+    "title": "Dunes",
+    "src_seconds": 296.17,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/Andrewkn/sounds/447511/"
+   },
+   {
+    "id": "439553",
+    "user": "Andrewkn",
+    "title": "Road In The Forest",
+    "src_seconds": 444.0,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/Andrewkn/sounds/439553/"
+   },
+   {
+    "id": "391438",
+    "user": "Andrewkn",
+    "title": "Cosmic Glow",
+    "src_seconds": 277.714,
+    "ss": 2,
+    "max": 420,
+    "url": "https://freesound.org/people/Andrewkn/sounds/391438/"
+   }
+  ],
+  "comp": false
+ }
+]

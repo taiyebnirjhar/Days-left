@@ -43,6 +43,7 @@ public class DownloadService extends Service {
             synchronized (queue) { queue.remove(job); }
             if (job.startsWith("voice:")) { NaturalVoice.downloading = false; NaturalVoice.dlPct = -1; NaturalVoice.error = "Android didn't allow the download to start. Open the app and try again."; }
             if (job.startsWith("bench:")) { VoiceBench.running = false; VoiceBench.report = "Android didn't allow the test to start. Open the app and try again."; }
+            if (job.startsWith("ambient:")) { AmbientLibrary.dlScene = -1; AmbientLibrary.dlPct = -1; AmbientLibrary.error = "Android didn't allow the download to start. Open the app and try again."; AmbientLibrary.errorScene = Integer.parseInt(job.substring(8)); }
         }
     }
 
@@ -147,6 +148,25 @@ public class DownloadService extends Service {
                     finishNote("Couldn't download the voice", space ? "Free some space on the phone, then try again" : "Check the internet, then try again in Settings > Natural voice");
                 }
             } finally { NaturalVoice.downloading = false; NaturalVoice.dlPct = -1; }
+        } else if (job.startsWith("ambient:")) {
+            final int sc = Integer.parseInt(job.substring(8));
+            title = "Downloading the " + AmbientCatalog.NAMES[sc].toLowerCase() + " recordings"; text = "once"; pct = 0;
+            h.post(new Runnable() {
+                @Override public void run() { if (AmbientLibrary.dlScene != sc) return; pct = Math.max(0, AmbientLibrary.dlPct); text = pct + "%"; h.postDelayed(this, 500); }
+            });
+            try {
+                AmbientLibrary.download(app, sc, cancel);
+                Dbg.i("Ambient", "recordings downloaded: " + AmbientCatalog.NAMES[sc]);
+            } catch (Exception e) {
+                if (!"cancelled".equals(e.getMessage())) {
+                    boolean space = e.getMessage() != null && e.getMessage().contains("free space");
+                    AmbientLibrary.error = space ? "Not enough free space on the phone." : "Couldn't download. Check the internet and move the slider again.";
+                    AmbientLibrary.errorScene = sc;
+                    Dbg.e("Ambient", "download failed", e);
+                }
+            } finally { AmbientLibrary.dlScene = -1; AmbientLibrary.dlPct = -1; }
+            Ambient.pump(app);   // the next sound that is switched on and missing
+            Ambient.update(app);
         } else if (job.startsWith("bench:")) {
             title = "Voice speed test"; text = "Running…"; pct = 0;
             h.post(new Runnable() {

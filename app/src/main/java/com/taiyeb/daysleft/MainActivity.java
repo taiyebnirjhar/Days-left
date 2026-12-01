@@ -1243,7 +1243,7 @@ public class MainActivity extends Activity {
     /** Ambient soundscape: presets, a volume and a level for each sound. Plays while the sheet is open (so it can be judged) and while a book is read. */
     void showAmbient() {
         LinearLayout b = col();
-        b.addView(tv("Soft sounds under the voice. They are made live and never repeat, so there is no loop to hear. Mix them as you like: you hear every change at once.", 13, SUB, false), lp(-1, -2, 4, 0, 0, 10));
+        b.addView(tv("Real recordings of nature, played softly under the voice. They never loop: stretches are picked at random and faded into each other, so there is no start or end to hear. Each sound is downloaded once, in the background, when you first switch it on. Mix them as you like and hear every change at once.", 13, SUB, false), lp(-1, -2, 4, 0, 0, 10));
         final java.util.List<Runnable> sliders = new java.util.ArrayList<>();
         b.addView(tv("Scene", 13, SUB, true), lp(-1, -2, 4, 0, 0, 6));
         int cur = Store.sp(this).getInt("ambPreset", 0);
@@ -1255,21 +1255,47 @@ public class MainActivity extends Activity {
         }), lp(-1, -2, 0, 0, 0, 12));
         b.addView(tuneRow("Volume", 0, 100, () -> Ambient.master(this), v -> v + "%", v -> Ambient.setMaster(this, v), sliders), lp(-1, -2, 0, 0, 0, 8));
         b.addView(tv("Sounds", 13, SUB, true), lp(-1, -2, 4, 8, 0, 6));
-        for (int i = 0; i < AmbientSynth.N; i++) {
+        final TextView[] status = new TextView[Ambient.N];
+        for (int i = 0; i < Ambient.N; i++) {
             final int idx = i;
-            b.addView(tuneRow(AmbientSynth.NAMES[i], 0, 100, () -> Ambient.level(this, idx), v -> v == 0 ? "off" : v + "%", v -> Ambient.setLevel(this, idx, v), sliders), lp(-1, -2, 0, 0, 0, 8));
+            LinearLayout card = tuneRow(Ambient.name(i), 0, 100, () -> Ambient.level(this, idx), v -> v == 0 ? "off" : v + "%", v -> Ambient.setLevel(this, idx, v), sliders);
+            status[i] = tv("", 12, SUB, false);
+            status[i].setPadding(0, dp(2), 0, 0);
+            card.addView(status[i]);
+            b.addView(card, lp(-1, -2, 0, 0, 0, 8));
         }
         TextView off = button("Turn all off", CARD2, TXT);
         off.setOnClickListener(x -> { Ambient.applyPreset(this, 0); for (Runnable r : sliders) r.run(); });
         b.addView(off, lp(-1, -2, 0, 6, 0, 8));
+        TextView credits = tv("Sound credits", 13, ACC[0], true);
+        credits.setPadding(dp(4), dp(8), dp(4), dp(8));
+        credits.setOnClickListener(x -> {
+            StringBuilder sb = new StringBuilder("Free recordings (CC0, public domain) from freesound.org. Thank you to the recordists.\n");
+            for (int i = 0; i < Ambient.N; i++) {
+                sb.append("\n").append(Ambient.name(i)).append('\n');
+                for (String[] f : AmbientCatalog.FILES[i]) sb.append("  ").append(f[3]).append(", by ").append(f[4]).append('\n');
+            }
+            new AlertDialog.Builder(this).setTitle("Sound credits").setMessage(sb.toString()).setPositiveButton("Close", null).show();
+        });
+        b.addView(credits, lp(-1, -2, 0, 0, 0, 8));
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         sv.addView(b);
         Dialog dlg = sheet("Ambient sound", sv);
+        // the download state under each slider
+        final Runnable poll = new Runnable() {
+            @Override public void run() {
+                if (!dlg.isShowing()) return;
+                for (int i = 0; i < Ambient.N; i++) { String t = Ambient.status(MainActivity.this, i); status[i].setText(t); status[i].setVisibility(t.isEmpty() ? View.GONE : View.VISIBLE); }
+                h.postDelayed(this, 500);
+            }
+        };
         dlg.setOnDismissListener(x -> { Ambient.previewing = false; Ambient.update(this); if (screen == 2) showSettings(); });
         Ambient.previewing = true;
         Ambient.update(this);
+        Ambient.pump(this);
         dlg.show();
+        poll.run();
     }
 
     void showVoices() {
