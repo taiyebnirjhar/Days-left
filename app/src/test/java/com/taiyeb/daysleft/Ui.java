@@ -36,6 +36,15 @@ final class Ui {
         for (View v : all(root)) if (v instanceof TextView && !(v instanceof android.widget.Button) && t.contentEquals(((TextView) v).getText())) return (TextView) v;
         throw new AssertionError("no text '" + t + "' on screen; there is: " + texts(root));
     }
+    /** A two-line card whose first line is `title` (the Voice & sound cards). */
+    static TextView card(View root, String title) {
+        for (View v : all(root)) if (v instanceof TextView && ((TextView) v).getText().toString().startsWith(title + "\n")) return (TextView) v;
+        throw new AssertionError("no card '" + title + "' on screen; there is: " + texts(root));
+    }
+    static boolean hasCard(View root, String title) {
+        for (View v : all(root)) if (v instanceof TextView && ((TextView) v).getText().toString().startsWith(title + "\n")) return true;
+        return false;
+    }
     static boolean has(View root, String t) {
         for (View v : all(root)) if (v instanceof TextView && t.contentEquals(((TextView) v).getText())) return true;
         return false;

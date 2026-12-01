@@ -43,14 +43,14 @@ public class AppE2ETest {
     @Test public void everyScreenOpensWithoutCrashing() {
         a.showHome();
         a.showSettings();
-        assertTrue("Settings lists the voice", Ui.has(screen(a), "Natural voice"));
-        assertTrue("Settings lists the ambient sound", Ui.has(screen(a), "Ambient sound"));
+        assertTrue("Settings lists voice and sound together", Ui.has(screen(a), "Voice & sound"));
         assertTrue("Settings lists the speed test", Ui.has(screen(a), "Voice speed test"));
         a.showLog();
         a.showTemplates();
         a.showEditor(new Cd(), true);
-        a.showVoices();
+        a.showStudio();
         assertNotNull(ShadowDialog.getLatestDialog());
+        a.showVoices();
         a.showAmbient();
         a.showBench();
         a.showTour();
@@ -58,11 +58,10 @@ public class AppE2ETest {
 
     @Test public void settingsRowsOpenTheirSheets() {
         a.showSettings();
-        Ui.tap(screen(a), "Natural voice");
-        assertTrue(Ui.has(Ui.dialogRoot(), "Style"));
-        ShadowDialog.getLatestDialog().dismiss();
-        Ui.tap(screen(a), "Ambient sound");
-        assertTrue(Ui.has(Ui.dialogRoot(), "Volume"));
+        Ui.tap(screen(a), "Voice & sound");
+        assertTrue(Ui.hasCard(Ui.dialogRoot(), "Documentary"));
+        assertTrue(Ui.hasCard(Ui.dialogRoot(), "Rain"));
+        assertTrue(Ui.hasCard(Ui.dialogRoot(), "Custom"));
         ShadowDialog.getLatestDialog().dismiss();
         Ui.tap(screen(a), "Voice speed test");
         assertTrue(Ui.has(Ui.dialogRoot(), "Voice speed test"));
@@ -98,6 +97,29 @@ public class AppE2ETest {
         int p = Ui.seekBars(s2).get(0).getProgress();
         Ui.drag(Ui.seekBars(s2).get(0), p);
         assertTrue(Ui.has(s2, "600 min"));
+    }
+
+    // ---------------------------------------------------------------- Voice & sound cards
+    @Test public void soundCardPicksExactlyOneSound() {
+        a.showStudio();
+        Ui.tap(Ui.card(Ui.dialogRoot(), "Rain"));
+        assertEquals(0, Ambient.chosen(a));
+        Ui.tap(Ui.card(Ui.dialogRoot(), "Campfire"));
+        assertEquals(2, Ambient.chosen(a));
+        Ui.tap(Ui.card(Ui.dialogRoot(), "No sound"));
+        assertFalse(Ambient.configured(a));
+    }
+
+    @Test public void voiceCardSetsEveryControl() {
+        for (VoicePresets.P p : VoicePresets.ALL) {
+            VoicePresets.apply(a, p);
+            assertEquals(p.voice, NaturalVoice.current(a).id);
+            assertEquals(p.pace, NaturalVoice.pace(a));
+            assertEquals(p.pitch, NaturalVoice.pitch(a, NaturalVoice.byId(p.voice)));
+            assertEquals(p.id, VoicePresets.chosen(a));
+        }
+        VoicePresets.markCustom(a);
+        assertTrue(VoicePresets.byId(VoicePresets.chosen(a)) == null);
     }
 
     // ---------------------------------------------------------------- Natural voice

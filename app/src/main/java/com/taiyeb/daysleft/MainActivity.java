@@ -1107,8 +1107,7 @@ public class MainActivity extends Activity {
             if (!NudgeReceiver.post(this)) Toast.makeText(this, "Add something to a plan or the inbox first", Toast.LENGTH_SHORT).show();
         }), lp(-1, -2, 0, 0, 0, 10));
 
-        c.addView(voiceRow(), lp(-1, -2, 0, 0, 0, 10));
-        c.addView(row("Ambient sound", Ambient.summary(this), null, v -> showAmbient()), lp(-1, -2, 0, 0, 0, 10));
+        c.addView(studioRow(), lp(-1, -2, 0, 0, 0, 10));
         c.addView(row("Voice speed test", "How fast each voice runs on this phone. About 3 minutes", null, v -> showBench()), lp(-1, -2, 0, 0, 0, 10));
         c.addView(label("System"));
         c.addView(row("Notification settings", "Allow, sound, show in status bar", null, v ->
@@ -1128,6 +1127,228 @@ public class MainActivity extends Activity {
         sv.addView(c);
         page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+
+    // ====================== Voice & sound: one place to pick a voice card and a sound card and hear both ======================
+    LinearLayout studioRow() {
+        NaturalVoice.pruneOld(this);
+        String snd = Ambient.configured(this) ? Ambient.summary(this) : "no sound";
+        return row("Voice & sound", VoicePresets.summary(this) + " · " + snd + ". Tap to hear and choose", null, v -> showStudio());
+    }
+
+    TextView studioCard(String title, String sub, boolean on, int w) {
+        TextView t = new TextView(this);
+        t.setText(title + "\n" + sub);
+        t.setTextSize(13);
+        t.setPadding(dp(14), dp(12), dp(14), dp(12));
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        paintCard(t, title, sub, on);
+        return t;
+    }
+
+    void paintCard(TextView t, String title, String sub, boolean on) {
+        android.text.SpannableString sp = new android.text.SpannableString(title + "\n" + sub);
+        sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, title.length(), 0);
+        sp.setSpan(new android.text.style.RelativeSizeSpan(1.15f), 0, title.length(), 0);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(on ? ACC[0] : TXT), 0, title.length(), 0);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(SUB), title.length(), sp.length(), 0);
+        t.setText(sp);
+        GradientDrawable g = rr(on ? alpha(ACC[0], 0x26) : CARD2, 18);
+        g.setStroke(dp(on ? 2 : 1), on ? ACC[0] : alpha(SUB, 0x30));
+        t.setBackground(g);
+    }
+
+    void showStudio() {
+        NaturalVoice.pruneOld(this);
+        final Dialog[] dlg = new Dialog[1];
+        final String[] hearing = {""};        // what the preview bar says
+        final boolean[] voiceOn = {false};    // the sample voice is being made or is playing
+        final boolean[] cancel1 = {false};
+        LinearLayout b = col();
+        b.addView(tv("Pick a voice and a sound. Tap a card and you hear it at once, together, so you can judge the mix before you choose. Nothing to save: the last card you tap is the one used.", 13, SUB, false), lp(-1, -2, 4, 0, 0, 12));
+        final java.util.List<Runnable> paints = new java.util.ArrayList<>();
+
+        // ---- the preview bar (bottom of the sheet): what is playing, one button to stop / play
+        final TextView barText = tv("", 13, TXT, true);
+        final FrameLayout barBtn = new FrameLayout(this);
+        barBtn.setBackground(rr(CARD, 22));
+        final LinearLayout bar = hrow();
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(14), dp(8), dp(10), dp(8));
+        bar.setBackground(rr(CARD2, 22));
+        bar.addView(barText, new LinearLayout.LayoutParams(0, -2, 1f));
+        bar.addView(barBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
+
+        final VoicePreview.Listener listener = new VoicePreview.Listener() {
+            @Override public void onPlaying() { runOnUiThread(() -> { hearing[0] = "playing"; for (Runnable r : paints) r.run(); }); }
+            @Override public void onEnd(String problem) {
+                runOnUiThread(() -> {
+                    voiceOn[0] = false; hearing[0] = "";
+                    if (problem != null) Toast.makeText(MainActivity.this, problem, Toast.LENGTH_SHORT).show();
+                    for (Runnable r : paints) r.run();
+                });
+            }
+        };
+        // start the sample of the voice in use with the current settings
+        final Runnable hear = () -> {
+            NaturalVoice.Voice v = NaturalVoice.current(this);
+            VoicePreview.stop();
+            voiceOn[0] = true; hearing[0] = "loading";
+            Ambient.previewing = true; Ambient.update(this); Ambient.pump(this);
+            for (Runnable r : paints) r.run();
+            VoicePreview.play(this, v, listener);
+        };
+        // download a voice in the background, then run `then`
+        final java.util.function.BiConsumer<NaturalVoice.Voice, Runnable> fetch = (v, then) -> {
+            cancel1[0] = false;
+            NaturalVoice.startDownload(this, v);
+            for (Runnable r : paints) r.run();
+            h.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (dlg[0] == null || !dlg[0].isShowing()) return;
+                    for (Runnable r : paints) r.run();
+                    if (NaturalVoice.downloading) h.postDelayed(this, 500);
+                    else if (NaturalVoice.installed(MainActivity.this, v)) then.run();
+                }
+            }, 500);
+        };
+
+        // ---- voice cards (swipe sideways)
+        b.addView(tv("Voice", 15, TXT, true), lp(-1, -2, 4, 0, 0, 8));
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout vrow = hrow();
+        hs.addView(vrow);
+        final java.util.List<TextView> vcards = new java.util.ArrayList<>();
+        final String[] cardIds = new String[VoicePresets.ALL.length + 1];
+        for (int i = 0; i <= VoicePresets.ALL.length; i++) {
+            final VoicePresets.P p = i < VoicePresets.ALL.length ? VoicePresets.ALL[i] : null;
+            cardIds[i] = p == null ? VoicePresets.CUSTOM : p.id;
+            final String title = p == null ? "Custom" : p.title;
+            TextView t = studioCard(title, p == null ? "Pace, pitch, warmth… your own" : p.sub, false, 0);
+            t.setMinWidth(dp(150)); t.setMinHeight(dp(84));
+            final int idx = i;
+            Runnable paint = () -> {
+                NaturalVoice.Voice need = p == null ? null : NaturalVoice.byId(p.voice);
+                boolean on = VoicePresets.chosen(this).equals(cardIds[idx]) || (p == null && VoicePresets.byId(VoicePresets.chosen(this)) == null);
+                String sub = p == null ? "Pace, pitch, warmth… your own" : p.sub;
+                if (need != null) {
+                    boolean mine = NaturalVoice.downloading && NaturalVoice.downloadingId.equals(need.id);
+                    if (mine) sub = "Getting the voice… " + Math.max(0, NaturalVoice.dlPct) + "%";
+                    else if (!NaturalVoice.installed(this, need)) sub = p.sub + " · " + (need.total() / 1000000) + " MB";
+                    else if (on && "loading".equals(hearing[0]) ) sub = "Preparing the sound…";
+                    else if (on && "playing".equals(hearing[0])) sub = "Playing now";
+                }
+                paintCard(t, title, sub, on);
+            };
+            paints.add(paint);
+            t.setOnClickListener(x -> {
+                if (p == null) { VoicePreview.stop(); voiceOn[0] = false; hearing[0] = ""; VoicePresets.markCustom(this); showVoices(); return; }
+                if (NaturalVoice.downloading) { Toast.makeText(this, "Wait for the download to finish", Toast.LENGTH_SHORT).show(); return; }
+                VoicePresets.apply(this, p);
+                for (Runnable r : paints) r.run();
+                if (NaturalVoice.installed(this, NaturalVoice.byId(p.voice))) hear.run();
+                else fetch.accept(NaturalVoice.byId(p.voice), hear);
+            });
+            vrow.addView(t, lp(-2, -2, 0, 0, 8, 0));
+            vcards.add(t);
+        }
+        b.addView(hs, lp(-1, -2, 0, 0, 0, 14));
+
+        // ---- sound cards (grid)
+        b.addView(tv("Sound", 15, TXT, true), lp(-1, -2, 4, 2, 0, 8));
+        final String[] soundSub = {"Steady rain on a roof", "Slow waves on a shore", "A crackling fire", "A warm night outside", "A forest at dawn", "Wind through the trees", "Quiet and wide", "Soft, slow piano"};
+        final String[] ids8 = new String[Ambient.N + 2];
+        LinearLayout grid = col();
+        LinearLayout rowL = null;
+        final int total = Ambient.N + 2;   // None + the sounds + Custom
+        for (int i = 0; i < total; i++) {
+            if (i % 2 == 0) { rowL = hrow(); grid.addView(rowL, lp(-1, -2, 0, i == 0 ? 0 : 8, 0, 0)); }
+            final int idx = i;
+            final String title = i == 0 ? "No sound" : i == total - 1 ? "Custom" : Ambient.name(i - 1);
+            final String sub0 = i == 0 ? "Just the voice" : i == total - 1 ? "Mix several, set each" : soundSub[i - 1];
+            TextView t = studioCard(title, sub0, false, 0);
+            t.setMinHeight(dp(78));
+            Runnable paint = () -> {
+                boolean on;
+                String sub = sub0;
+                if (idx == 0) on = !Ambient.configured(this);
+                else if (idx == total - 1) on = Ambient.configured(this) && Ambient.chosen(this) < 0;
+                else {
+                    on = Ambient.configured(this) && Ambient.chosen(this) == idx - 1;
+                    String st = Ambient.status(this, idx - 1);
+                    if (on && !st.isEmpty()) sub = st;
+                }
+                paintCard(t, title, sub, on);
+            };
+            paints.add(paint);
+            t.setOnClickListener(x -> {
+                if (idx == total - 1) { showAmbient(); return; }
+                if (Ambient.mixing(this)) Ambient.setMixing(this, false);
+                Ambient.choose(this, idx - 1);       // -1 = none
+                if (Ambient.master(this) < 15) Ambient.setMaster(this, 55);
+                Ambient.previewing = true; Ambient.update(this); Ambient.pump(this);
+                for (Runnable r : paints) r.run();
+            });
+            rowL.addView(t, wt(i % 2 == 0 ? 0 : 4, 0, i % 2 == 0 ? 4 : 0, 0));
+            if (i == total - 1 && i % 2 == 0) rowL.addView(new View(this), wt(4, 0, 0, 0));
+        }
+        b.addView(grid, lp(-1, -2, 0, 0, 0, 12));
+        b.addView(tuneRow("Sound volume", 0, 100, () -> Ambient.master(this), v -> v + "%", v -> { Ambient.setMaster(this, v); Ambient.previewing = true; Ambient.update(this); }, new java.util.ArrayList<>()), lp(-1, -2, 0, 0, 0, 12));
+        b.addView(tv("Sounds are real CC0 recordings, downloaded once in the background the first time you pick one.", 12, SUB, false), lp(-1, -2, 4, 0, 0, 12));
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(b);
+
+        // preview bar: one button for the whole mix
+        final Runnable paintBar = () -> {
+            boolean going = voiceOn[0] || (Ambient.previewing && Ambient.configured(this));
+            NaturalVoice.Voice v = NaturalVoice.current(this);
+            VoicePresets.P cp = VoicePresets.byId(VoicePresets.chosen(this));
+            String vs = cp == null ? "Custom voice" : cp.title;
+            int one = Ambient.chosen(this);
+            String ss = !Ambient.configured(this) ? "no sound" : one >= 0 ? Ambient.name(one) : "mixed sounds";
+            barText.setText(("loading".equals(hearing[0]) ? "Preparing… " : going ? "Hearing: " : "Tap play to hear: ") + vs + " + " + ss);
+            barBtn.removeAllViews();
+            barBtn.addView(ico(going ? 5 : 4, ACC[0], 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+            if ("loading".equals(hearing[0])) {
+                android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
+                pb.setIndeterminate(true);
+                pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ACC[0]));
+                barBtn.addView(pb, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER));
+            }
+        };
+        paints.add(paintBar);
+        barBtn.setOnClickListener(x -> {
+            boolean going = voiceOn[0] || (Ambient.previewing && Ambient.configured(this));
+            if (going) { VoicePreview.stop(); voiceOn[0] = false; hearing[0] = ""; Ambient.previewing = false; Ambient.update(this); }
+            else if (NaturalVoice.installed(this, NaturalVoice.current(this))) hear.run();
+            else if (!NaturalVoice.downloading) fetch.accept(NaturalVoice.current(this), hear);
+            for (Runnable r : paints) r.run();
+        });
+
+        LinearLayout wrap = col();
+        wrap.setLayoutParams(new LinearLayout.LayoutParams(-1, (int) (getResources().getDisplayMetrics().heightPixels * 0.78f)));
+        wrap.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        wrap.addView(bar, lp(-1, -2, 0, 8, 0, 0));
+        dlg[0] = sheet("Voice & sound", wrap);
+        dlg[0].setOnDismissListener(x -> {
+            VoicePreview.stop(); Ambient.previewing = false; Ambient.update(this);
+            if (screen == 2) showSettings();
+        });
+        Ambient.previewing = Ambient.configured(this);
+        Ambient.update(this); Ambient.pump(this);
+        for (Runnable r : paints) r.run();
+        dlg[0].show();
+        // the download state under the sound cards follows while the sheet is open
+        h.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (dlg[0] == null || !dlg[0].isShowing()) return;
+                for (Runnable r : paints) r.run();
+                h.postDelayed(this, 700);
+            }
+        }, 700);
     }
 
     // ====================== in-app update ======================
