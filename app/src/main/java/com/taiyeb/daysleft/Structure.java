@@ -57,6 +57,7 @@ final class Structure {
         bi.struct = st;
         bi.rebuildSentences();
         skipNonProse(bi, tok, st);
+        splitLong(bi, tok, st);
     }
 
     /**
@@ -70,6 +71,36 @@ final class Structure {
             if (nonProse(tok, st, from, j)) for (int k = from; k <= j; k++) st[k] |= SKIP;
             from = j + 1;
         }
+    }
+
+    static final int LONG_UNIT = 60, CUT_MIN = 22, CUT_MAX = 50;
+
+    /**
+     * A spoken unit with no stop for 60+ words (a wall of text, a missing full stop) would be one very long call to the voice: seconds of
+     * silence before it starts and a long wait to make. Such a unit is cut at a comma, semicolon or colon once it is 22+ words long (a person
+     * takes a breath there), and at 50 words at the latest, never right after a word like 'of' or 'the'. Short and normal sentences are untouched.
+     */
+    static void splitLong(BookIndex bi, String[] tok, byte[] st) {
+        int n = bi.count(), from = 0;
+        for (int j = 0; j < n; j++) {
+            if (j != n - 1 && (bi.flag[j] & 1) == 0) continue;
+            int words = 0;
+            for (int k = from; k <= j; k++) if (!tok[k].isEmpty() && (st[k] & SKIP) == 0) words++;
+            if (words > LONG_UNIT) {
+                int count = 0, lastCut = from;
+                for (int k = from; k < j; k++) {
+                    if (tok[k].isEmpty() || (st[k] & SKIP) != 0) continue;
+                    count++;
+                    String t = tok[k];
+                    char c = t.charAt(t.length() - 1);
+                    boolean soft = c == ',' || c == ';' || c == ':' || c == '\u2014';
+                    boolean cut = count >= CUT_MIN && soft || count >= CUT_MAX;
+                    if (cut && !dangling(t) && words - count >= 8) { bi.flag[k] |= 1; count = 0; lastCut = k + 1; }
+                }
+            }
+            from = j + 1;
+        }
+        bi.rebuildSentences();
     }
 
     private static final java.util.regex.Pattern CAPTION = java.util.regex.Pattern.compile("^(Figure|Table|Example|Listing|Fig\\.)\\s*\\d.*");

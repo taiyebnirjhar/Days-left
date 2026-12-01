@@ -37,7 +37,13 @@ public class DownloadService extends Service {
     static void enqueue(Context c, String job) {
         synchronized (queue) { if (!queue.contains(job)) queue.add(job); }
         try { c.startForegroundService(new Intent(c, DownloadService.class)); }
-        catch (Exception e) { Dbg.e("Download", "could not start the background service", e); }
+        catch (Exception e) {
+            // Android refused (for example the app is in the background): the job cannot run, and nothing may stay marked as 'downloading'
+            Dbg.e("Download", "could not start the background service", e);
+            synchronized (queue) { queue.remove(job); }
+            if (job.startsWith("voice:")) { NaturalVoice.downloading = false; NaturalVoice.dlPct = -1; NaturalVoice.error = "Android didn't allow the download to start. Open the app and try again."; }
+            if (job.startsWith("bench:")) { VoiceBench.running = false; VoiceBench.report = "Android didn't allow the test to start. Open the app and try again."; }
+        }
     }
 
     @Override public IBinder onBind(Intent i) { return null; }
@@ -66,6 +72,14 @@ public class DownloadService extends Service {
             tick();
         }
         return START_NOT_STICKY;
+    }
+
+    /** Android 15 stops a data-sync service after a few hours and calls this: stop quickly or the app is killed. */
+    public void onTimeout(int startId, int fgsType) {
+        Dbg.i("Download", "the system's time limit for this background service was reached");
+        cancel[0] = true; VoiceBench.cancel = true;
+        stopForeground(true);
+        stopSelf();
     }
 
     private void tick() {
@@ -127,9 +141,10 @@ public class DownloadService extends Service {
                 finishNote("The " + v.label + " voice is ready", "Read aloud can use it now");
             } catch (Exception e) {
                 if (!"cancelled".equals(e.getMessage())) {
-                    NaturalVoice.error = "Couldn't download the voice. Check the internet and try again.";
+                    boolean space = e.getMessage() != null && e.getMessage().contains("free space");
+                    NaturalVoice.error = space ? "Not enough free space on the phone (about 150 MB needed)." : "Couldn't download the voice. Check the internet and try again.";
                     Dbg.e("Voice", "download failed", e);
-                    finishNote("Couldn't download the voice", "Check the internet, then try again in Settings > Natural voice");
+                    finishNote("Couldn't download the voice", space ? "Free some space on the phone, then try again" : "Check the internet, then try again in Settings > Natural voice");
                 }
             } finally { NaturalVoice.downloading = false; NaturalVoice.dlPct = -1; }
         } else if (job.startsWith("bench:")) {

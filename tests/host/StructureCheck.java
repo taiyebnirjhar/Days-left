@@ -89,6 +89,27 @@ public class StructureCheck {
             boolean np = Structure.nonProse(tk, stt, 0, tk.length - 1);
             check(np == c[0].equals("0"), (c[0].equals("1") ? "prose kept: " : "non-prose skipped: ") + c[1]);
         }
+        // a wall of text with no stop is cut into breathable pieces; a normal sentence is not touched
+        StringBuilder sbw = new StringBuilder();
+        for (int i = 0; i < 130; i++) sbw.append(i % 17 == 16 ? "word," : "word").append(' ');
+        sbw.append("end.");
+        String[] tw = sbw.toString().trim().split(" ");
+        String[] nww = new String[tw.length];
+        for (int i = 0; i < tw.length; i++) nww[i] = tw[i].replaceAll("[^a-z]", "");
+        byte[] f3 = new byte[tw.length]; f3[tw.length - 1] = 1;
+        BookIndex b3 = new BookIndex(nww, new int[]{0, tw.length}, new float[tw.length * 4], f3);
+        Structure.apply(b3, tw, new byte[tw.length], new short[tw.length]);
+        int pieces = 0, longest = 0, run = 0;
+        for (int i = 0; i < tw.length; i++) { run++; if ((b3.flag[i] & 1) != 0 || i == tw.length - 1) { pieces++; longest = Math.max(longest, run); run = 0; } }
+        check(pieces >= 3 && longest <= 51, "a 130-word wall of text is cut into " + pieces + " pieces, longest " + longest + " words");
+        String[] ts = "This is a perfectly normal sentence, with a comma, and a few more words in it, nothing unusual at all.".split(" ");
+        String[] ns = new String[ts.length];
+        for (int i = 0; i < ts.length; i++) ns[i] = ts[i].replaceAll("[^A-Za-z]", "").toLowerCase();
+        byte[] fl = new byte[ts.length]; fl[ts.length - 1] = 1;
+        BookIndex b4 = new BookIndex(ns, new int[]{0, ts.length}, new float[ts.length * 4], fl);
+        Structure.apply(b4, ts, new byte[ts.length], new short[ts.length]);
+        int p4 = 0; for (int i = 0; i < ts.length; i++) if ((b4.flag[i] & 1) != 0) p4++;
+        check(p4 == 1, "a normal sentence stays one sentence");
         if (fails > 0) { System.out.println("StructureCheck: " + fails + " FAILED"); System.exit(1); }
         System.out.println("StructureCheck OK");
     }

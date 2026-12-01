@@ -87,15 +87,23 @@ final class NeuralSpeaker implements Narrator {
                 vc = new VoiceCache(new File(app.getCacheDir(), "voicecache/" + voice.id + "_" + lively), 300L << 20);
                 final VoiceCache pv = vc;
                 new Thread(pv::prune, "voice-cache-prune").start();
-                String vc = Store.sp(app).getString("voiceCfg", "free:3");   // what the speed test found fastest on this phone
+                String cfgStr = Store.sp(app).getString("voiceCfg", "free:3");   // what the speed test found fastest on this phone
                 int thr = 3;
-                try { thr = Math.max(1, Math.min(8, Integer.parseInt(vc.substring(vc.indexOf(':') + 1)))); } catch (Exception ignored) {}
-                pinned = vc.startsWith("pin:") && CpuPin.pinBig();   // the engine's worker threads inherit the pinning when it is created
+                try { thr = Math.max(1, Math.min(8, Integer.parseInt(cfgStr.substring(cfgStr.indexOf(':') + 1)))); } catch (Exception ignored) {}
+                pinned = cfgStr.startsWith("pin:") && CpuPin.pinBig();   // the engine's worker threads inherit the pinning when it is created
                 OfflineTtsModelConfig mc = OfflineTtsModelConfig.builder().setVits(vits).setNumThreads(thr).setProvider("cpu").build();
                 long t0 = System.currentTimeMillis();
                 tts = new OfflineTts(OfflineTtsConfig.builder().setModel(mc).build());
                 sr = tts.getSampleRate();
                 Dbg.i("Voice", "natural voice " + voice.id + " loaded in " + (System.currentTimeMillis() - t0) + " ms, " + sr + " Hz");
+                // one real sentence before anything else, never from the saved ones: it proves the engine really works on this phone (the crash guard
+                // 'nvLoading' is cleared here, so a run that only plays saved sentences cannot leave it set) and it warms the engine up
+                GenerationConfig wc = new GenerationConfig();
+                wc.setSid(0); wc.setSpeed(BASE_PACE); wc.setSilenceScale(1f);
+                wc.setPhonemeCodepoints(Espeak.phonemize("Ready.", voice.espeak));
+                tts.generateWithConfig("", wc);
+                firstDone = true;
+                Store.sp(app).edit().putBoolean("nvLoading", false).commit();
                 ready = true;
             } catch (Throwable e) {
                 Store.sp(app).edit().putBoolean("nvLoading", false).commit();

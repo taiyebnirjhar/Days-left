@@ -110,6 +110,9 @@ final class NaturalVoice {
         final long[] SIZES = {v.tokSize, v.onnxSize};
         final long TOTAL = v.total();
         try {
+            long have0 = 0;
+            for (int i = 0; i < FILES.length; i++) { File f0 = new File(dir(c, v), FILES[i]); if (f0.exists()) have0 += Math.min(f0.length(), SIZES[i]); }
+            if (c.getFilesDir().getUsableSpace() < TOTAL - have0 + 80L * 1024 * 1024) throw new java.io.IOException("not enough free space");
             long done = 0;
             for (int i = 0; i < FILES.length; i++) {
                 File f = new File(dir(c, v), FILES[i]);

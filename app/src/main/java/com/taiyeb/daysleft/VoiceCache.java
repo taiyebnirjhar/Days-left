@@ -46,6 +46,7 @@ final class VoiceCache {
         if (pcm == null || pcm.length == 0) return;
         File tmp = new File(dir, key + ".tmp"), f = new File(dir, key + ".pcm");
         try {
+            dir.mkdirs();   // the system may have emptied the cache folder while the app ran
             ByteBuffer bb = ByteBuffer.allocate(pcm.length * 2).order(ByteOrder.LITTLE_ENDIAN);
             bb.asShortBuffer().put(pcm);
             try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(bb.array()); }
