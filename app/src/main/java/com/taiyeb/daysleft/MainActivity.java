@@ -1084,6 +1084,7 @@ public class MainActivity extends Activity {
         }), lp(-1, -2, 0, 0, 0, 10));
 
         c.addView(voiceRow(), lp(-1, -2, 0, 0, 0, 10));
+        c.addView(row("Voice speed test", "How fast each voice runs on this phone. About 3 minutes", null, v -> showBench()), lp(-1, -2, 0, 0, 0, 10));
         c.addView(label("System"));
         c.addView(row("Notification settings", "Allow, sound, show in status bar", null, v ->
                 startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))), lp(-1, -2, 0, 0, 0, 10));
@@ -1112,6 +1113,62 @@ public class MainActivity extends Activity {
         NaturalVoice.Voice cur = NaturalVoice.current(this);
         sub.setText(NaturalVoice.installed(this) ? cur.label + " · " + cur.desc + ". Tap to change" : "Needed for Read aloud. Tap to choose a voice (63 MB each)");
         return r;
+    }
+
+    /** Voice speed test: Piper with several thread counts, optionally Kokoro (150 MB download). Shows progress, then the numbers, ready to copy. */
+    void showBench() {
+        VoiceBench.checkCrash(this);
+        LinearLayout b = col();
+        TextView info = tv("Measures how many seconds the phone needs for one second of speech (under 1.0 it keeps up with playback). Nothing is played. Keep the screen on and the phone plugged in if you can.", 13, SUB, false);
+        b.addView(info, lp(-1, -2, 4, 0, 0, 10));
+        final boolean[] withKokoro = {true};
+        TextView opt = tv("", 14, TXT, false);
+        Runnable drawOpt = () -> opt.setText((withKokoro[0] ? "☑  " : "☐  ") + "Also test Kokoro" + (VoiceBench.kokoroInstalled(this) ? " (already downloaded)" : " (downloads 150 MB)"));
+        drawOpt.run();
+        opt.setOnClickListener(x -> { withKokoro[0] = !withKokoro[0]; drawOpt.run(); });
+        opt.setPadding(dp(4), dp(10), dp(4), dp(10));
+        b.addView(opt, lp(-1, -2, 0, 0, 0, 6));
+        final TextView stat = tv("", 14, ACC[0], true);
+        final TextView rep = tv("", 12, TXT, false);
+        rep.setTypeface(Typeface.MONOSPACE);
+        rep.setTextIsSelectable(true);
+        b.addView(stat, lp(-1, -2, 4, 0, 0, 6));
+        b.addView(rep, lp(-1, -2, 4, 0, 0, 10));
+        TextView go = button("Start", ACC[0], DARK), copy = button("Copy result", CARD2, TXT);
+        LinearLayout bt = hrow();
+        bt.addView(go, wt(0, 0, 6, 0));
+        bt.addView(copy, wt(6, 0, 0, 0));
+        b.addView(bt, lp(-1, -2, 0, 4, 0, 0));
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(b);
+        final Dialog dlg = sheet("Voice speed test", sv);
+        Runnable[] tick = new Runnable[1];
+        tick[0] = () -> {
+            if (!dlg.isShowing()) return;
+            if (VoiceBench.running) {
+                stat.setText(VoiceBench.status + (VoiceBench.pct > 0 ? "  " + VoiceBench.pct + "%" : ""));
+                go.setText("Stop");
+                h.postDelayed(tick[0], 500);
+            } else {
+                stat.setText(VoiceBench.report.isEmpty() ? "" : "Done");
+                rep.setText(VoiceBench.report);
+                go.setText(VoiceBench.report.isEmpty() ? "Start" : "Run again");
+            }
+        };
+        go.setOnClickListener(x -> {
+            if (VoiceBench.running) { VoiceBench.cancel = true; return; }
+            rep.setText("");
+            VoiceBench.start(this, withKokoro[0]);
+            tick[0].run();
+        });
+        copy.setOnClickListener(x -> {
+            String all = "=== Days Left voice speed test ===\n" + VoiceBench.report;
+            ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Voice speed test", all));
+            Toast.makeText(this, "Copied. Paste it into the chat", Toast.LENGTH_SHORT).show();
+        });
+        dlg.show();
+        tick[0].run();
     }
 
     void showVoices() {
