@@ -65,6 +65,30 @@ public class StructureCheck {
         Structure.apply(b2, t, new byte[5], new short[]{24, 24, 24, 24, 24});
         check((b2.flag[0] & 1) == 0, "tag after a quoted question joins it");
         check((b2.flag[2] & 1) != 0, "capital after a full stop still ends the sentence");
+        // what a narrator leaves out, and what must never be left out
+        String[][] cases = {
+            {"1", "\"THERE IS AS YET INSUFFICIENT DATA FOR A MEANINGFUL ANSWER.\""},
+            {"1", "It said: THERE IS INSUFFICIENT DATA FOR A MEANINGFUL ANSWER."},
+            {"1", "Thousands of public benchmarks have been introduced to evaluate seemingly endless capabilities, including code generation, code debugging, grade school math, and science."},
+            {"1", "It\u2019s approximately between -2.5 and 1.0."},
+            {"1", "Is it from 1 to 5 or 1 to 10?"},
+            {"1", "In 2022 and 2023, this organization crawled approximately 2\u20133 billion web pages each month."},
+            {"1", "For example, 1234.56789 is 1235.0 in FP16 (0.035% value change) but 1232.0 in BF16 (0.208% value change)."},
+            {"1", "Other techniques include KV cache quantization (Hooper et al., 2024; Kang et al., 2024), adaptive KV cache compression (Ge et al., 2023), and pruning (Xu et al., 2024)."},
+            {"0", "Guanaco 65B 41 GB 1022 1"},
+            {"0", "GPT-3 (175B) 350 GB 18.87M 37.7 MB"},
+            {"0", "@app.route('/model', methods=['POST']) def model_gateway(): data request.get_json()"},
+            {"0", "<BOS>, I, love, street, food, <EOS>"},
+            {"0", "PPL (P Q) 2H(P"},
+            {"0", "English 1452 18.15% 45.88% 0.40"},
+            {"0", "A achievement, 90\u201391 acquisition of things, 136\u201337 actions, and thoughts, 64 adults and music lessons, 125\u201326 and perception, 14 anger, 9"},
+        };
+        for (String[] c : cases) {
+            String[] tk = c[1].split(" ");
+            byte[] stt = new byte[tk.length];
+            boolean np = Structure.nonProse(tk, stt, 0, tk.length - 1);
+            check(np == c[0].equals("0"), (c[0].equals("1") ? "prose kept: " : "non-prose skipped: ") + c[1]);
+        }
         if (fails > 0) { System.out.println("StructureCheck: " + fails + " FAILED"); System.exit(1); }
         System.out.println("StructureCheck OK");
     }

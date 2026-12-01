@@ -14,6 +14,12 @@ final class SpeechText {
     private static final Pattern SYMBOLS = Pattern.compile("[©®™•◦▪▫·►▶■□◆◇●○‣⁃]");
     private static final Pattern ARROW = Pattern.compile("\\s*(?:->|=>|→|⇒)\\s*");
 
+    // '(Rozière et al., 2024)', '(Smith, 2020; Lee and Kim, 2021)': a narrator does not read the references out
+    private static final String AUTH = "[A-Z][\\p{L}'’\\-]+(?: et al\\.?| (?:and|&) [A-Z][\\p{L}'’\\-]+)?";
+    private static final Pattern CITE = Pattern.compile("\\s*\\((?:" + AUTH + ",? (?:19|20)\\d\\d[a-z]?)(?:;\\s*" + AUTH + ",? (?:19|20)\\d\\d[a-z]?)*\\)");
+    private static final Pattern REFNUM = Pattern.compile("\\s*\\[\\d+(?:\\s*[,\\u2013-]\\s*\\d+)*\\]");
+    private static final Pattern FIG = Pattern.compile("(?i)\\b(Figures?|Tables?|Chapters?|Examples?|Sections?|Equations?|Listings?)\\s+(\\d+)\\s*[-\\u2013]\\s*(\\d+)");
+
     static String clean(String s) {
         if (s == null || s.isEmpty()) return "";
         s = s.replace(' ', ' ').replace("­", "");
@@ -27,6 +33,12 @@ final class SpeechText {
         }
         u.appendTail(sb);
         s = sb.toString();
+        s = s.replaceAll("^(NOTE|TIP|WARNING|CAUTION|IMPORTANT)\\s+(?=[A-Z])", "$1, ");   // a printed call-out box: 'NOTE This book...' '
+        s = CITE.matcher(s).replaceAll("");
+        s = REFNUM.matcher(s).replaceAll("");
+        s = FIG.matcher(s).replaceAll("$1 $2 $3");                                           // 'Figure 2-7' -> 'Figure 2 7' (two, seven)
+        s = s.replaceAll("(?<=\\d)\\s*\\u2013\\s*(?=\\d)", " to ");                          // '2–3 billion' -> '2 to 3 billion'
+        s = s.replaceAll("\\be\\.g\\.,?", "for example,").replaceAll("\\bi\\.e\\.,?", "that is,").replaceAll("\\betc\\.(?=\\s*$|\\s+[A-Z\"“])", "et cetera.").replaceAll("\\betc\\.", "et cetera").replaceAll("\\bvs\\.", "versus").replaceAll("\\bcf\\.", "compare").replaceAll("\\bFig\\.", "Figure").replaceAll("\\bw/o\\b", "without");
         s = SYMBOLS.matcher(s).replaceAll(" ");
         s = s.replaceAll("\\*+", " ");
         s = ARROW.matcher(s).replaceAll(", ");

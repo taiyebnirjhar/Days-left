@@ -29,7 +29,20 @@ final class Structure {
     static void apply(BookIndex bi, String[] tok, byte[] bits, short[] half) {
         if (bi.struct != null || tok == null || tok.length != bi.count()) return;
         byte[] st = analyse(bi, tok, bits, half);
+        // English: nothing can end on 'of', 'the', 'and'... (a printed line that stops there, or a layout guess, is not a unit end)
+        for (int j = 0; j < st.length; j++) {
+            if ((st[j] & BREAK) == 0) continue;
+            int jl = j;
+            while (jl > 0 && tok[jl].isEmpty()) jl--;
+            if (dangling(tok[jl])) st[j] &= ~(BREAK | PARA);
+        }
         for (int j = 0; j < st.length; j++) if ((st[j] & BREAK) != 0) bi.flag[j] |= 1;
+        for (int j = 0; j < st.length; j++) {
+            if ((bi.flag[j] & 1) == 0 || (st[j] & BREAK) != 0) continue;
+            int jl = j;
+            while (jl > 0 && tok[jl].isEmpty()) jl--;
+            if (dangling(tok[jl])) bi.flag[j] &= ~1;   // the printed text had a stop there ('... of Dr.'): same rule
+        }
         // a full stop that is followed by a lower-case word is not a sentence end: '\"What is entropy?\" shrilled Jerrodette', 'p. cm.', 'et al. found'.
         // (a layout break stays: a title is followed by a capital anyway)
         for (int j = 0; j + 1 < st.length; j++) {
@@ -43,6 +56,77 @@ final class Structure {
         }
         bi.struct = st;
         bi.rebuildSentences();
+        skipNonProse(bi, tok, st);
+    }
+
+    /**
+     * What a person reading a book aloud leaves out: code, tables, formulas, index pages, a run of figures. Judged per spoken unit from its
+     * words; titles, labels and figure/table captions are always read. Marks the words SKIP (the voice never sees them).
+     */
+    static void skipNonProse(BookIndex bi, String[] tok, byte[] st) {
+        int n = bi.count(), from = 0;
+        for (int j = 0; j < n; j++) {
+            if (j != n - 1 && (bi.flag[j] & 1) == 0) continue;
+            if (nonProse(tok, st, from, j)) for (int k = from; k <= j; k++) st[k] |= SKIP;
+            from = j + 1;
+        }
+    }
+
+    private static final java.util.regex.Pattern CAPTION = java.util.regex.Pattern.compile("^(Figure|Table|Example|Listing|Fig\\.)\\s*\\d.*");
+
+    static String why = "";
+
+    static boolean nonProse(String[] tok, byte[] st, int from, int to) {
+        int words = 0, letters = 0, chars = 0, code = 0, digits = 0, odd = 0, commas = 0, plain = 0;
+        StringBuilder text = new StringBuilder();
+        String lastTok = "";
+        for (int k = from; k <= to; k++) {
+            if ((st[k] & (HEAD | LABEL)) != 0 && from == to) return false;
+            String t = tok[k];
+            if (t.isEmpty() || (st[k] & SKIP) != 0) continue;
+            if (text.length() < 40) text.append(t).append(' ');
+            lastTok = t;
+            words++;
+            boolean hasLetter = false, hasDigit = false, c = false, lowerThenUpper = false;
+            for (int i = 0; i < t.length(); i++) {
+                char ch = t.charAt(i);
+                chars++;
+                if (Character.isLetter(ch)) { letters++; hasLetter = true; if (i > 0 && Character.isUpperCase(ch) && Character.isLowerCase(t.charAt(i - 1))) lowerThenUpper = true; }
+                else if (Character.isDigit(ch)) hasDigit = true;
+                if ("_={}<>\\|^~`@#$".indexOf(ch) >= 0 && !(ch == '$' && i + 1 < t.length() && Character.isDigit(t.charAt(i + 1))) && !(ch == '#' && t.length() == 1)) c = true;
+                if (ch == '(' && i > 0 && Character.isLetter(t.charAt(i - 1))) c = true;     // f(x), print(
+                if (ch == ',' && i == t.length() - 1) commas++;
+            }
+            if (c || t.contains("()") || t.contains("[]") || (t.contains("/") && t.length() > 6 && !t.contains(" "))) code++;
+            if (hasDigit && !hasLetter || (hasDigit && hasLetter && t.length() > 3 && !t.matches("(?i).*\\d(st|nd|rd|th|s|x|k|m|b|gb|mb|kb|tb|ms|hz)\\W*$"))) digits++;
+            if (lowerThenUpper && t.length() > 4 && !t.matches("[A-Z][a-z]+[A-Z][a-z]+\\W*") && !t.matches("(?i).*(gpt|ai|ml|ocr|nlp|pdf|api)[A-Za-z]*")) odd++;
+            if (t.matches("[\"“‘(]?[A-Za-z][A-Za-z’'-]*[,.;:!?”\")]*")) plain++;
+        }
+        if (words == 0) return false;
+        if (CAPTION.matcher(text.toString().trim()).matches() && words <= 40) return false;
+        if (words >= 3 && letters < 0.5 * chars) { why = "letters"; return true; } //
+        if (words >= 2 && code >= Math.max(1, 0.25 * words)) { why = "code"; return true; } //
+        if (words >= 20 && digits >= 0.3 * words && !terminal(lastTok)) { why = "digits"; return true; }
+        if (words >= 60 && !terminal(lastTok)) { why = "list"; return true; }                  // a long run with no stop is a table or a list, not a sentence
+        if (words >= 4 && digits >= 0.5 * words) { why = "digits"; return true; } //
+        if (words >= 5 && odd >= 0.25 * words) { why = "odd"; return true; } //
+        if (words >= 20 && commas >= 0.2 * words && !terminal(lastTok)) { why = "index"; return true; } //
+        if (words >= 6 && plain < 0.35 * words) { why = "plain"; return true; } //
+        return false;
+    }
+
+    private static final java.util.Set<String> DANGLING = new java.util.HashSet<>(java.util.Arrays.asList(
+        "the", "a", "an", "of", "to", "in", "on", "at", "by", "for", "with", "from", "and", "or", "but", "nor", "as", "than", "that", "which", "who",
+        "whose", "whom", "is", "are", "was", "were", "be", "been", "if", "because", "while", "into", "onto", "over", "under", "between", "about",
+        "such", "its", "their", "his", "her", "our", "your", "my", "this", "these", "those", "per", "via", "like", "would", "could", "should", "will",
+        "can", "may", "might", "must", "has", "have", "had", "do", "does", "did", "not", "so", "when", "where", "what", "how", "whether", "although", "though"));
+
+    /** A word no phrase can end on, written without any punctuation after it. */
+    static boolean dangling(String t) {
+        if (t == null || t.isEmpty()) return false;
+        char c = t.charAt(t.length() - 1);
+        if (!Character.isLetter(c)) return false;
+        return DANGLING.contains(t.toLowerCase());
     }
 
     static boolean terminal(String t) {
@@ -153,7 +237,9 @@ final class Structure {
             boolean display = l.size >= body * 1.25f;
             boolean headBold = !display && !boldBook && l.bold >= 0.8f && l.words <= 14 && !l.terminal && l.size >= body * 0.95f;
             boolean alone = prev == null || prev.terminal || (pitch > 0 && l.y - prev.y > 1.45f * pitch);
-            boolean short_ = alone && !l.terminal && l.words <= 10 && l.x1 < right - 0.08f && !display && !headBold;
+            boolean nextBreaks = k + 1 >= pg.size() || pg.get(k + 1).skip || (pitch > 0 && pg.get(k + 1).y - l.y > 1.45f * pitch)
+                    || pg.get(k + 1).x0 > margin + 0.015f || pg.get(k + 1).size >= body * 1.25f || (pg.get(k + 1).words <= 10 && pg.get(k + 1).x1 < right - 0.08f && Character.isUpperCase(firstLetter(bi, tok, pg.get(k + 1))));
+            boolean short_ = alone && nextBreaks && !l.terminal && l.words <= 10 && l.x1 < right - 0.08f && !display && !headBold;
             if (display || headBold || short_) {
                 if (prev != null) st[prev.to - 1] |= BREAK | (prev.terminal ? PARA : 0);   // whatever came before ends here
                 Line cur = l;
@@ -177,6 +263,11 @@ final class Structure {
             }
             prev = l;
         }
+    }
+
+    private static char firstLetter(BookIndex bi, String[] tok, Line l) {
+        for (int j = l.from; j < l.to; j++) for (int i = 0; i < tok[j].length(); i++) if (Character.isLetter(tok[j].charAt(i))) return tok[j].charAt(i);
+        return 'x';
     }
 
     private static float percentile(List<Float> v, float q, float dflt) {

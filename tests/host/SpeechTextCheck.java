@@ -16,7 +16,7 @@ public class SpeechTextCheck {
         eq("Note : this is odd.", "Note: this is odd.");
         eq("Visit https://nodi.com/about for more.", "Visit nodi.com for more.");
         eq("Visit www.example.org/x?y=1 now.", "Visit www.example.org now.");
-        eq("e.g. this, i.e. that, 3.5 times.", "e.g. this, i.e. that, 3.5 times.");
+        eq("e.g. this, i.e. that, 3.5 times.", "for example, this, that is, that, 3.5 times.");
         eq("Use and/or here, he/she goes.", "Use and or here, he or she goes.");
         eq("• First point *here*.", "First point here.");
         eq("Copyright © 2024 Name™.", "Copyright 2024 Name.");
@@ -28,8 +28,16 @@ public class SpeechTextCheck {
         eq("24/7 support and 50% off.", "24/7 support and 50% off.");
         eq("Forever\u2014and forever.", "Forever, and forever.");
         eq("It was late \u2014 very late.", "It was late, very late.");
-        eq("Pages 3\u20135 and a well-known fact.", "Pages 3\u20135 and a well-known fact.");
+        eq("Pages 3\u20135 and a well-known fact.", "Pages 3 to 5 and a well-known fact.");
         eq("He said\u2014 \"No.\"", "He said, \"No.\"");
+        eq("It was trained on code (Rozi\u00e8re et al., 2024) and text.", "It was trained on code and text.");
+        eq("Prior work (Smith, 2020; Lee and Kim, 2021) agrees.", "Prior work agrees.");
+        eq("See the survey [12] and [3\u20135].", "See the survey and.");
+        eq("Apple (founded in 1976) grew.", "Apple (founded in 1976) grew.");
+        eq("Figure 2-7 shows it.", "Figure 2 7 shows it.");
+        eq("About 2\u20133 billion pages.", "About 2 to 3 billion pages.");
+        eq("Fruit, nuts, etc.", "Fruit, nuts, et cetera.");
+        eq("NOTE This book uses terms.", "NOTE, This book uses terms.");
         System.out.println(bad == 0 ? "SPEECH TEXT CHECKS PASSED" : "SPEECH TEXT CHECKS FAILED");
         if (bad != 0) System.exit(1);
     }
