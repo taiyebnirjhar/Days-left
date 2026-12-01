@@ -1703,7 +1703,10 @@ public class MainActivity extends Activity {
         LinearLayout r = row("Check for update", "Installed: " + Updater.installedVersion(this), null, null);
         TextView sub = (TextView) ((LinearLayout) r.getChildAt(0)).getChildAt(1);
         boolean[] busy = {false};
+        if (Updater.dlRunning || DownloadService.paused.toString().contains("update:")) watchUpdate(sub);
         r.setOnClickListener(v -> {
+            if (Updater.dlRunning) { DownloadService.pause(this); return; }                  // tap while downloading = pause
+            if (DownloadService.paused.toString().contains("update:")) { DownloadService.resume(this); watchUpdate(sub); return; }   // tap while paused = resume
             if (busy[0]) return;
             busy[0] = true;
             sub.setText("Checking…");
@@ -1718,6 +1721,22 @@ public class MainActivity extends Activity {
         return r;
     }
 
+    /** Keeps the update row's text current while the update downloads in the background (and picks it up again when Settings is reopened). */
+    void watchUpdate(TextView sub) {
+        h.post(new Runnable() {
+            @Override public void run() {
+                if (screen != 2 || !sub.isAttachedToWindow()) return;
+                if (Updater.dlRunning) {
+                    sub.setText("Downloading… " + Math.max(0, Updater.dlPct) + "% · tap to pause");
+                    h.postDelayed(this, 500);
+                } else if (DownloadService.paused.toString().contains("update:")) sub.setText("Paused · tap to resume");
+                else if (!Updater.dlError.isEmpty()) sub.setText(Updater.dlError);
+                else if (Updater.pending != null && Updater.dlPct < 0 && java.util.Objects.equals(sub.getTag(), "dl")) sub.setText("Downloaded. Confirm the install on the next screen");
+                if (Updater.dlRunning) sub.setTag("dl");
+            }
+        });
+    }
+
     void confirmUpdate(Updater.Info n, TextView sub, boolean[] busy) {
         String msg = "Version " + n.version + " (" + (n.size / 1048576 + 1) + " MB)" + (n.notes.isEmpty() ? "" : "\n\n" + n.notes);
         new android.app.AlertDialog.Builder(this).setTitle("Update available").setMessage(msg)
@@ -1728,13 +1747,13 @@ public class MainActivity extends Activity {
                         startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
                         return;
                     }
-                    busy[0] = true;
-                    sub.setText("Downloading… 0%");
-                    Updater.install(this, n, (got, total) -> sub.setText("Downloading… " + (total > 0 ? got * 100 / total + "%" : got / 1024 + " KB")),
-                            (ok, err) -> {
-                                busy[0] = false;
-                                sub.setText(ok ? "Downloaded. Confirm the install on the next screen" : "Failed: " + err);
-                            });
+                    // the download runs in the background service (notification with Pause / Cancel): you can leave this screen and use the phone
+                    Updater.pending = n;
+                    Updater.dlRunning = true; Updater.dlPct = 0; Updater.dlError = "";
+                    busy[0] = false;
+                    DownloadService.enqueue(this, "update:" + n.version);
+                    Toast.makeText(this, "Downloading in the background. Pause or cancel it in the notification.", Toast.LENGTH_SHORT).show();
+                    watchUpdate(sub);
                 }).show();
     }
 

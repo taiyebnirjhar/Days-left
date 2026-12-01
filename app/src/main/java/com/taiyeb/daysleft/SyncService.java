@@ -180,7 +180,7 @@ public class SyncService extends Service {
                 .setOnlyAlertOnce(true)
                 .setContentIntent(open)
                 .setProgress(100, pct, indeterminate)
-                .addAction(new Notification.Action.Builder(null, "Stop", stop).build())
+                .addAction(new Notification.Action.Builder(null, "Pause", stop).build())
                 .build();
     }
 

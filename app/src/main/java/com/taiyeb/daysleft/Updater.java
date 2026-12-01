@@ -35,6 +35,61 @@ public class Updater {
     interface Cb<T> { void done(T value, String error); }
     interface Progress { void at(long done, long total); }
 
+    /** The update that is downloading in the background (DownloadService job 'update:<version>'); the Settings row polls these. */
+    static volatile Info pending;
+    static volatile boolean dlRunning;
+    static volatile int dlPct = -1;
+    static volatile String dlError = "";
+
+    /**
+     * Blocking; DownloadService runs it. Downloads the APK into the app cache, resumable (Range) so a pause or a lost connection continues where it
+     * stopped, then hands it to the system installer. Throws Exception("cancelled") when `cancel[0]` is set.
+     */
+    static void fetch(Context c, Info n, boolean[] cancel) throws Exception {
+        Context app = c.getApplicationContext();
+        File dir = new File(app.getCacheDir(), "update");
+        dir.mkdirs();
+        File f = new File(dir, "DaysLeft-" + n.version + ".apk");
+        File tmp = new File(f.getPath() + ".part");
+        if (app.getCacheDir().getUsableSpace() < n.size * 2 + 20L * 1024 * 1024) throw new java.io.IOException("not enough free space");
+        Exception last = null;
+        boolean ok = f.exists() && n.size > 0 && f.length() == n.size;
+        for (int attempt = 1; attempt <= 6 && !ok; attempt++) {
+            if (cancel[0]) throw new Exception("cancelled");
+            try {
+                long have = tmp.exists() ? tmp.length() : 0;
+                HttpURLConnection h = open(n.url);
+                if (have > 0) h.setRequestProperty("Range", "bytes=" + have + "-");
+                int code = h.getResponseCode();
+                if (code == 416) { tmp.delete(); continue; }
+                if (code != 200 && code != 206) throw new java.io.IOException("Download answered " + code);
+                boolean resumed = code == 206;
+                if (!resumed) have = 0;
+                long total = n.size > 0 ? n.size : have + Math.max(0, h.getContentLengthLong());
+                try (InputStream in = h.getInputStream(); OutputStream out = new FileOutputStream(tmp, resumed)) {
+                    byte[] b = new byte[64 * 1024];
+                    long got = have;
+                    for (int k; (k = in.read(b)) > 0; ) {
+                        if (cancel[0]) throw new Exception("cancelled");
+                        out.write(b, 0, k);
+                        got += k;
+                        if (total > 0) dlPct = (int) Math.min(100, got * 100 / total);
+                    }
+                }
+                if (n.size > 0 && tmp.length() != n.size) { tmp.delete(); throw new java.io.IOException("Download incomplete"); }
+                f.delete();
+                if (!tmp.renameTo(f)) throw new Exception("could not save the file");
+                ok = true;
+            } catch (java.io.IOException e) {
+                last = e;
+                try { Thread.sleep(Math.min(8000, 1000L * attempt)); } catch (InterruptedException ie) { throw new Exception("cancelled"); }
+            }
+        }
+        if (!ok) throw last != null ? last : new Exception("Download failed");
+        commit(app, f);
+        Dbg.i("Update", "handed " + f.getName() + " to the installer");
+    }
+
     private static final Handler UI = new Handler(Looper.getMainLooper());
 
     /** Picks the newest release from the GitHub "latest release" JSON. Null if it has no APK. */
@@ -178,7 +233,17 @@ public class Updater {
             if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
                 Dbg.i("Update", "installer asks the user to confirm" + (confirm == null ? " (no intent!)" : ""));
-                if (confirm != null) c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                if (confirm != null) {
+                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { c.startActivity(confirm); } catch (Exception ignored) {}
+                    try {   // from the background Android may not open the screen by itself: a tap on this notification does
+                        android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
+                        nm.createNotificationChannel(new android.app.NotificationChannel("update", "App update", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+                        nm.notify(7302, new android.app.Notification.Builder(c, "update").setSmallIcon(R.drawable.ic_fg).setContentTitle("Days Left update is ready")
+                                .setContentText("Tap to install").setAutoCancel(true)
+                                .setContentIntent(PendingIntent.getActivity(c, 7, confirm, PendingIntent.FLAG_IMMUTABLE)).build());
+                    } catch (Exception ignored) {}
+                }
             } else if (st == PackageInstaller.STATUS_SUCCESS) {
                 Dbg.i("Update", "installed");
             } else {
