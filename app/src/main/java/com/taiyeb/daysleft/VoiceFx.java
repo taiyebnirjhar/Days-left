@@ -16,6 +16,12 @@ final class VoiceFx {
         int clean = 25;        // 0..100 noise reduction
         int smooth = 20;       // 0..100 takes the buzz off the top
         int room = 8;          // 0..100 studio room
+        /** The one place where the settings become a chain: pace in % (70-130), pitch in semitones, warmth in dB, the rest 0-100; playerSpeed = the speed meter. */
+        static P from(int pacePct, int pitchSt, int warmDb, int clean, int smooth, int room, float playerSpeed) {
+            P p = new P();
+            p.speed = playerSpeed * pacePct / 100f; p.pitch = pitchSt; p.warmDb = warmDb; p.clean = clean; p.smooth = smooth; p.room = room;
+            return p;
+        }
         P copy() { P p = new P(); p.speed = speed; p.pitch = pitch; p.warmDb = warmDb; p.clean = clean; p.smooth = smooth; p.room = room; return p; }
     }
 

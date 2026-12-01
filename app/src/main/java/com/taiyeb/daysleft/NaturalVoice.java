@@ -56,12 +56,7 @@ final class NaturalVoice {
 
     /** The chain settings for one voice; playerSpeed = the speed meter of the player. */
     static VoiceFx.P fx(Context c, Voice v, float playerSpeed) {
-        VoiceFx.P p = new VoiceFx.P();
-        p.speed = playerSpeed * pace(c) / 100f;
-        p.pitch = pitch(c, v);
-        p.warmDb = warm(c);
-        p.clean = clean(c); p.smooth = smooth(c); p.room = room(c);
-        return p;
+        return VoiceFx.P.from(pace(c), pitch(c, v), warm(c), clean(c), smooth(c), room(c), playerSpeed);
     }
 
     /** Presets set every control (pitch stays as it is). 0 Calm, 1 Natural, 2 Lively. */
