@@ -15,6 +15,7 @@ class BookIndex {
     final byte[] flag;       // 1 = this word ends a sentence
     final int pages;
     int[] sentStart;
+    byte[] struct;           // layout marks from Structure (read aloud only): null until analysed
     private Map<Long, int[]> idx;
 
     BookIndex(String[] w, int[] pageStart, float[] box, byte[] flag) {
@@ -24,6 +25,9 @@ class BookIndex {
     }
 
     int count() { return w.length; }
+
+    /** Sentence ends changed (Structure added breaks): rebuild the sentence starts. */
+    void rebuildSentences() { buildSentences(); }
 
     private void buildSentences() {
         int c = 0;

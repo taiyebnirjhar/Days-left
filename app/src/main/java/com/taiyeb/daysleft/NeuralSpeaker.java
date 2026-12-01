@@ -141,7 +141,7 @@ final class NeuralSpeaker implements Narrator {
                     if (pcm == null) {
                         synchronized (synthLock) {
                             if (g != gen || playing || dead) return;
-                            pcm = synth(text);
+                            pcm = synth(text, extraPause(from, to));
                         }
                         if (pcm == null) return;
                         synchronized (cache) { cache.put(key(from), pcm); }
@@ -179,7 +179,7 @@ final class NeuralSpeaker implements Narrator {
                     if (pcm == null) {
                         synchronized (synthLock) {
                             if (g != gen) return;
-                            pcm = synth(text);
+                            pcm = synth(text, extraPause(from, to));
                         }
                         if (pcm == null) { if (g == gen) { failed = true; main.post(this::notifyState); } return; }
                         synchronized (cache) { cache.put(key(from), pcm); }
@@ -274,7 +274,7 @@ final class NeuralSpeaker implements Narrator {
         cons.start();
     }
 
-    private short[] synth(String text) {
+    private short[] synth(String text, double extra) {
         OfflineTts t = tts;
         if (t == null) return null;
         long t0 = System.currentTimeMillis();
@@ -289,7 +289,7 @@ final class NeuralSpeaker implements Narrator {
         float[] f = a == null ? null : a.getSamples();
         if (f == null || f.length == 0) return new short[0];
         // the pause a reader leaves after the sentence (shorter when reading faster)
-        int tail = (int) (pauseAfter(text) / Math.max(0.7f, Math.min(1.6f, rate)) * sr);
+        int tail = (int) ((pauseAfter(text) + extra) / Math.max(0.7f, Math.min(1.6f, rate)) * sr);
         short[] out = new short[f.length + tail];
         for (int i = 0; i < f.length; i++) { float v = Math.max(-1f, Math.min(1f, f[i])); out[i] = (short) (v * 32767f); }
         if (!firstDone) { firstDone = true; Store.sp(app).edit().putBoolean("nvLoading", false).commit(); }
@@ -325,16 +325,32 @@ final class NeuralSpeaker implements Narrator {
     private String textOf(int from, int to) {
         StringBuilder sb = new StringBuilder();
         int letters = 0;
+        byte[] st = bi == null ? null : bi.struct;
         for (int k = from; k <= to && k < tok.length; k++) {
             String t = tok[k];
-            if (t.isEmpty()) continue;
+            if (t.isEmpty() || (st != null && (st[k] & Structure.SKIP) != 0)) continue;   // running headers and page numbers are not read
             for (int i = 0; i < t.length(); i++) if (Character.isLetter(t.charAt(i))) letters++;
             if (sb.length() > 0) sb.append(' ');
             sb.append(t);
         }
         if (letters < 2) return null;   // page numbers and lone figures: nothing to read
         String clean = SpeechText.clean(sb.toString());
-        return clean.isEmpty() ? null : clean;
+        if (clean.isEmpty()) return null;
+        // a title or a label has no full stop in the book: give it one, so the voice drops and pauses like a person reading it out
+        if (st != null && to < st.length && (st[to] & (Structure.HEAD | Structure.LABEL)) != 0 && !Structure.terminal(clean) && !clean.endsWith(":") && !clean.endsWith(";") && !clean.endsWith(","))
+            clean = clean + ".";
+        return clean;
+    }
+
+    /** Extra silence after a sentence from the layout: a paragraph end, a title. */
+    private double extraPause(int from, int to) {
+        byte[] st = bi == null ? null : bi.struct;
+        if (st == null || to >= st.length) return 0;
+        int m = st[to];
+        if ((m & Structure.HEAD) != 0) return 0.45;
+        if ((m & Structure.PARA) != 0) return 0.35;
+        if ((m & Structure.LABEL) != 0) return 0.15;
+        return 0;
     }
 
     private void stopWorkers() {

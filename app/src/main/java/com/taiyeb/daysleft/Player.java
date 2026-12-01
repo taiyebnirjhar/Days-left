@@ -111,6 +111,10 @@ class Player {
         new Thread(() -> {
             try {
                 BookIndex b = BookText.ready(app, id) ? BookText.index(app, id) : BookText.extract(app, it, pc -> {}, new boolean[1]);
+                try {   // titles, paragraphs, labels: sentence ends the PDF text does not have, from the page layout
+                    BookText.Disp d = BookText.display(app, id, b.count());
+                    if (d != null) Structure.apply(b, d.tok, d.bits, d.half);
+                } catch (Throwable e) { Dbg.e("Player", "layout analysis failed, reading plain text", e); }
                 final Timeline t = new Timeline(b);
                 t.writeAlignment(BookText.alignFile(app, id));
                 Store.sp(app).edit().putBoolean("syncFull_" + id, true).putInt("syncPct_" + id, 100).remove("syncWant_" + id).remove("syncPaused_" + id).apply();

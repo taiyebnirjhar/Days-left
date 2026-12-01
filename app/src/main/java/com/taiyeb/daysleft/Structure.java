@@ -1,0 +1,177 @@
+package com.taiyeb.daysleft;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The layout of the book, as far as reading aloud needs it: where a title, a label, a list line, a quotation or a paragraph ends, and which
+ * lines are running headers or page numbers. The PDF text has no such marks (no full stop after a title), but every word knows its box on the
+ * page and how it was printed (size, bold), so lines, indents, gaps and display type can be read from that.
+ *
+ * Result: one byte per word. BREAK = a speech unit ends after this word (it becomes a sentence end, so the voice stops there and the marker
+ * follows), HEAD = part of a title / display text, PARA = a paragraph ends here (a longer pause), LABEL = a short line on its own (byline,
+ * contents line, list item), SKIP = a running header or a page number (not read).
+ */
+final class Structure {
+    static final int BREAK = 1, HEAD = 2, PARA = 4, LABEL = 8, SKIP = 16;
+
+    private static final class Line {
+        int from, to, page;          // word range [from, to)
+        float y, x0, x1, size, bold; // baseline, left, right (0..1 of the page), median size in points, share of bold words
+        int words;
+        boolean terminal, skip;
+        String key = "";
+    }
+
+    static void apply(BookIndex bi, String[] tok, byte[] bits, short[] half) {
+        if (bi.struct != null || tok == null || tok.length != bi.count()) return;
+        byte[] st = analyse(bi, tok, bits, half);
+        for (int j = 0; j < st.length; j++) if ((st[j] & BREAK) != 0) bi.flag[j] |= 1;
+        bi.struct = st;
+        bi.rebuildSentences();
+    }
+
+    static boolean terminal(String t) {
+        int e = t.length();
+        while (e > 0 && "\"'”’)]»*".indexOf(t.charAt(e - 1)) >= 0) e--;
+        if (e == 0) return false;
+        char c = t.charAt(e - 1);
+        return c == '.' || c == '?' || c == '!' || c == '…';
+    }
+
+    static byte[] analyse(BookIndex bi, String[] tok, byte[] bits, short[] half) {
+        int n = bi.count();
+        byte[] st = new byte[n];
+        List<Line> lines = new ArrayList<>();
+        // ---- lines of every page
+        for (int p = 0; p < bi.pages; p++) {
+            int s = bi.pageStart[p], e = bi.pageStart[p + 1];
+            int from = s;
+            for (int j = s + 1; j <= e; j++) {
+                boolean cut = j == e;
+                if (!cut) {
+                    float y = bi.box[j * 4 + 3], py = bi.box[(j - 1) * 4 + 3];
+                    float h = Math.max(bi.box[j * 4 + 3] - bi.box[j * 4 + 1], bi.box[(j - 1) * 4 + 3] - bi.box[(j - 1) * 4 + 1]);
+                    if (Math.abs(y - py) > 0.55f * h) cut = true;
+                }
+                if (cut) { if (j > from) lines.add(makeLine(bi, tok, bits, half, p, from, j)); from = j; }
+            }
+        }
+        if (lines.isEmpty()) return st;
+        // ---- body type size and how much of the book is bold
+        Map<Integer, Integer> hist = new HashMap<>();
+        long boldWords = 0, allWords = 0;
+        for (Line l : lines) if (l.words >= 6) { hist.merge(Math.round(l.size), l.words, Integer::sum); boldWords += Math.round(l.bold * l.words); allWords += l.words; }
+        int bodyKey = 12, best = -1;
+        for (Map.Entry<Integer, Integer> en : hist.entrySet()) if (en.getValue() > best) { best = en.getValue(); bodyKey = en.getKey(); }
+        float body = bodyKey;
+        boolean boldBook = allWords > 0 && boldWords * 1.0 / allWords > 0.3;
+        // ---- running headers/footers and page numbers: the first and last line of a page that come back on many pages
+        Map<String, Integer> seen = new HashMap<>();
+        List<Line> edge = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            Line l = lines.get(i);
+            boolean first = i == 0 || lines.get(i - 1).page != l.page, last = i == lines.size() - 1 || lines.get(i + 1).page != l.page;
+            if ((first || last) && l.words <= 12) { edge.add(l); seen.merge(l.key, 1, Integer::sum); }
+            if (l.key.isEmpty() || isPageNumber(l, tok)) l.skip = true;
+        }
+        int minPages = Math.max(3, bi.pages / 6);
+        for (Line l : edge) if (!l.key.isEmpty() && seen.get(l.key) >= minPages) l.skip = true;
+        // ---- classify page by page
+        int i = 0;
+        while (i < lines.size()) {
+            int pEnd = i;
+            while (pEnd < lines.size() && lines.get(pEnd).page == lines.get(i).page) pEnd++;
+            classifyPage(bi, tok, st, lines.subList(i, pEnd), body, boldBook);
+            i = pEnd;
+        }
+        for (Line l : lines) if (l.skip) for (int j = l.from; j < l.to; j++) st[j] |= SKIP;
+        return st;
+    }
+
+    private static boolean isPageNumber(Line l, String[] tok) {
+        if (l.words > 3) return false;
+        int letters = 0;
+        for (int j = l.from; j < l.to; j++) for (int k = 0; k < tok[j].length(); k++) if (Character.isLetter(tok[j].charAt(k))) letters++;
+        return letters == 0 || (l.words == 1 && letters <= 4 && tok[l.from].toLowerCase().matches("[ivxlcdm]+\\.?"));
+    }
+
+    private static Line makeLine(BookIndex bi, String[] tok, byte[] bits, short[] half, int page, int from, int to) {
+        Line l = new Line();
+        l.page = page; l.from = from; l.to = to; l.words = to - from;
+        l.y = bi.box[from * 4 + 3];
+        l.x0 = 1e9f; l.x1 = -1e9f;
+        float[] sz = new float[to - from];
+        int bold = 0;
+        StringBuilder key = new StringBuilder();
+        String last = "";
+        for (int j = from; j < to; j++) {
+            l.x0 = Math.min(l.x0, bi.box[j * 4]); l.x1 = Math.max(l.x1, bi.box[j * 4 + 2]);
+            sz[j - from] = half[j] / 2f;
+            if ((bits[j] & 1) != 0) bold++;
+            for (int k = 0; k < tok[j].length(); k++) { char c = tok[j].charAt(k); if (Character.isLetter(c)) key.append(Character.toLowerCase(c)); }
+            if (!tok[j].isEmpty()) last = tok[j];
+        }
+        Arrays.sort(sz);
+        l.size = sz[sz.length / 2];
+        l.bold = bold / (float) (to - from);
+        l.terminal = terminal(last);
+        l.key = key.toString();
+        return l;
+    }
+
+    private static void classifyPage(BookIndex bi, String[] tok, byte[] st, List<Line> pg, float body, boolean boldBook) {
+        // the page's own measure: left margin, right edge and line pitch from its body lines
+        List<Float> lefts = new ArrayList<>(), rights = new ArrayList<>(), pitches = new ArrayList<>();
+        Line prevBody = null;
+        for (Line l : pg) {
+            if (l.skip || l.words < 6 || Math.abs(l.size - body) > body * 0.12f) { prevBody = null; continue; }
+            lefts.add(l.x0); rights.add(l.x1);
+            if (prevBody != null && l.y > prevBody.y) pitches.add(l.y - prevBody.y);
+            prevBody = l;
+        }
+        float margin = percentile(lefts, 0.2f, 0.1f), right = percentile(rights, 0.9f, 0.9f), pitch = percentile(pitches, 0.5f, 0.02f);
+        Line prev = null;
+        int displayEnd = -1;
+        for (int k = 0; k < pg.size(); k++) {
+            Line l = pg.get(k);
+            if (l.skip) { prev = null; continue; }
+            boolean display = l.size >= body * 1.25f;
+            boolean headBold = !display && !boldBook && l.bold >= 0.8f && l.words <= 14 && !l.terminal && l.size >= body * 0.95f;
+            boolean alone = prev == null || prev.terminal || (pitch > 0 && l.y - prev.y > 1.45f * pitch);
+            boolean short_ = alone && !l.terminal && l.words <= 10 && l.x1 < right - 0.08f && !display && !headBold;
+            if (display || headBold || short_) {
+                if (prev != null) st[prev.to - 1] |= BREAK | (prev.terminal ? PARA : 0);   // whatever came before ends here
+                Line cur = l;
+                int hf = display || headBold ? HEAD : LABEL;
+                for (int j = l.from; j < l.to; j++) st[j] |= hf;
+                // a display block is one unit with the lines that follow in the same type
+                if (display) {
+                    while (k + 1 < pg.size() && !pg.get(k + 1).skip && pg.get(k + 1).size >= body * 1.25f && Math.abs(pg.get(k + 1).size - l.size) < 1.5f) {
+                        k++; cur = pg.get(k);
+                        for (int j = cur.from; j < cur.to; j++) st[j] |= HEAD;
+                    }
+                }
+                st[cur.to - 1] |= BREAK | PARA;
+                prev = null;
+                continue;
+            }
+            if (prev != null) {
+                boolean gap = pitch > 0 && l.y - prev.y > 1.45f * pitch;
+                boolean indent = l.x0 > margin + 0.015f && l.x0 < margin + 0.15f && prev.x0 < l.x0 - 0.015f && (prev.terminal || prev.x1 < right - 0.05f);
+                if ((gap || indent) && (prev.terminal || prev.x1 < right - 0.05f)) st[prev.to - 1] |= BREAK | PARA;
+            }
+            prev = l;
+        }
+    }
+
+    private static float percentile(List<Float> v, float q, float dflt) {
+        if (v.isEmpty()) return dflt;
+        List<Float> s = new ArrayList<>(v);
+        java.util.Collections.sort(s);
+        return s.get(Math.min(s.size() - 1, (int) (q * s.size())));
+    }
+}

@@ -1,0 +1,62 @@
+package com.taiyeb.daysleft;
+
+import java.util.*;
+
+/** Structure on a made-up page: a title, a byline, an indented paragraph, a paragraph after a gap, a running header and a page number. */
+public class StructureCheck {
+    static List<String> w = new ArrayList<>(); static List<float[]> bx = new ArrayList<>(); static List<Short> hf = new ArrayList<>(); static List<Byte> bt = new ArrayList<>();
+    static void line(String text, float x0, float y, float size, boolean bold, int[] starts) {
+        float x = x0, h = size / 800f;
+        for (String t : text.split(" ")) {
+            float wd = t.length() * size / 1500f;
+            w.add(t); bx.add(new float[]{x, y - h, x + wd, y}); hf.add((short) (size * 2)); bt.add((byte) (bold ? 1 : 0)); x += wd + size / 3000f;
+        }
+    }
+    static int fails = 0;
+    static void check(boolean ok, String what) { if (!ok) { fails++; System.out.println("FAIL " + what); } }
+
+    public static void main(String[] a) {
+        int p0 = 0;
+        for (int p = 0; p < 4; p++) {   // 4 pages, each with a running header and a page number
+            line("Deep Work Notes", 0.3f, 0.05f, 9, false, null);
+            if (p == 0) { line("The Last Question", 0.3f, 0.15f, 20, true, null); line("By Isaac Asimov", 0.4f, 0.20f, 12, false, null); }
+            float y = 0.30f;
+            String L = "this is a long line of body text that fills the width of the page and goes on and on for a while yes it does ok";
+            line(L + " it ends here.", 0.12f, y, 12, false, null); y += 0.02f;
+            line(L + " it ends here.", 0.12f, y, 12, false, null); y += 0.02f;
+            line("a short last line.", 0.12f, y, 12, false, null); y += 0.02f;
+            line("Indented start of a new paragraph " + L, 0.16f, y, 12, false, null); y += 0.02f;
+            line(L + " it ends here.", 0.12f, y, 12, false, null); y += 0.02f;
+            line("last one.", 0.12f, y, 12, false, null); y += 0.06f;   // a gap
+            line("After the gap " + L, 0.12f, y, 12, false, null); y += 0.02f;
+            line(L + " end.", 0.12f, y, 12, false, null);
+            line(String.valueOf(p + 1), 0.5f, 0.95f, 9, false, null);
+        }
+        int n = w.size();
+        // page starts: split by running header "Deep Work Notes" (first words of each page)
+        List<Integer> ps = new ArrayList<>();
+        for (int i = 0; i < n; i++) if (w.get(i).equals("Deep") && i + 2 < n && w.get(i + 1).equals("Work") && w.get(i + 2).equals("Notes")) ps.add(i);
+        int[] pageStart = new int[ps.size() + 1];
+        for (int i = 0; i < ps.size(); i++) pageStart[i] = ps.get(i);
+        pageStart[ps.size()] = n;
+        float[] box = new float[n * 4]; byte[] flag = new byte[n]; String[] tok = new String[n]; byte[] bits = new byte[n]; short[] half = new short[n]; String[] nw = new String[n];
+        for (int i = 0; i < n; i++) { for (int k = 0; k < 4; k++) box[i * 4 + k] = bx.get(i)[k]; tok[i] = w.get(i); nw[i] = w.get(i).toLowerCase().replaceAll("[^a-z0-9]", ""); bits[i] = bt.get(i); half[i] = hf.get(i); if (tok[i].endsWith(".")) flag[i] = 1; }
+        BookIndex bi = new BookIndex(nw, pageStart, box, flag);
+        Structure.apply(bi, tok, bits, half);
+        byte[] st = bi.struct;
+        int title = w.indexOf("Question"), by = w.indexOf("Asimov");
+        check((st[title] & Structure.BREAK) != 0 && (st[title] & Structure.HEAD) != 0, "title ends a unit (HEAD)");
+        check((st[by] & Structure.BREAK) != 0, "byline ends a unit");
+        check((st[0] & Structure.SKIP) != 0, "running header skipped");
+        int cnt = 0; for (int i = 0; i < n; i++) if ((st[i] & Structure.SKIP) != 0) cnt++;
+        check(cnt == 4 * 3 + 4, "skipped = 4 headers (3 words) + 4 page numbers, got " + cnt);
+        int ind = w.indexOf("Indented");
+        check((st[ind - 1] & Structure.PARA) != 0, "indent starts a new paragraph");
+        int aft = w.indexOf("After");
+        check((st[aft - 1] & Structure.PARA) != 0, "gap starts a new paragraph");
+        // the long lines inside a paragraph must NOT break
+        int mid = ind + 12; check((st[mid] & Structure.BREAK) == 0, "no break inside a paragraph");
+        if (fails > 0) { System.out.println("StructureCheck: " + fails + " FAILED"); System.exit(1); }
+        System.out.println("StructureCheck OK");
+    }
+}
