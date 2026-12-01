@@ -184,6 +184,7 @@ final class NeuralSpeaker implements Narrator {
         stopWorkers();
         final int g = ++gen;
         final float playRate = rate;   // a change of speed starts a new run (setRate), so it is fixed for this one
+        final float playPitch = NaturalVoice.pitch(app, voice);   // semitones, from the voice list; read at every Play / jump
         final int start = bi.sentenceAround(Math.max(0, Math.min(bi.count() - 1, word)))[0];
         pos = start;
         playing = true;
@@ -213,7 +214,7 @@ final class NeuralSpeaker implements Narrator {
                         if (pcm == null) { if (g == gen) { failed = true; main.post(this::notifyState); } return; }
                         synchronized (cache) { cache.put(key(from), pcm); }
                     }
-                    final short[] sped = TimeStretch.stretch(pcm, sr, playRate);   // the speed meter: faster or slower, same pitch (done here, ahead of time, not between two writes)
+                    final short[] sped = TimeStretch.process(pcm, sr, playRate, playPitch);   // the speed meter (same pitch) and the pitch setting (done here, ahead of time, not between two writes)
                     while (g == gen && !q.offer(new Chunk(from, to, sped), 200, TimeUnit.MILLISECONDS)) { /* wait for room */ }
                 }
                 if (g == gen) q.offer(END, 5, TimeUnit.SECONDS);

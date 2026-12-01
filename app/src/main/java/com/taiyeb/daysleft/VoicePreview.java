@@ -50,8 +50,9 @@ final class VoicePreview {
                 cfg.setPhonemeCodepoints(Espeak.phonemize(SAMPLE, v.espeak));
                 GeneratedAudio a = tts.generateWithConfig("", cfg);
                 float[] f = a.getSamples();
-                short[] pcm = new short[f.length];
-                for (int i = 0; i < f.length; i++) pcm[i] = (short) (Math.max(-1f, Math.min(1f, f[i])) * 32767f);
+                short[] raw = new short[f.length];
+                for (int i = 0; i < f.length; i++) raw[i] = (short) (Math.max(-1f, Math.min(1f, f[i])) * 32767f);
+                short[] pcm = TimeStretch.process(raw, a.getSampleRate(), 1f, NaturalVoice.pitch(app, v));   // the pitch picked in the voice list
                 int sr = a.getSampleRate();
                 tr = new AudioTrack.Builder()
                         .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())

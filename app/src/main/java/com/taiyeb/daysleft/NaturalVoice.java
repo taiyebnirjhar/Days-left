@@ -24,18 +24,10 @@ final class NaturalVoice {
         long total() { return onnxSize + tokSize; }
     }
 
+    /** One man and one woman: Miro (deep, high quality, documentary) and Lessac (the voice of a professionally read audiobook corpus). */
     static final Voice[] VOICES = {
-        new Voice("miro", "Miro", "American man, deep, high quality", "vits-piper-en_US-miro-high", "en_US-miro-high", "en-us", 63153781, 954),
-        new Voice("miroGB", "Miro UK", "British man, deep, high quality", "vits-piper-en_GB-miro-high", "en_GB-miro-high", "en-gb-x-rp", 63153791, 954),
-        new Voice("joe", "Joe", "American man, deep, documentary", "vits-piper-en_US-joe-medium", "en_US-joe-medium", "en-us", 63201425, 899),
-        new Voice("norman", "Norman", "American man, deep, steady", "vits-piper-en_US-norman-medium", "en_US-norman-medium", "en-us", 63531507, 940),
-        new Voice("kusal", "Kusal", "American man, warm", "vits-piper-en_US-kusal-medium", "en_US-kusal-medium", "en-us", 63201425, 921),
-        new Voice("alan", "Alan", "British man, calm", "vits-piper-en_GB-alan-medium", "en_GB-alan-medium", "en-gb-x-rp", 63201430, 921),
-        new Voice("ryan", "Ryan", "American man", "vits-piper-en_US-ryan-medium", "en_US-ryan-medium", "en-us", 63201425, 921),
-        new Voice("lessac", "Lessac", "American woman, clear", "vits-piper-en_US-lessac-medium", "en_US-lessac-medium", "en-us", 63201425, 921),
-        new Voice("hfc", "HFC Female", "American woman, warm", "vits-piper-en_US-hfc_female-medium", "en_US-hfc_female-medium", "en-us", 63201425, 954),
-        new Voice("amy", "Amy", "American woman, soft", "vits-piper-en_US-amy-medium", "en_US-amy-medium", "en-us", 63201425, 921),
-        new Voice("jenny", "Jenny", "British woman", "vits-piper-en_GB-jenny_dioco-medium", "en_GB-jenny_dioco-medium", "en-gb-x-rp", 63201430, 921),
+        new Voice("miro", "Miro", "Man · deep, high quality, documentary", "vits-piper-en_US-miro-high", "en_US-miro-high", "en-us", 63153781, 954),
+        new Voice("lessac", "Lessac", "Woman · clear, audiobook narrator", "vits-piper-en_US-lessac-medium", "en_US-lessac-medium", "en-us", 63201425, 921),
     };
 
     static volatile int dlPct = -1;          // -1 = not downloading
@@ -47,6 +39,40 @@ final class NaturalVoice {
     static int lively(Context c) { return Math.max(0, Math.min(2, Store.sp(c).getInt("nvLively", 1))); }
     static void setLively(Context c, int v) { Store.sp(c).edit().putInt("nvLively", v).apply(); }
     static float[] noise(int lively) { return lively == 0 ? new float[]{0.50f, 0.60f} : lively == 2 ? new float[]{0.82f, 0.95f} : new float[]{0.667f, 0.80f}; }
+
+    /** Pitch of a voice in semitones (-4 deeper .. +4 brighter); applied to the sound after it is made, so saved sentences stay valid. */
+    static int pitch(Context c, Voice v) { return Math.max(-4, Math.min(4, Store.sp(c).getInt("nvPitch_" + v.id, 0))); }
+    static void setPitch(Context c, Voice v, int st) { Store.sp(c).edit().putInt("nvPitch_" + v.id, Math.max(-4, Math.min(4, st))).apply(); }
+
+    /** Once: the other voices of earlier versions (63 MB each) and their saved sentences are deleted; a saved choice of a removed voice is forgotten. */
+    static void pruneOld(Context c) {
+        if (Store.flag(c, "nvPruned2", false)) return;
+        Store.setFlag(c, "nvPruned2", true);
+        try {
+            File root = new File(c.getFilesDir(), "voice");
+            File[] ds = root.listFiles();
+            if (ds != null) for (File d : ds) {
+                String n = d.getName();
+                if (n.equals("piper") || n.equals("miro") || n.equals("kokoro-bench")) continue;
+                File[] fs = d.listFiles();
+                if (fs != null) for (File f : fs) f.delete();
+                d.delete();
+            }
+            File vcRoot = new File(c.getCacheDir(), "voicecache");
+            File[] cs = vcRoot.listFiles();
+            if (cs != null) for (File d : cs) {
+                if (d.getName().startsWith("miro_") || d.getName().startsWith("lessac_")) continue;
+                File[] fs = d.listFiles();
+                if (fs != null) for (File f : fs) f.delete();
+                d.delete();
+            }
+            String saved = Store.sp(c).getString("nvVoice", "");
+            boolean known = false;
+            for (Voice v : VOICES) if (v.id.equals(saved)) known = true;
+            if (!saved.isEmpty() && !known) Store.sp(c).edit().remove("nvVoice").apply();
+            Dbg.i("Voice", "old voices removed");
+        } catch (Throwable e) { Dbg.e("Voice", "could not remove the old voices", e); }
+    }
 
     static Voice byId(String id) { for (Voice v : VOICES) if (v.id.equals(id)) return v; return VOICES[0]; }
 
@@ -90,6 +116,7 @@ final class NaturalVoice {
     static synchronized void checkCrash(Context c) {
         if (checked) return;   // once per run of the app
         checked = true;
+        pruneOld(c);
         if (Store.flag(c, "nvLoading", false)) {
             Store.setFlag(c, "nvLoading", false);
             Store.setFlag(c, "nvCrashed", true);

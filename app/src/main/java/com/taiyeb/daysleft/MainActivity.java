@@ -1108,6 +1108,7 @@ public class MainActivity extends Activity {
     // ====================== in-app update ======================
     /** The natural reading voice: pick one of a few Piper voices (63 MB each, downloaded when picked) and hear a sample. Read aloud uses only this voice. */
     LinearLayout voiceRow() {
+        NaturalVoice.pruneOld(this);
         LinearLayout r = row("Natural voice", " ", null, v -> showVoices());
         TextView sub = (TextView) ((LinearLayout) r.getChildAt(0)).getChildAt(1);
         NaturalVoice.Voice cur = NaturalVoice.current(this);
@@ -1262,6 +1263,11 @@ public class MainActivity extends Activity {
             });
             draw.run();
             b.addView(row, lp(-1, -2, 0, 0, 0, 8));
+        }
+        // pitch of each voice: whole semitones, lower = deeper. The play buttons above use it; a book uses it the next time Play is pressed
+        b.addView(tv("Pitch", 13, SUB, true), lp(-1, -2, 4, 8, 0, 6));
+        for (NaturalVoice.Voice v : NaturalVoice.VOICES) {
+            b.addView(stepper(v.label + " pitch", "Lower is deeper, higher is brighter", NaturalVoice.pitch(this, v), -4, 4, 1, "", st -> NaturalVoice.setPitch(this, v, st)), lp(-1, -2, 0, 0, 0, 8));
         }
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);

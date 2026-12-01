@@ -32,6 +32,12 @@ public class StretchCheck {
             double r = rms(out) / rms(in);
             check(r > 0.8 && r < 1.2, "speed " + sp + ": loudness kept " + String.format("%.2f", r));
         }
+        for (float st : new float[]{-4f, -2f, 3f}) {
+            short[] o = TimeStretch.process(in, sr, 1.25f, st);
+            double f0 = 180 * Math.pow(2, st / 12.0), f1 = freq(o, sr);
+            check(Math.abs(f1 - f0) < f0 * 0.06, "pitch " + st + " semitones: " + String.format("%.1f", f1) + " Hz (wanted " + String.format("%.1f", f0) + ")");
+            check(Math.abs(o.length / (double) in.length * 1.25 - 1) < 0.03, "pitch " + st + ": length still follows the speed");
+        }
         check(TimeStretch.stretch(in, sr, 1.0f) == in, "speed 1 returns the input untouched");
         // silence stays silence, a short pause scales with the speed
         short[] sil = new short[sr * 2];
