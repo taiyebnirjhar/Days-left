@@ -121,6 +121,7 @@ Countdowns (status bar, notification, overlay) + Library: eye-friendly PDF reade
 - Host tests for PageMatcher/Aligner/BookIndex were plain `javac` programs (not in repo).
 
 ## Delivery
+- ALWAYS push to main (user: 'make sure always merge to main'): every commit goes to `main` and to the session branch (`git push origin HEAD:main` and `HEAD:claude/days-left-repo-setup-ut1538`), including work-in-progress commits. A push to main with a new versionName triggers a release (after the test gate), so bump `versionName` only in the commit that is really finished; unfinished commits keep the last released version (the workflow then skips).
 APK + source zip to the user; he installs by sideloading. Tell him plainly what is untested.
 
 ## In-app update
