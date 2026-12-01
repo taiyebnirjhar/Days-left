@@ -36,6 +36,7 @@ public class ReaderActivity extends Activity {
     PdfRenderer pr;
     ParcelFileDescriptor pfd;
     Item item;
+    Runnable soundVolRefresh;
     int n, cur, theme, renderW;
     boolean trim;
     float cl, ct, cr, cb;      // trimmed margins as fractions of the page
@@ -1643,6 +1644,31 @@ public class ReaderActivity extends Activity {
         br.setTag("seek");
         settings.addView(br, lpm(-1, -2, 0, 2, 0, 0));
 
+        // background sound volume (the same volume as Settings > Voice & sound), greyed out while this book's sound is switched off
+        final TextView lv = new TextView(this);
+        final SeekBar vol = new SeekBar(this);
+        soundVolRefresh = () -> {
+            boolean on = Ambient.bookOn(this, item.id);
+            lv.setAlpha(on ? 1f : 0.4f); vol.setAlpha(on ? 1f : 0.4f); vol.setEnabled(on);
+            lv.setText(on ? "SOUND VOLUME · " + Ambient.master(this) + "%" : "SOUND VOLUME · OFF");
+        };
+        if (ui) {
+            lv.setTextSize(11);
+            lv.setLetterSpacing(0.1f);
+            lv.setTag("sub");
+            settings.addView(lv, lpm(-2, -2, 0, 12, 0, 0));
+            vol.setMax(100);
+            vol.setProgress(Ambient.master(this));
+            vol.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar s, int p, boolean user) { if (user) { Ambient.setMaster(ReaderActivity.this, p); soundVolRefresh.run(); } }
+                @Override public void onStartTrackingTouch(SeekBar s) {}
+                @Override public void onStopTrackingTouch(SeekBar s) {}
+            });
+            vol.setTag("seek");
+            settings.addView(vol, lpm(-1, -2, 0, 2, 0, 0));
+            soundVolRefresh.run();
+        }
+
         // how pages change: one choice for both positions, two options side by side
         LinearLayout pc = new LinearLayout(this);
         pc.setGravity(Gravity.CENTER_VERTICAL);
@@ -1681,6 +1707,7 @@ public class ReaderActivity extends Activity {
             settings.addView(switchRow("Background sound", Ambient.bookOn(this, item.id), on -> {
                 Ambient.setBookOn(this, item.id, on);
                 Ambient.update(this);
+                if (soundVolRefresh != null) soundVolRefresh.run();
                 if (on && !Ambient.configured(this)) Toast.makeText(this, "Pick a sound in Settings > Voice & sound", Toast.LENGTH_LONG).show();
             }), lpm(-1, -2, 0, 12, 0, 0));
             settings.addView(switchRow("Sync when I press Play", Store.flag(this, "syncAsk", true), on -> Store.setFlag(this, "syncAsk", on)), lpm(-1, -2, 0, 12, 0, 0));
