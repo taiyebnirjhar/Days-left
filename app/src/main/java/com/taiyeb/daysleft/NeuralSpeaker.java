@@ -126,6 +126,14 @@ final class NeuralSpeaker implements Narrator {
     }
     boolean buffering() { return buffering; }
 
+    private final Runnable fxRefresh = () -> { if (playing && pos >= 0 && !dead) playFrom(pos); };
+
+    /** A tuning control changed while a book is playing: the current sentence starts again with the new settings (its sound is saved, so this is instant). */
+    void refreshFx() {
+        main.removeCallbacks(fxRefresh);
+        main.postDelayed(fxRefresh, 350);   // a slider sends many changes: wait until it settles
+    }
+
     @Override public void setBook(BookIndex b, int itemId) {
         bi = b;
         vocab = new java.util.HashMap<>();
@@ -184,7 +192,7 @@ final class NeuralSpeaker implements Narrator {
         stopWorkers();
         final int g = ++gen;
         final float playRate = rate;   // a change of speed starts a new run (setRate), so it is fixed for this one
-        final float playPitch = NaturalVoice.pitch(app, voice);   // semitones, from the voice list; read at every Play / jump
+        final VoiceFx.P playFx = NaturalVoice.fx(app, voice, playRate);   // speed, pitch, clean-up, smoothness, warmth, room: read at every Play / jump / change of a control
         final int start = bi.sentenceAround(Math.max(0, Math.min(bi.count() - 1, word)))[0];
         pos = start;
         playing = true;
@@ -214,7 +222,7 @@ final class NeuralSpeaker implements Narrator {
                         if (pcm == null) { if (g == gen) { failed = true; main.post(this::notifyState); } return; }
                         synchronized (cache) { cache.put(key(from), pcm); }
                     }
-                    final short[] sped = TimeStretch.process(pcm, sr, playRate, playPitch);   // the speed meter (same pitch) and the pitch setting (done here, ahead of time, not between two writes)
+                    final short[] sped = VoiceFx.apply(pcm, sr, playFx);   // the tuning chain (done here, ahead of time, not between two writes)
                     while (g == gen && !q.offer(new Chunk(from, to, sped), 200, TimeUnit.MILLISECONDS)) { /* wait for room */ }
                 }
                 if (g == gen) q.offer(END, 5, TimeUnit.SECONDS);

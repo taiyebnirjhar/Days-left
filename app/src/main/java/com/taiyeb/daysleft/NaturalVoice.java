@@ -44,6 +44,37 @@ final class NaturalVoice {
     static int pitch(Context c, Voice v) { return Math.max(-4, Math.min(4, Store.sp(c).getInt("nvPitch_" + v.id, 0))); }
     static void setPitch(Context c, Voice v, int st) { Store.sp(c).edit().putInt("nvPitch_" + v.id, Math.max(-4, Math.min(4, st))).apply(); }
 
+    // ---- the tuning controls (all applied to the saved sentences, so they can change while the voice plays; only `lively` needs the engine reloaded)
+    static final int PACE_MIN = 70, PACE_MAX = 130;
+    static int getInt(Context c, String k, int def, int min, int max) { return Math.max(min, Math.min(max, Store.sp(c).getInt(k, def))); }
+    static void setInt(Context c, String k, int v) { Store.sp(c).edit().putInt(k, v).apply(); }
+    static int pace(Context c) { return getInt(c, "nvPace", 100, PACE_MIN, PACE_MAX); }      // % of the voice's own pace
+    static int warm(Context c) { return getInt(c, "nvWarm", 0, -6, 6); }                       // dB tilt, + = warmer
+    static int clean(Context c) { return getInt(c, "nvClean", 25, 0, 100); }                   // noise reduction
+    static int smooth(Context c) { return getInt(c, "nvSmooth", 20, 0, 100); }                 // takes the buzzy top off
+    static int room(Context c) { return getInt(c, "nvRoom", 8, 0, 100); }                      // studio room
+
+    /** The chain settings for one voice; playerSpeed = the speed meter of the player. */
+    static VoiceFx.P fx(Context c, Voice v, float playerSpeed) {
+        VoiceFx.P p = new VoiceFx.P();
+        p.speed = playerSpeed * pace(c) / 100f;
+        p.pitch = pitch(c, v);
+        p.warmDb = warm(c);
+        p.clean = clean(c); p.smooth = smooth(c); p.room = room(c);
+        return p;
+    }
+
+    /** Presets set every control (pitch stays as it is). 0 Calm, 1 Natural, 2 Lively. */
+    static void applyPreset(Context c, int idx) {
+        int[][] t = {
+            {92, 2, 45, 35, 10, 0},    // calm: a little slower, warmer, cleaner, rounder, steadier
+            {100, 0, 25, 20, 8, 1},    // natural: the model's own variation, light clean-up
+            {105, -1, 30, 12, 6, 2},   // lively: a touch quicker and brighter, more variation
+        };
+        int[] v = t[Math.max(0, Math.min(2, idx))];
+        Store.sp(c).edit().putInt("nvPace", v[0]).putInt("nvWarm", v[1]).putInt("nvClean", v[2]).putInt("nvSmooth", v[3]).putInt("nvRoom", v[4]).putInt("nvLively", v[5]).putInt("nvPreset", idx).apply();
+    }
+
     /** Once: the other voices of earlier versions (63 MB each) and their saved sentences are deleted; a saved choice of a removed voice is forgotten. */
     static void pruneOld(Context c) {
         if (Store.flag(c, "nvPruned2", false)) return;

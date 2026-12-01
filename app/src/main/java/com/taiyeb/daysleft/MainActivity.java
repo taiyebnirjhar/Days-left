@@ -1178,20 +1178,59 @@ public class MainActivity extends Activity {
         tick[0].run();
     }
 
+    /** A labelled slider: title and value on one line, the slider below. `get` is read again whenever refreshers run (a preset changes everything at once). */
+    LinearLayout tuneRow(String title, int min, int max, java.util.function.IntSupplier get, java.util.function.IntFunction<String> fmt, java.util.function.IntConsumer set, java.util.List<Runnable> refreshers) {
+        LinearLayout box = col();
+        box.setBackground(rr(CARD2, 18));
+        box.setPadding(dp(16), dp(12), dp(16), dp(10));
+        LinearLayout top = hrow();
+        TextView t = tv(title, 15, TXT, false);
+        TextView val = tv("", 15, ACC[0], true);
+        val.setGravity(Gravity.END);
+        top.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        top.addView(val, new LinearLayout.LayoutParams(-2, -2));
+        box.addView(top);
+        android.widget.SeekBar sb = new android.widget.SeekBar(this);
+        sb.setMax(max - min);
+        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(ACC[0]));
+        sb.setThumbTintList(android.content.res.ColorStateList.valueOf(ACC[0]));
+        sb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF3A404C));
+        final boolean[] quiet = {false};
+        Runnable refresh = () -> { quiet[0] = true; sb.setProgress(get.getAsInt() - min); val.setText(fmt.apply(get.getAsInt())); quiet[0] = false; };
+        refreshers.add(refresh);
+        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar b, int p, boolean fromUser) {
+                if (quiet[0] || !fromUser) return;
+                set.accept(p + min);
+                val.setText(fmt.apply(p + min));
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar b) {}
+        });
+        box.addView(sb, lp(-1, -2, 0, 4, 0, 0));
+        refresh.run();
+        return box;
+    }
+
     void showVoices() {
         LinearLayout b = col();
-        b.addView(tv("Tap the play button to hear a voice, tap the voice to use it. The first time it is downloaded (63 MB).", 13, SUB, false), lp(-1, -2, 4, 0, 0, 10));
-        // how much the voice varies its pitch and rhythm: the play buttons below use it, books use it the next time they are opened
-        b.addView(tv("Liveliness", 13, SUB, true), lp(-1, -2, 4, 0, 0, 6));
-        b.addView(chips(new String[]{"Calm", "Natural", "Lively"}, NaturalVoice.lively(this), i -> {
-            NaturalVoice.setLively(this, i);
-            Toast.makeText(this, "Press play to hear it. Books use it the next time they open", Toast.LENGTH_SHORT).show();
-        }), lp(-1, -2, 0, 0, 0, 12));
-        final java.util.List<Runnable> redraw = new java.util.ArrayList<>();
+        b.addView(tv("Tap the play button to hear a voice. Move any slider while it plays (or while a book is read aloud) and you hear it change.", 13, SUB, false), lp(-1, -2, 4, 0, 0, 10));
+        final java.util.List<Runnable> redraw = new java.util.ArrayList<>();      // the voice rows
+        final java.util.List<Runnable> sliders = new java.util.ArrayList<>();     // the sliders (a preset changes them all)
         final Dialog[] dlg = new Dialog[1];
         final boolean[][] cancel = {null};
-        final String[] playing = {""};   // the voice whose sample is playing
-        final Runnable[] after = new Runnable[1];
+        final String[] playing = {""};   // the voice whose sample is making sound
+        final String[] loading = {""};   // the voice whose sample is being prepared (the button spins)
+        // every change of a control: the sample that is playing and a book that is being read aloud use it at once
+        final Runnable tuned = () -> { VoicePreview.refresh(); Player.voiceSettingsChanged(); };
+        // ---- style presets: they set every slider below
+        b.addView(tv("Style", 13, SUB, true), lp(-1, -2, 4, 0, 0, 6));
+        b.addView(chips(new String[]{"Calm", "Natural", "Lively"}, Store.sp(this).getInt("nvPreset", 1), i -> {
+            NaturalVoice.applyPreset(this, i);
+            for (Runnable r : sliders) r.run();
+            tuned.run();
+            if (!playing[0].isEmpty()) Toast.makeText(this, "The variation of the voice changes the next time it starts", Toast.LENGTH_SHORT).show();
+        }), lp(-1, -2, 0, 0, 0, 12));
         // download a voice, then run `then` on the main thread once it is on the phone
         java.util.function.BiConsumer<NaturalVoice.Voice, Runnable> fetch = (v, then) -> {
             cancel[0] = NaturalVoice.startDownload(this, v);
@@ -1224,24 +1263,37 @@ public class MainActivity extends Activity {
                 mark.setText(mine ? Math.max(0, NaturalVoice.dlPct) + "%" : sel ? "In use" : inst ? "Use" : "Get");
                 vsub.setText(mine ? "Downloading… tap to stop" : v.desc);
                 playBtn.removeAllViews();
-                boolean on = playing[0].equals(v.id);
+                boolean spin = loading[0].equals(v.id) || mine;
+                boolean on = playing[0].equals(v.id) || loading[0].equals(v.id);
                 playBtn.addView(ico(on ? 5 : 4, ACC[0], 22), new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+                if (spin) {   // a ring turns around the button while the voice is being made (the first time takes a few seconds)
+                    android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
+                    pb.setIndeterminate(true);
+                    pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ACC[0]));
+                    playBtn.addView(pb, new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
+                }
                 playBtn.setAlpha(inst || !mine ? 1f : 0.5f);
             };
             redraw.add(draw);
             Runnable preview = () -> {
                 VoicePreview.stop();
-                playing[0] = v.id;
+                loading[0] = v.id; playing[0] = "";
                 for (Runnable d : redraw) d.run();
-                VoicePreview.play(this, v, problem -> runOnUiThread(() -> {
-                    if (playing[0].equals(v.id)) playing[0] = "";
-                    if (problem != null) Toast.makeText(this, problem, Toast.LENGTH_SHORT).show();
-                    for (Runnable d : redraw) d.run();
-                }));
+                VoicePreview.play(this, v, new VoicePreview.Listener() {
+                    @Override public void onPlaying() { runOnUiThread(() -> { if (loading[0].equals(v.id)) { loading[0] = ""; playing[0] = v.id; } for (Runnable d : redraw) d.run(); }); }
+                    @Override public void onEnd(String problem) {
+                        runOnUiThread(() -> {
+                            if (loading[0].equals(v.id)) loading[0] = "";
+                            if (playing[0].equals(v.id)) playing[0] = "";
+                            if (problem != null) Toast.makeText(MainActivity.this, problem, Toast.LENGTH_SHORT).show();
+                            for (Runnable d : redraw) d.run();
+                        });
+                    }
+                });
             };
-            // the play button: hear it (fetches the voice first when it is not on the phone)
+            // the play button: hear it (fetches the voice first when it is not on the phone); a second tap stops it
             playBtn.setOnClickListener(x -> {
-                if (playing[0].equals(v.id)) { VoicePreview.stop(); playing[0] = ""; for (Runnable d : redraw) d.run(); return; }
+                if (playing[0].equals(v.id) || loading[0].equals(v.id)) { VoicePreview.stop(); playing[0] = ""; loading[0] = ""; for (Runnable d : redraw) d.run(); return; }
                 if (NaturalVoice.downloading) { Toast.makeText(this, "Wait for the download to finish", Toast.LENGTH_SHORT).show(); return; }
                 if (NaturalVoice.installed(this, v)) preview.run();
                 else fetch.accept(v, preview);
@@ -1256,6 +1308,7 @@ public class MainActivity extends Activity {
                     NaturalVoice.setCurrent(this, v);
                     Toast.makeText(this, v.label + " will read your books", Toast.LENGTH_SHORT).show();
                     for (Runnable d : redraw) d.run();
+                    for (Runnable r : sliders) r.run();   // the pitch slider belongs to the voice in use
                     if (screen == 2) showSettings();
                 };
                 if (NaturalVoice.installed(this, v)) use.run();
@@ -1264,11 +1317,23 @@ public class MainActivity extends Activity {
             draw.run();
             b.addView(row, lp(-1, -2, 0, 0, 0, 8));
         }
-        // pitch of each voice: whole semitones, lower = deeper. The play buttons above use it; a book uses it the next time Play is pressed
-        b.addView(tv("Pitch", 13, SUB, true), lp(-1, -2, 4, 8, 0, 6));
-        for (NaturalVoice.Voice v : NaturalVoice.VOICES) {
-            b.addView(stepper(v.label + " pitch", "Lower is deeper, higher is brighter", NaturalVoice.pitch(this, v), -4, 4, 1, "", st -> NaturalVoice.setPitch(this, v, st)), lp(-1, -2, 0, 0, 0, 8));
-        }
+        // ---- the controls: all of them act on the saved sound, so they can move while it plays
+        b.addView(tv("Tune the sound", 13, SUB, true), lp(-1, -2, 4, 8, 0, 6));
+        b.addView(tuneRow("Speed of speech", NaturalVoice.PACE_MIN, NaturalVoice.PACE_MAX, () -> NaturalVoice.pace(this), v -> v + "%", v -> { NaturalVoice.setInt(this, "nvPace", v); tuned.run(); }, sliders), lp(-1, -2, 0, 0, 0, 8));
+        b.addView(tuneRow("Pitch (voice in use)", -4, 4, () -> NaturalVoice.pitch(this, NaturalVoice.current(this)), v -> (v > 0 ? "+" : "") + v, v -> { NaturalVoice.setPitch(this, NaturalVoice.current(this), v); tuned.run(); }, sliders), lp(-1, -2, 0, 0, 0, 8));
+        b.addView(tuneRow("Warmth", -6, 6, () -> NaturalVoice.warm(this), v -> v == 0 ? "neutral" : v > 0 ? "warmer +" + v : "brighter " + (-v), v -> { NaturalVoice.setInt(this, "nvWarm", v); tuned.run(); }, sliders), lp(-1, -2, 0, 0, 0, 8));
+        b.addView(tuneRow("Noise clean-up (hiss)", 0, 100, () -> NaturalVoice.clean(this), v -> v + "%", v -> { NaturalVoice.setInt(this, "nvClean", v); tuned.run(); }, sliders), lp(-1, -2, 0, 0, 0, 8));
+        b.addView(tuneRow("Smoothness (less buzz, less metal)", 0, 100, () -> NaturalVoice.smooth(this), v -> v + "%", v -> { NaturalVoice.setInt(this, "nvSmooth", v); tuned.run(); }, sliders), lp(-1, -2, 0, 0, 0, 8));
+        b.addView(tuneRow("Room (a studio feel)", 0, 100, () -> NaturalVoice.room(this), v -> v + "%", v -> { NaturalVoice.setInt(this, "nvRoom", v); tuned.run(); }, sliders), lp(-1, -2, 0, 0, 0, 8));
+        TextView reset = button("Back to Natural", CARD2, TXT);
+        reset.setOnClickListener(x -> {
+            NaturalVoice.applyPreset(this, 1);
+            for (NaturalVoice.Voice vv : NaturalVoice.VOICES) NaturalVoice.setPitch(this, vv, 0);
+            for (Runnable r : sliders) r.run();
+            tuned.run();
+            Toast.makeText(this, "Back to Natural", Toast.LENGTH_SHORT).show();
+        });
+        b.addView(reset, lp(-1, -2, 0, 6, 0, 8));
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         sv.addView(b);

@@ -142,6 +142,12 @@ class Player {
     private static long vBufSince;           // when the voice started waiting to get ahead (0 = not waiting)
     private static boolean lastBuf;
 
+    /** The voice tuning (Settings > Natural voice) changed: a book that is being read aloud picks it up at once. */
+    static void voiceSettingsChanged() {
+        Narrator n = spk;
+        if (virtual && n instanceof NeuralSpeaker) ((NeuralSpeaker) n).refreshFx();
+    }
+
     /** True while the natural voice is getting ahead of the playback ("Preparing the voice"). */
     static boolean buffering() { return virtual && spk instanceof NeuralSpeaker && ((NeuralSpeaker) spk).buffering(); }
 
