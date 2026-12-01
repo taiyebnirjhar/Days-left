@@ -198,24 +198,47 @@ public class MainActivity extends Activity {
         return row(title, sub, sw, v -> sw.toggle());
     }
 
+    /**
+     * A number picked with a slider (like the reader's brightness): the title and the value on one line, the slider below. Used to be a - / + counter.
+     * The value is applied when the finger lifts (some callers redraw the status bar). Long ranges (Time 5-3000 min) use a curve, so the small
+     * values are easy to hit and the large ones still reachable.
+     */
     LinearLayout stepper(String title, String sub, int val, int min, int max, int step, String unit, IntConsumer cb) {
-        int[] v = {val};
-        TextView value = tv(val + unit, 16, TXT, true);
-        value.setGravity(Gravity.CENTER);
-        value.setMinWidth(dp(58));
-        TextView minus = tv("−", 20, TXT, true), plus = tv("+", 20, TXT, true);
-        for (TextView b : new TextView[]{minus, plus}) {
-            b.setGravity(Gravity.CENTER);
-            b.setBackground(rr(CARD2, 19));
-        }
-        Runnable done = () -> cb.accept(v[0]);
-        holdRepeat(minus, () -> { v[0] = Math.max(min, v[0] - step); value.setText(v[0] + unit); }, done);
-        holdRepeat(plus, () -> { v[0] = Math.min(max, v[0] + step); value.setText(v[0] + unit); }, done);
-        LinearLayout ctl = hrow();
-        ctl.addView(minus, new LinearLayout.LayoutParams(dp(38), dp(38)));
-        ctl.addView(value);
-        ctl.addView(plus, new LinearLayout.LayoutParams(dp(38), dp(38)));
-        return row(title, sub, ctl, null);
+        LinearLayout box = col();
+        box.setBackground(rr(CARD, 18));
+        box.setPadding(dp(16), dp(14), dp(16), dp(10));
+        LinearLayout top = hrow();
+        LinearLayout t = col();
+        t.addView(tv(title, 16, TXT, false));
+        if (sub != null) t.addView(tv(sub, 13, SUB, false));
+        TextView value = tv(val + unit, 16, ACC[0], true);
+        value.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        value.setMinWidth(dp(64));
+        top.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        top.addView(value, new LinearLayout.LayoutParams(-2, -2));
+        box.addView(top);
+        final int n = Math.max(1, (max - min) / step);
+        final boolean curve = n > 150;
+        final int[] cur = {val};
+        android.widget.SeekBar sb = new android.widget.SeekBar(this);
+        sb.setMax(curve ? 1000 : n);
+        sb.setProgress(curve ? (int) Math.round(1000 * Math.sqrt(Math.max(0, val - min) / (double) (max - min))) : Math.max(0, Math.min(n, (val - min) / step)));
+        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(ACC[0]));
+        sb.setThumbTintList(android.content.res.ColorStateList.valueOf(ACC[0]));
+        sb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF3A404C));
+        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar b, int p, boolean fromUser) {
+                if (!fromUser) return;
+                double x = curve ? min + (max - min) * Math.pow(p / 1000.0, 2) : min + p * (double) step;
+                int v = (int) (Math.round((x - min) / step) * step + min);
+                cur[0] = Math.max(min, Math.min(max, v));
+                value.setText(cur[0] + unit);
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar b) { cb.accept(cur[0]); }
+        });
+        box.addView(sb, lp(-1, -2, 0, 6, 0, 0));
+        return box;
     }
 
     /** Tap = one step; press and hold = keeps stepping, faster the longer you hold. Applies the value on release. */
@@ -1052,9 +1075,9 @@ public class MainActivity extends Activity {
             box.addView(choice("Side", "Right keeps clear of Wi-Fi, SIM, alarm and silent icons automatically",
                     new String[]{"Right, by icons", "Left, by clock"}, Store.num(this, "ovPos", 1) == 1 ? 0 : 1,
                     i -> { Store.setNum(this, "ovPos", i == 0 ? 1 : 0); sync(); }), lp(-1, -2, 0, 0, 0, 10));
-            box.addView(stepper("Nudge sideways", "Use it if Bluetooth or hotspot icons get covered. − left, + right",
+            box.addView(stepper("Nudge sideways", "Use it if Bluetooth or hotspot icons get covered. Left to right",
                     Store.num(this, "ovNudge", 0), -120, 120, 2, " dp", x -> { Store.setNum(this, "ovNudge", x); sync(); }), lp(-1, -2, 0, 0, 0, 10));
-            box.addView(stepper("Nudge vertically", "− up, + down", Store.num(this, "ovY", 0), -20, 20, 1, " dp",
+            box.addView(stepper("Nudge vertically", "Up to down", Store.num(this, "ovY", 0), -20, 20, 1, " dp",
                     x -> { Store.setNum(this, "ovY", x); sync(); }), lp(-1, -2, 0, 0, 0, 10));
             box.addView(choice("Text colour", "Each colour follows the countdown colour",
                     new String[]{"White", "Black", "Each colour"}, Store.num(this, "ovColor", 2),
