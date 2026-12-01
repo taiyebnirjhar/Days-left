@@ -29,6 +29,7 @@ public class PlaybackService extends Service {
     /** Call after anything changes in the player. */
     static void sync(Context c) {
         Context app = c.getApplicationContext();
+        Ambient.update(app);   // the ambient soundscape follows the player: plays while it plays, fades out when it pauses
         if (!Player.active()) { if (up) app.stopService(new Intent(app, PlaybackService.class)); return; }
         try { app.startForegroundService(new Intent(app, PlaybackService.class).setAction("sync")); } catch (Exception ignored) {}
     }

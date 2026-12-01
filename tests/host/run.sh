@@ -21,4 +21,6 @@ javac -cp "$OUT:$AJ" -d "$OUT" $SRC/VoiceDsp.java tests/host/DspCheck.java
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.DspCheck
 javac -cp "$OUT:$AJ" -d "$OUT" $SRC/VoiceFx.java tests/host/FxCheck.java
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.FxCheck
+javac -cp "$OUT:$AJ" -d "$OUT" $SRC/AmbientSynth.java tests/host/AmbientCheck.java
+java -cp "$OUT:$AJ" com.taiyeb.daysleft.AmbientCheck
 python3 tests/host/check_services.py

@@ -1107,6 +1107,7 @@ public class MainActivity extends Activity {
         }), lp(-1, -2, 0, 0, 0, 10));
 
         c.addView(voiceRow(), lp(-1, -2, 0, 0, 0, 10));
+        c.addView(row("Ambient sound", Ambient.summary(this), null, v -> showAmbient()), lp(-1, -2, 0, 0, 0, 10));
         c.addView(row("Voice speed test", "How fast each voice runs on this phone. About 3 minutes", null, v -> showBench()), lp(-1, -2, 0, 0, 0, 10));
         c.addView(label("System"));
         c.addView(row("Notification settings", "Allow, sound, show in status bar", null, v ->
@@ -1233,6 +1234,38 @@ public class MainActivity extends Activity {
         box.addView(sb, lp(-1, -2, 0, 4, 0, 0));
         refresh.run();
         return box;
+    }
+
+    /** Ambient soundscape: presets, a volume and a level for each sound. Plays while the sheet is open (so it can be judged) and while a book is read. */
+    void showAmbient() {
+        LinearLayout b = col();
+        b.addView(tv("Soft sounds under the voice. They are made live and never repeat, so there is no loop to hear. Mix them as you like: you hear every change at once.", 13, SUB, false), lp(-1, -2, 4, 0, 0, 10));
+        final java.util.List<Runnable> sliders = new java.util.ArrayList<>();
+        b.addView(tv("Scene", 13, SUB, true), lp(-1, -2, 4, 0, 0, 6));
+        int cur = Store.sp(this).getInt("ambPreset", 0);
+        b.addView(chips(new String[]{Ambient.PRESET_NAMES[0], Ambient.PRESET_NAMES[1], Ambient.PRESET_NAMES[2]}, cur < 3 ? cur : -1, i -> {
+            Ambient.applyPreset(this, i); for (Runnable r : sliders) r.run();
+        }), lp(-1, -2, 0, 0, 0, 8));
+        b.addView(chips(new String[]{Ambient.PRESET_NAMES[3], Ambient.PRESET_NAMES[4], Ambient.PRESET_NAMES[5]}, cur >= 3 ? cur - 3 : -1, i -> {
+            Ambient.applyPreset(this, i + 3); for (Runnable r : sliders) r.run();
+        }), lp(-1, -2, 0, 0, 0, 12));
+        b.addView(tuneRow("Volume", 0, 100, () -> Ambient.master(this), v -> v + "%", v -> Ambient.setMaster(this, v), sliders), lp(-1, -2, 0, 0, 0, 8));
+        b.addView(tv("Sounds", 13, SUB, true), lp(-1, -2, 4, 8, 0, 6));
+        for (int i = 0; i < AmbientSynth.N; i++) {
+            final int idx = i;
+            b.addView(tuneRow(AmbientSynth.NAMES[i], 0, 100, () -> Ambient.level(this, idx), v -> v == 0 ? "off" : v + "%", v -> Ambient.setLevel(this, idx, v), sliders), lp(-1, -2, 0, 0, 0, 8));
+        }
+        TextView off = button("Turn all off", CARD2, TXT);
+        off.setOnClickListener(x -> { Ambient.applyPreset(this, 0); for (Runnable r : sliders) r.run(); });
+        b.addView(off, lp(-1, -2, 0, 6, 0, 8));
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(b);
+        Dialog dlg = sheet("Ambient sound", sv);
+        dlg.setOnDismissListener(x -> { Ambient.previewing = false; Ambient.update(this); if (screen == 2) showSettings(); });
+        Ambient.previewing = true;
+        Ambient.update(this);
+        dlg.show();
     }
 
     void showVoices() {
