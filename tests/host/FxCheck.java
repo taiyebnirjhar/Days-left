@@ -24,7 +24,7 @@ public class FxCheck {
         short[] sig = new short[SR * 4];
         for (int i = 0; i < sig.length; i++) {
             boolean burst = (i / (SR / 2)) % 2 == 0;
-            double v = (burst ? 0.25 * Math.sin(2 * Math.PI * 180 * i / SR) * (1 + 0.5 * Math.sin(2 * Math.PI * 5 * i / SR)) : 0) + 0.003 * r.nextGaussian();
+            double v = (burst ? 0.25 * Math.sin(2 * Math.PI * 180 * i / SR) * (1 + 0.5 * Math.sin(2 * Math.PI * 5 * i / SR)) : 0) + 0.0012 * r.nextGaussian();
             sig[i] = (short) (v * 32767);
         }
         VoiceFx.P p = off(); p.clean = 100;
@@ -61,16 +61,13 @@ public class FxCheck {
         int peak = 0; for (short v : rv) peak = Math.max(peak, Math.abs(v));
         check(peak <= 0.96 * 32767, "the chain never clips (peak " + peak / 32767.0 + ")");
 
-        // speed and pitch pass through
-        p = off(); p.speed = 1.5f; p.pitch = 2f;
-        short[] sp = VoiceFx.apply(tone, SR, p);
-        check(Math.abs(sp.length / (double) tone.length * 1.5 - 1) < 0.03, "speed still follows the setting");
         // the wiring: every setting reaches the chain, and the pitch of the voice that is heard is the one that is used
         VoiceFx.P w = VoiceFx.P.from(92, 4, -2, 45, 35, 10, 1.25f);
         check(Math.abs(w.speed - 1.15f) < 1e-4 && w.pitch == 4 && w.warmDb == -2 && w.clean == 45 && w.smooth == 35 && w.room == 10, "settings -> chain: speed " + w.speed + ", pitch " + w.pitch + ", warmth " + w.warmDb + ", clean " + w.clean + ", smooth " + w.smooth + ", room " + w.room);
+        // the chain only colours the sound: speed and pitch are made elsewhere (engine pace, resampling), so they must not change length or pitch here
         short[] t = sine(180, 2, 0.3);
-        double f0 = freq(VoiceFx.apply(t, SR, VoiceFx.P.from(100, 0, 0, 0, 0, 0, 1f)), SR), f4 = freq(VoiceFx.apply(t, SR, VoiceFx.P.from(100, 4, 0, 0, 0, 0, 1f)), SR), fm4 = freq(VoiceFx.apply(t, SR, VoiceFx.P.from(100, -4, 0, 0, 0, 0, 1f)), SR);
-        check(Math.abs(f4 / f0 - Math.pow(2, 4 / 12.0)) < 0.03 && Math.abs(fm4 / f0 - Math.pow(2, -4 / 12.0)) < 0.03, "pitch +4 / -4 through the chain: x" + String.format("%.3f", f4 / f0) + " / x" + String.format("%.3f", fm4 / f0));
+        short[] same2 = VoiceFx.apply(t, SR, VoiceFx.P.from(100, 3, 0, 0, 0, 0, 1.5f));
+        check(same2.length == t.length && Math.abs(freq(same2, SR) - 180) < 3, "the chain leaves length and pitch alone (" + same2.length + " samples, " + String.format("%.1f", freq(same2, SR)) + " Hz)");
         System.out.println(bad == 0 ? "FX CHECKS PASSED" : "FX CHECKS FAILED");
         if (bad != 0) System.exit(1);
     }

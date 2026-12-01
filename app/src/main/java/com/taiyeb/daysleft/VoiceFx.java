@@ -1,7 +1,8 @@
 package com.taiyeb.daysleft;
 
 /**
- * The tuning chain between a saved sentence and the speaker: speed and pitch, clean-up (a gentle downward expander that lowers the hiss between
+ * The tuning chain between a saved sentence and the speaker (speed and pitch are NOT in it any more: the voice engine speaks at the chosen pace and the pitch
+ * is a resampling, so nothing is ever time-stretched): clean-up (a gentle downward expander that lowers the hiss between
  * words), smoothness (a low-pass that takes the buzzy, metallic top off), warmth (a low/high shelf tilt) and room (a few short echoes, the
  * 'studio' feel). Everything is applied to the SAVED sentence, so a slider can change while the voice is playing and be heard at once, and the
  * saved sentences never need to be made again. Pure Java, tested on the host.
@@ -27,7 +28,7 @@ final class VoiceFx {
 
     static short[] apply(short[] in, int sr, P p) {
         if (in == null || in.length == 0) return in;
-        short[] s = TimeStretch.process(in, sr, p.speed, p.pitch);
+        short[] s = in;   // speed and pitch are done by the engine / by resampling before this (see NeuralSpeaker.Plan); this chain only colours the sound
         boolean fx = p.clean > 0 || p.smooth > 0 || Math.abs(p.warmDb) > 0.05f || p.room > 0;
         if (!fx) return s;
         double[] x = new double[s.length];
@@ -63,9 +64,9 @@ final class VoiceFx {
         for (int k = 0; k < nf; k++) if (e[k] > maxE * 0.1) { sum += e[k] * e[k]; cnt++; }
         double speech = cnt > 0 ? Math.sqrt(sum / cnt) : maxE;
         if (speech < 1e-6) return;
-        double thr = speech * Math.pow(10, -(48.0 - 0.18 * strength) / 20);   // the level under which sound counts as noise: -48 dB of the speech at 0, -30 dB at 100 (more = cuts into soft consonants and breaths)
-        double maxAtt = Math.pow(10, -(24.0 * strength / 100.0) / 20);
-        double att = Math.exp(-1.0 / (0.004 * sr)), rel = Math.exp(-1.0 / (0.060 * sr));   // gain falls in 4 ms, recovers in 60 ms
+        double thr = speech * Math.pow(10, -(52.0 - 0.18 * strength) / 20);   // the level under which sound counts as noise: -48 dB of the speech at 0, -30 dB at 100 (more = cuts into soft consonants and breaths)
+        double maxAtt = Math.pow(10, -(18.0 * strength / 100.0) / 20);
+        double att = Math.exp(-1.0 / (0.010 * sr)), rel = Math.exp(-1.0 / (0.150 * sr));   // gain falls in 10 ms and recovers in 150 ms: slow enough not to chop the soft end of a word
         double g = 1;
         for (int k = 0; k < nf; k++) {
             double target = e[k] >= thr ? 1.0 : Math.max(maxAtt, Math.pow(e[k] / thr, 1.0 + strength / 100.0 * 1.5));
@@ -105,36 +106,33 @@ final class VoiceFx {
         }
     }
 
-    // ---- room: four damped combs and two all-passes (Schroeder), mixed in softly. The sentence's own silent tail holds the echo, so nothing is cut.
+    // ---- room: an 8-line feedback delay network (mutually prime delays 30-73 ms, a Householder matrix mixes the lines, every line is damped like a room's walls).
+    // The Schroeder reverb of the first version (parallel combs) rings at fixed pitches: a metallic, 'tin can' colour on a voice.
     static void reverb(double[] x, int sr, double amount) {
-        int[] cd = {(int) (0.0297 * sr), (int) (0.0371 * sr), (int) (0.0411 * sr), (int) (0.0437 * sr)};
-        double[] cg = {0.70, 0.68, 0.66, 0.64};
-        double[] wet = new double[x.length];
-        for (int c = 0; c < cd.length; c++) {
-            double[] buf = new double[cd[c]];
-            int idx = 0;
-            double lp = 0;
-            for (int i = 0; i < x.length; i++) {
-                double d = buf[idx];
-                lp = d * 0.7 + lp * 0.3;                              // damping: echoes get darker, like a real room
-                buf[idx] = x[i] + lp * cg[c];
-                idx = (idx + 1) % buf.length;
-                wet[i] += d;
-            }
+        final int n = 8;
+        final double[] ms = {29.7, 37.1, 41.1, 43.7, 53.3, 59.9, 67.7, 73.1};
+        final double[][] buf = new double[n][];
+        final int[] idx = new int[n];
+        final double[] g = new double[n], lp = new double[n];
+        final double t60 = 0.40;
+        for (int i = 0; i < n; i++) {
+            int len = Math.max(8, (int) Math.round(ms[i] * sr / 1000.0));
+            buf[i] = new double[len];
+            g[i] = Math.pow(10, -3.0 * len / (t60 * sr));
         }
-        int[] ad = {(int) (0.0050 * sr), (int) (0.0017 * sr)};
-        for (int a : ad) {
-            double[] buf = new double[Math.max(1, a)];
-            int idx = 0;
-            for (int i = 0; i < wet.length; i++) {
-                double d = buf[idx], in = wet[i];
-                double out = -0.7 * in + d;
-                buf[idx] = in + 0.7 * out;
-                idx = (idx + 1) % buf.length;
-                wet[i] = out;
+        final double mix = 0.5 * amount;   // 100% is a clearly audible studio room; the defaults use 0
+        final double[] out = new double[n];
+        for (int k = 0; k < x.length; k++) {
+            double in = x[k], sum = 0;
+            for (int i = 0; i < n; i++) { out[i] = buf[i][idx[i]]; sum += out[i]; }
+            double h = 2.0 / n * sum;
+            for (int i = 0; i < n; i++) {
+                double v = (out[i] - h) * g[i];
+                lp[i] = v * 0.62 + lp[i] * 0.38;   // damping
+                buf[i][idx[i]] = in * 0.3 + lp[i];
+                if (++idx[i] >= buf[i].length) idx[i] = 0;
             }
+            x[k] = in + sum * 0.3 * mix;
         }
-        double mix = 0.22 * amount;
-        for (int i = 0; i < x.length; i++) x[i] += wet[i] * mix;
     }
 }

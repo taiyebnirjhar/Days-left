@@ -105,15 +105,26 @@ public class AppE2ETest {
         a.showVoices();
         View v = Ui.dialogRoot();
         Ui.tap(v, "Calm");
-        assertEquals(92, sp.getInt("nvPace", -1)); assertEquals(2, sp.getInt("nvWarm", -1)); assertEquals(45, sp.getInt("nvClean", -1));
-        assertEquals(35, sp.getInt("nvSmooth", -1)); assertEquals(10, sp.getInt("nvRoom", -1)); assertEquals(0, sp.getInt("nvLively", -1));
-        assertEquals("Speed of speech slider shows the preset", 92 - NaturalVoice.PACE_MIN, Ui.sliderOf(v, "Speed of speech").getProgress());
-        assertTrue(Ui.has(v, "92%"));
+        assertEquals(96, sp.getInt("nvPace", -1)); assertEquals(1, sp.getInt("nvWarm", -1)); assertEquals(10, sp.getInt("nvClean", -1));
+        assertEquals(20, sp.getInt("nvSmooth", -1)); assertEquals(0, sp.getInt("nvRoom", -1));
+        assertEquals("Speed of speech slider shows the preset", 96 - NaturalVoice.PACE_MIN, Ui.sliderOf(v, "Speed of speech").getProgress());
+        assertTrue(Ui.has(v, "96%"));
         Ui.tap(v, "Lively");
-        assertEquals(105, sp.getInt("nvPace", -1)); assertEquals(-1, sp.getInt("nvWarm", 99)); assertEquals(2, sp.getInt("nvLively", -1));
-        assertEquals(105 - NaturalVoice.PACE_MIN, Ui.sliderOf(v, "Speed of speech").getProgress());
+        assertEquals(103, sp.getInt("nvPace", -1)); assertEquals(5, sp.getInt("nvSmooth", -1));
+        assertEquals(103 - NaturalVoice.PACE_MIN, Ui.sliderOf(v, "Speed of speech").getProgress());
         Ui.tap(v, "Natural");
-        assertEquals(100, sp.getInt("nvPace", -1)); assertEquals(0, sp.getInt("nvWarm", 99)); assertEquals(25, sp.getInt("nvClean", -1)); assertEquals(1, sp.getInt("nvLively", -1));
+        assertEquals(100, sp.getInt("nvPace", -1)); assertEquals(0, sp.getInt("nvWarm", 99)); assertEquals(10, sp.getInt("nvClean", -1)); assertEquals(10, sp.getInt("nvSmooth", -1)); assertEquals(0, sp.getInt("nvRoom", -1));
+    }
+
+    @Test public void theDefaultsAreLightAndAnOldHeavyTuningIsResetOnce() {
+        // v3.80-v3.84 had clean-up 25-45, room 8-10 and a pitch of up to +-4: it made the voice sound processed; the first run of the new version resets it
+        sp.edit().putBoolean("nvFxV4", false).putInt("nvClean", 45).putInt("nvRoom", 10).putInt("nvSmooth", 35).putInt("nvPace", 92).putInt("nvPitch_miro", 4).apply();
+        VoiceFx.P p = NaturalVoice.fx(a, NaturalVoice.byId("miro"), 1f);
+        assertEquals(10, p.clean); assertEquals(0, p.room); assertEquals(10, p.smooth); assertEquals(1f, p.speed, 1e-4f);
+        assertEquals("the stored pitch is kept but never beyond +-3", 3f, p.pitch, 0f);
+        // and a later change by the user is not reset again
+        sp.edit().putInt("nvClean", 50).apply();
+        assertEquals(50, NaturalVoice.fx(a, NaturalVoice.byId("miro"), 1f).clean);
     }
 
     @Test public void voiceSheetEverySliderSavesItsSetting() {
@@ -138,9 +149,9 @@ public class AppE2ETest {
         a.showVoices();
         View v = Ui.dialogRoot();
         assertTrue("nothing playing: the pitch belongs to the voice in use", Ui.has(v, "Pitch · Miro"));
-        Ui.drag(v, "Pitch · Miro", 8);                         // -4 .. +4 -> +4
-        assertEquals(4, sp.getInt("nvPitch_miro", 99));
-        assertEquals(4f, NaturalVoice.fx(a, NaturalVoice.byId("miro"), 1f).pitch, 0f);
+        Ui.drag(v, "Pitch · Miro", 6);                         // -3 .. +3 -> +3
+        assertEquals(3, sp.getInt("nvPitch_miro", 99));
+        assertEquals(3f, NaturalVoice.fx(a, NaturalVoice.byId("miro"), 1f).pitch, 0f);
         assertEquals("the other voice is not touched", 0f, NaturalVoice.fx(a, NaturalVoice.byId("lessac"), 1f).pitch, 0f);
         // the rule the slider follows: the voice whose sample is playing, then the one loading, then the one in use
         NaturalVoice.Voice miro = NaturalVoice.byId("miro");
@@ -150,7 +161,7 @@ public class AppE2ETest {
         // back to Natural resets the pitch too
         Ui.tap(v, "Back to Natural");
         assertEquals(0, sp.getInt("nvPitch_miro", 99));
-        assertEquals(8 - 4, Ui.sliderOf(v, "Pitch · Miro").getProgress());
+        assertEquals(3, Ui.sliderOf(v, "Pitch · Miro").getProgress());
     }
 
     @Test public void voiceListHasOneManAndOneWoman() {
@@ -191,7 +202,7 @@ public class AppE2ETest {
     @Test public void ambientNamesAreTheEightSounds() {
         String[] want = {"Rain", "Ocean waves", "Campfire", "Night crickets", "Morning birds", "Wind", "Deep space", "Soft music"};
         for (int i = 0; i < want.length; i++) assertEquals(want[i], Ambient.name(i));
-        for (int i = 0; i < want.length; i++) assertTrue("recordings for " + want[i], AmbientCatalog.FILES[i].length >= 3);
+        for (int i = 0; i < want.length; i++) assertTrue("recordings for " + want[i], AmbientCatalog.FILES[i].length >= 2);
     }
 
     @Test public void ambientVolumeAndMixer() {

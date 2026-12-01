@@ -23,26 +23,17 @@ public class StretchCheck {
     public static void main(String[] a) throws Exception {
         int sr = 22050;
         short[] in = tone(sr, 3, 180);
-        for (float sp : new float[]{0.75f, 1.25f, 1.5f, 2f}) {
-            short[] out = TimeStretch.stretch(in, sr, sp);
-            double ratio = out.length / (double) in.length * sp;
-            check(Math.abs(ratio - 1) < 0.02, "speed " + sp + ": length ratio " + String.format("%.3f", ratio));
-            double f = freq(out, sr);
-            check(Math.abs(f - 180) < 180 * 0.06, "speed " + sp + ": pitch " + String.format("%.1f", f) + " Hz (was 180)");
-            double r = rms(out) / rms(in);
-            check(r > 0.8 && r < 1.2, "speed " + sp + ": loudness kept " + String.format("%.2f", r));
+        // pitch by resampling: the pitch moves by the ratio, the length by the inverse (the engine speaks p times slower first to keep the length)
+        for (float st : new float[]{-3f, -2f, 2f, 3f}) {
+            double pr = Math.pow(2, st / 12.0);
+            short[] o = TimeStretch.resample(in, pr);
+            double f1 = freq(o, sr);
+            check(Math.abs(f1 - 180 * pr) < 180 * pr * 0.04, "pitch " + st + " semitones: " + String.format("%.1f", f1) + " Hz (wanted " + String.format("%.1f", 180 * pr) + ")");
+            check(Math.abs(o.length * pr / in.length - 1) < 0.01, "pitch " + st + ": the length is " + String.format("%.3f", o.length / (double) in.length) + " of the original (1/ratio)");
+            double r = rms(o) / rms(in);
+            check(r > 0.9 && r < 1.1, "pitch " + st + ": loudness kept " + String.format("%.2f", r));
         }
-        for (float st : new float[]{-4f, -2f, 3f}) {
-            short[] o = TimeStretch.process(in, sr, 1.25f, st);
-            double f0 = 180 * Math.pow(2, st / 12.0), f1 = freq(o, sr);
-            check(Math.abs(f1 - f0) < f0 * 0.06, "pitch " + st + " semitones: " + String.format("%.1f", f1) + " Hz (wanted " + String.format("%.1f", f0) + ")");
-            check(Math.abs(o.length / (double) in.length * 1.25 - 1) < 0.03, "pitch " + st + ": length still follows the speed");
-        }
-        check(TimeStretch.stretch(in, sr, 1.0f) == in, "speed 1 returns the input untouched");
-        // silence stays silence, a short pause scales with the speed
-        short[] sil = new short[sr * 2];
-        short[] so = TimeStretch.stretch(sil, sr, 1.5f);
-        check(rms(so) == 0 && Math.abs(so.length - sil.length / 1.5) < 2, "silence stretches to silence");
+        check(TimeStretch.resample(new short[0], 1.2).length == 0, "an empty sentence resamples to nothing");
 
         // PcmDecoder.toStereo: mono is copied to both sides, other rates are resampled to the output rate with the right length
         short[] mono = new short[4410]; for (int i = 0; i < mono.length; i++) mono[i] = (short) (3000 * Math.sin(2 * Math.PI * 440 * i / 44100.0));

@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit;
 final class NeuralSpeaker implements Narrator {
     private static final int AHEAD = 64, CACHE = 48;
     private static final double LEAD_MAX_S = 90;   // how far ahead of the playhead the voice keeps making sentences (they are saved on the phone too)
-    private static final String CACHE_VERSION = "v2";
+    private static final String CACHE_VERSION = "v3";
     static final float BASE_PACE_PUBLIC = 0.80f;
     private static final float BASE_PACE = BASE_PACE_PUBLIC;   // length scale 1.25: about 2.6 words/s before the pauses, a calm audiobook pace
     private static final double START_LEAD_S = 6, RESUME_LEAD_S = 10;   // seconds of speech that must be ready before (re)starting
@@ -58,8 +58,20 @@ final class NeuralSpeaker implements Narrator {
         @Override protected boolean removeEldestEntry(Map.Entry<Long, short[]> e) { return size() > CACHE; }
     };
 
-    /** Sentences are made at the natural pace; the speed meter is applied when they are played (TimeStretch), so one saved sentence serves every speed. */
-    private long key(int from) { return from; }
+    /**
+     * How a sentence is made right now. The pace (the voice's own x the Speed of speech slider x the speed meter) is the ENGINE's speed: the voice itself speaks
+     * faster or slower, which sounds natural, nothing is time-stretched afterwards (that was the 'radio' glitch). The pitch is a resampling of the finished
+     * sentence (like a tape played faster); to keep the length, the engine speaks p times slower first and the resampling takes that back, so no time
+     * stretching is needed there either. Saved sentences are keyed by rate / pitch ratio.
+     */
+    private static final class Plan {
+        final float rate; final double pitch; final VoiceFx.P fx;
+        Plan(VoiceFx.P p) { fx = p; rate = p.speed; pitch = Math.pow(2, p.pitch / 12.0); }
+        float engine() { return (float) (rate / pitch); }
+        long tag() { return Math.round(engine() * 100); }
+    }
+    private Plan plan() { return new Plan(NaturalVoice.fx(app, voice, rate)); }
+    private static long key(int from, Plan pl) { return from * 1000L + pl.tag(); }
     private VoiceCache vc;
     private int lively = 1;
     private AudioTrack track;
@@ -158,6 +170,7 @@ final class NeuralSpeaker implements Narrator {
     void prepareAhead(final int word) {
         if (!ready || bi == null || dead) return;
         final int g = gen;
+        final Plan pl = plan();
         final int start = bi.sentenceAround(Math.max(0, Math.min(bi.count() - 1, word)))[0];
         Thread t = new Thread(() -> {
             try {
@@ -170,14 +183,14 @@ final class NeuralSpeaker implements Narrator {
                     String text = textOf(from, to);
                     if (text == null) continue;
                     short[] pcm;
-                    synchronized (cache) { pcm = cache.get(key(from)); }
+                    synchronized (cache) { pcm = cache.get(key(from, pl)); }
                     if (pcm == null) {
                         synchronized (synthLock) {
                             if (g != gen || playing || dead) return;
-                            pcm = synth(text, extraPause(from, to));
+                            pcm = synth(text, pl);
                         }
                         if (pcm == null) return;
-                        synchronized (cache) { cache.put(key(from), pcm); }
+                        synchronized (cache) { cache.put(key(from, pl), pcm); }
                     }
                     have += pcm.length / (double) sr;
                 }
@@ -191,8 +204,7 @@ final class NeuralSpeaker implements Narrator {
         if (!ready || bi == null || dead) return;
         stopWorkers();
         final int g = ++gen;
-        final float playRate = rate;   // a change of speed starts a new run (setRate), so it is fixed for this one
-        final VoiceFx.P playFx = NaturalVoice.fx(app, voice, playRate);   // speed, pitch, clean-up, smoothness, warmth, room: read at every Play / jump / change of a control
+        final Plan pl = plan();   // pace, pitch, clean-up, smoothness, warmth, room: read at every Play / jump / change of a control (a change of speed starts a new run, setRate)
         final int start = bi.sentenceAround(Math.max(0, Math.min(bi.count() - 1, word)))[0];
         pos = start;
         playing = true;
@@ -213,16 +225,22 @@ final class NeuralSpeaker implements Narrator {
                     while (g == gen && queuedSeconds(q) >= LEAD_MAX_S) Thread.sleep(250);
                     if (g != gen) return;
                     short[] pcm;
-                    synchronized (cache) { pcm = cache.get(key(from)); }
+                    synchronized (cache) { pcm = cache.get(key(from, pl)); }
                     if (pcm == null) {
                         synchronized (synthLock) {
                             if (g != gen) return;
-                            pcm = synth(text, extraPause(from, to));
+                            pcm = synth(text, pl);
                         }
                         if (pcm == null) { if (g == gen) { failed = true; main.post(this::notifyState); } return; }
-                        synchronized (cache) { cache.put(key(from), pcm); }
+                        synchronized (cache) { cache.put(key(from, pl), pcm); }
                     }
-                    final short[] sped = VoiceFx.apply(pcm, sr, playFx);   // the tuning chain (done here, ahead of time, not between two writes)
+                    // pitch (resampling), the pause after the sentence, then the tuning chain: done here, ahead of time, not between two writes
+                    short[] speech = pl.pitch == 1.0 ? pcm : TimeStretch.resample(pcm, pl.pitch);
+                    final double[] jit = VoiceDsp.jitter(text);
+                    double pauseSec = (pauseAfter(text) + extraPause(from, to)) * (0.88 + 0.24 * jit[1]) / Math.max(0.7, Math.min(1.6, pl.rate));
+                    short[] withPause = new short[speech.length + (int) (pauseSec * sr)];
+                    System.arraycopy(speech, 0, withPause, 0, speech.length);
+                    final short[] sped = VoiceFx.apply(withPause, sr, pl.fx);
                     while (g == gen && !q.offer(new Chunk(from, to, sped), 200, TimeUnit.MILLISECONDS)) { /* wait for room */ }
                 }
                 if (g == gen) q.offer(END, 5, TimeUnit.SECONDS);
@@ -320,8 +338,9 @@ final class NeuralSpeaker implements Narrator {
         return t;
     }
 
-    private short[] synth(String text, double extra) {
-        final String dkey = VoiceCache.key(voice.id, String.valueOf(lively), String.valueOf(BASE_PACE), CACHE_VERSION, text, String.format(java.util.Locale.ENGLISH, "%.2f", extra));
+    /** The sentence as the engine speaks it at this plan's pace, cleaned (no clipping, one loudness, no clicks), WITHOUT the pause after it. */
+    private short[] synth(String text, Plan pl) {
+        final String dkey = VoiceCache.key(voice.id, String.valueOf(lively), String.valueOf(BASE_PACE), CACHE_VERSION, text, String.valueOf(pl.tag()));
         VoiceCache cc = vc;
         if (cc != null) { short[] hit = cc.get(dkey); if (hit != null) return hit; }   // made before (this book, an earlier run): no synthesis
         if (pinned && pinDone.get() == null) { CpuPin.pinBig(); pinDone.set(true); }
@@ -332,24 +351,20 @@ final class NeuralSpeaker implements Narrator {
         if (ph.length == 0) return new short[0];
         GenerationConfig cfg = new GenerationConfig();
         cfg.setSid(0);
-        // a reader is never exactly regular: the pace of a sentence varies by +-3% and the pause after it by +-12%, repeatably (from the text)
+        // a reader is never exactly regular: the pace of a sentence varies by +-3%, repeatably (from the text)
         final double[] jit = VoiceDsp.jitter(text);
-        cfg.setSpeed(Math.max(0.55f, Math.min(2.2f, (float) (BASE_PACE * prosody(text) * (0.97 + 0.06 * jit[0])))));   // the natural pace; the speed meter is applied at playback (TimeStretch)
+        cfg.setSpeed(Math.max(0.45f, Math.min(3.0f, (float) (BASE_PACE * prosody(text) * (0.97 + 0.06 * jit[0]) * pl.engine()))));
         cfg.setSilenceScale(1f);                                          // sherpa shrinks silences to 20% by default: that removed the pauses at commas
         cfg.setPhonemeCodepoints(ph);
         GeneratedAudio a = t.generateWithConfig("", cfg);
         float[] f = a == null ? null : a.getSamples();
         if (f == null || f.length == 0) return new short[0];
-        // the pause a reader leaves after the sentence (shorter when reading faster)
-        int tail = (int) ((pauseAfter(text) + extra) * (0.88 + 0.24 * jit[1]) * sr);
-        short[] speech = VoiceDsp.toPcm(f, sr);   // no clipping, one loudness, no clicks at the ends
-        short[] out = new short[speech.length + tail];
-        System.arraycopy(speech, 0, out, 0, speech.length);
+        short[] speech = VoiceDsp.toPcm(f, sr);
         if (!firstDone) { firstDone = true; Store.sp(app).edit().putBoolean("nvLoading", false).commit(); }
         double secs = f.length / (double) sr, took = (System.currentTimeMillis() - t0) / 1000.0;
-        Dbg.i("Voice", String.format(java.util.Locale.ENGLISH, "sentence %.1f s of speech in %.1f s (%.2f x real time)", secs, took, took / Math.max(0.1, secs)));
-        if (cc != null) cc.put(dkey, out);
-        return out;
+        Dbg.i("Voice", String.format(java.util.Locale.ENGLISH, "sentence %.1f s of speech in %.1f s (%.2f x real time, engine speed %.2f)", secs, took, took / Math.max(0.1, secs), pl.engine()));
+        if (cc != null) cc.put(dkey, speech);
+        return speech;
     }
 
     /** A little life: lively exclamations and dialogue, a slower, more deliberate heading. */

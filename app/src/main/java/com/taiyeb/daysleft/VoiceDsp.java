@@ -10,7 +10,7 @@ final class VoiceDsp {
     private VoiceDsp() {}
 
     static final double TARGET_RMS = 0.10;           // about -20 dBFS: comfortable, with headroom
-    static final double MIN_GAIN = 0.4, MAX_GAIN = 2.5;
+    static final double MIN_GAIN = 0.4, MAX_GAIN = 6.0;   // a quiet voice (Miro is 12 dB under the target) must reach the target: otherwise the phone's volume goes up instead
 
     static short[] toPcm(float[] f, int sr) {
         int n = f.length;

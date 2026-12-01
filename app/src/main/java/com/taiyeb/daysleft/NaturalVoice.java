@@ -47,8 +47,8 @@ final class NaturalVoice {
     }
 
     /** Pitch of a voice in semitones (-4 deeper .. +4 brighter); applied to the sound after it is made, so saved sentences stay valid. */
-    static int pitch(Context c, Voice v) { return Math.max(-4, Math.min(4, Store.sp(c).getInt("nvPitch_" + v.id, 0))); }
-    static void setPitch(Context c, Voice v, int st) { Store.sp(c).edit().putInt("nvPitch_" + v.id, Math.max(-4, Math.min(4, st))).apply(); }
+    static int pitch(Context c, Voice v) { return Math.max(-3, Math.min(3, Store.sp(c).getInt("nvPitch_" + v.id, 0))); }
+    static void setPitch(Context c, Voice v, int st) { Store.sp(c).edit().putInt("nvPitch_" + v.id, Math.max(-3, Math.min(3, st))).apply(); }
 
     // ---- the tuning controls (all applied to the saved sentences, so they can change while the voice plays; only `lively` needs the engine reloaded)
     static final int PACE_MIN = 70, PACE_MAX = 130;
@@ -56,21 +56,30 @@ final class NaturalVoice {
     static void setInt(Context c, String k, int v) { Store.sp(c).edit().putInt(k, v).apply(); }
     static int pace(Context c) { return getInt(c, "nvPace", 100, PACE_MIN, PACE_MAX); }      // % of the voice's own pace
     static int warm(Context c) { return getInt(c, "nvWarm", 0, -6, 6); }                       // dB tilt, + = warmer
-    static int clean(Context c) { return getInt(c, "nvClean", 25, 0, 100); }                   // noise reduction
-    static int smooth(Context c) { return getInt(c, "nvSmooth", 20, 0, 100); }                 // takes the buzzy top off
-    static int room(Context c) { return getInt(c, "nvRoom", 8, 0, 100); }                      // studio room
+    static int clean(Context c) { return getInt(c, "nvClean", 10, 0, 100); }                   // noise reduction
+    static int smooth(Context c) { return getInt(c, "nvSmooth", 10, 0, 100); }                 // takes the buzzy top off
+    static int room(Context c) { return getInt(c, "nvRoom", 0, 0, 100); }                      // studio room
 
     /** The chain settings for one voice; playerSpeed = the speed meter of the player. */
     static VoiceFx.P fx(Context c, Voice v, float playerSpeed) {
+        migrateFx(c);
         return VoiceFx.P.from(pace(c), pitch(c, v), warm(c), clean(c), smooth(c), room(c), playerSpeed);
+    }
+
+    /** Once (v3.84): the tuning of v3.80-v3.83 (clean-up 25-45, room 8-10, pitch up to +-4, noise variation changes) made the voice sound processed ('radio'); back to the light defaults. */
+    static void migrateFx(Context c) {
+        if (Store.sp(c).getBoolean("nvFxV4", false)) return;
+        Store.sp(c).edit().putBoolean("nvFxV4", true).apply();
+        applyPreset(c, 1);
+        for (Voice v : VOICES) setPitch(c, v, pitch(c, v));   // clamp the stored pitch to +-3
     }
 
     /** Presets set every control (pitch stays as it is). 0 Calm, 1 Natural, 2 Lively. */
     static void applyPreset(Context c, int idx) {
         int[][] t = {
-            {92, 2, 45, 35, 10, 0},    // calm: a little slower, warmer, cleaner, rounder, steadier
-            {100, 0, 25, 20, 8, 1},    // natural: the model's own variation, light clean-up
-            {105, -1, 30, 12, 6, 2},   // lively: a touch quicker and brighter, more variation
+            {96, 1, 10, 20, 0, 1},     // calm: a touch slower and warmer
+            {100, 0, 10, 10, 0, 1},    // natural: the model's own pace and variation, almost no processing
+            {103, 0, 10, 5, 0, 1},     // lively: a touch quicker
         };
         int[] v = t[Math.max(0, Math.min(2, idx))];
         Store.sp(c).edit().putInt("nvPace", v[0]).putInt("nvWarm", v[1]).putInt("nvClean", v[2]).putInt("nvSmooth", v[3]).putInt("nvRoom", v[4]).putInt("nvLively", v[5]).putInt("nvPreset", idx).apply();

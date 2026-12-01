@@ -36,13 +36,13 @@ for sc_i, sc in enumerate(picks):
             print("MISSING", src); continue
         ch, dur = probe(src)
         ss = min(f["ss"], max(0, dur - 60)); length = min(f["max"], dur - ss - 2)
-        hp = "highpass=f=50" + (",acompressor=threshold=-34dB:ratio=3:attack=300:release=2000:makeup=1" if sc.get("comp") else "")   # waves, wind, birds: a gentle compressor, the loud crash / gust / call is not much louder than the rest under a voice
+        hp = "highpass=f=50" + (",acompressor=threshold=%s:ratio=%d:attack=300:release=2000:makeup=1" % (("-40dB", 4) if sc["key"] == "music" else ("-34dB", 3)) if sc.get("comp") else "")   # waves, wind, birds: a gentle compressor, the loud crash / gust / call is not much louder than the rest under a voice
         m = run(["ffmpeg", "-hide_banner", "-nostats", "-ss", str(ss), "-t", str(length), "-i", src, "-af", hp + ",loudnorm=I=%d:TP=-3:LRA=11:print_format=json" % sc["lufs"], "-f", "null", "-"])
         j = json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", m.stderr, re.S).group(0))
         ln = "loudnorm=I=%d:TP=-3:LRA=11:measured_I=%s:measured_TP=%s:measured_LRA=%s:measured_thresh=%s:offset=%s:linear=true" % (sc["lufs"], j["input_i"], j["input_tp"], j["input_lra"], j["input_thresh"], j["target_offset"])
         rel = "%s/%s_%d.ogg" % (sc["key"], sc["key"], n)
         dst = os.path.join(ROOT, "ambient", rel)
-        r = run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", str(ss), "-t", str(length), "-i", src, "-af", hp + "," + ln, "-ar", "44100", "-ac", str(1 if ch == 1 else 2), "-c:a", "libvorbis", "-q:a", "2", dst])
+        r = run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", str(ss), "-t", str(length), "-i", src, "-af", hp + "," + ln + ",alimiter=limit=0.8:level=0", "-ar", "44100", "-ac", str(1 if ch == 1 else 2), "-c:a", "libvorbis", "-q:a", "2", dst])
         if r.returncode: print("FAIL", src, r.stderr[:300]); continue
         ch2, d2 = probe(dst)
         files.append({"path": rel, "bytes": os.path.getsize(dst), "seconds": round(d2, 2), "title": f["title"], "author": f["user"], "id": f["id"], "url": f["url"], "input_lufs": j["input_i"]})

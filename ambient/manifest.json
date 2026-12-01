@@ -1,0 +1,250 @@
+[
+ {
+  "key": "rain",
+  "name": "Rain",
+  "files": [
+   {
+    "path": "rain/rain_0.ogg",
+    "bytes": 2916694,
+    "seconds": 302.52,
+    "title": "Rain sounds1_unedited.wav",
+    "author": "AmiableWookie",
+    "id": "651676",
+    "url": "https://freesound.org/people/AmiableWookie/sounds/651676/",
+    "input_lufs": "-43.83"
+   },
+   {
+    "path": "rain/rain_1.ogg",
+    "bytes": 2278451,
+    "seconds": 189.22,
+    "title": "heavy_rain_210511_0081.mp3",
+    "author": "titi2",
+    "id": "571245",
+    "url": "https://freesound.org/people/titi2/sounds/571245/",
+    "input_lufs": "-25.44"
+   }
+  ]
+ },
+ {
+  "key": "waves",
+  "name": "Ocean waves",
+  "files": [
+   {
+    "path": "waves/waves_0.ogg",
+    "bytes": 2086320,
+    "seconds": 177.18,
+    "title": "Ocean_coast_04_092025_0659AM",
+    "author": "YevgVerh",
+    "id": "827530",
+    "url": "https://freesound.org/people/YevgVerh/sounds/827530/",
+    "input_lufs": "-29.78"
+   },
+   {
+    "path": "waves/waves_1.ogg",
+    "bytes": 2137055,
+    "seconds": 175.09,
+    "title": "Ocean-waves-binaural.WAV",
+    "author": "L.Finck",
+    "id": "636552",
+    "url": "https://freesound.org/people/L.Finck/sounds/636552/",
+    "input_lufs": "-30.37"
+   },
+   {
+    "path": "waves/waves_2.ogg",
+    "bytes": 2282122,
+    "seconds": 251.89,
+    "title": "OceanWaves",
+    "author": "rj13",
+    "id": "570954",
+    "url": "https://freesound.org/people/rj13/sounds/570954/",
+    "input_lufs": "-41.25"
+   }
+  ]
+ },
+ {
+  "key": "fire",
+  "name": "Campfire",
+  "files": [
+   {
+    "path": "fire/fire_0.ogg",
+    "bytes": 2869269,
+    "seconds": 232.3,
+    "title": "campfire.wav",
+    "author": "Spandau",
+    "id": "40699",
+    "url": "https://freesound.org/people/Spandau/sounds/40699/",
+    "input_lufs": "-34.31"
+   },
+   {
+    "path": "fire/fire_1.ogg",
+    "bytes": 3439369,
+    "seconds": 263.7,
+    "title": "Campfire 02",
+    "author": "HECKFRICKER",
+    "id": "729396",
+    "url": "https://freesound.org/people/HECKFRICKER/sounds/729396/",
+    "input_lufs": "-35.56"
+   }
+  ]
+ },
+ {
+  "key": "crickets",
+  "name": "Night crickets",
+  "files": [
+   {
+    "path": "crickets/crickets_0.ogg",
+    "bytes": 2370158,
+    "seconds": 186.0,
+    "title": "Crickets at night in a forest",
+    "author": "LukaCafuka",
+    "id": "750874",
+    "url": "https://freesound.org/people/LukaCafuka/sounds/750874/",
+    "input_lufs": "-21.84"
+   },
+   {
+    "path": "crickets/crickets_1.ogg",
+    "bytes": 5187849,
+    "seconds": 420.0,
+    "title": "Crickets during the night, close to the beach in Mexico",
+    "author": "felix.blume",
+    "id": "479041",
+    "url": "https://freesound.org/people/felix.blume/sounds/479041/",
+    "input_lufs": "-14.88"
+   }
+  ]
+ },
+ {
+  "key": "birds",
+  "name": "Morning birds",
+  "files": [
+   {
+    "path": "birds/birds_0.ogg",
+    "bytes": 5062773,
+    "seconds": 420.0,
+    "title": "Bird ambience. Coniferous forest dawn chorus.",
+    "author": "SamsterBirdies",
+    "id": "745273",
+    "url": "https://freesound.org/people/SamsterBirdies/sounds/745273/",
+    "input_lufs": "-29.19"
+   },
+   {
+    "path": "birds/birds_1.ogg",
+    "bytes": 4663104,
+    "seconds": 420.0,
+    "title": "Dawn chorus - Hampshire countryside Springtime",
+    "author": "richwise",
+    "id": "466242",
+    "url": "https://freesound.org/people/richwise/sounds/466242/",
+    "input_lufs": "-32.49"
+   },
+   {
+    "path": "birds/birds_2.ogg",
+    "bytes": 2392691,
+    "seconds": 207.02,
+    "title": "Hungary Meadow Morning Birds",
+    "author": "Alcappuccino",
+    "id": "416205",
+    "url": "https://freesound.org/people/Alcappuccino/sounds/416205/",
+    "input_lufs": "-32.14"
+   }
+  ]
+ },
+ {
+  "key": "wind",
+  "name": "Wind",
+  "files": [
+   {
+    "path": "wind/wind_0.ogg",
+    "bytes": 3001747,
+    "seconds": 258.36,
+    "title": "Wind in a pine tree, constant, with some birds and cricket, slight gust of wind at the evening in a little woods in the forest in New Mexico",
+    "author": "felix.blume",
+    "id": "655501",
+    "url": "https://freesound.org/people/felix.blume/sounds/655501/",
+    "input_lufs": "-32.83"
+   },
+   {
+    "path": "wind/wind_1.ogg",
+    "bytes": 3250933,
+    "seconds": 280.85,
+    "title": "Wind Through Trees",
+    "author": "Yoyodaman234",
+    "id": "335889",
+    "url": "https://freesound.org/people/Yoyodaman234/sounds/335889/",
+    "input_lufs": "-32.05"
+   }
+  ]
+ },
+ {
+  "key": "space",
+  "name": "Deep space",
+  "files": [
+   {
+    "path": "space/space_0.ogg",
+    "bytes": 1849501,
+    "seconds": 296.0,
+    "title": "Spaceship Ambience",
+    "author": "PotatokingXII",
+    "id": "443499",
+    "url": "https://freesound.org/people/PotatokingXII/sounds/443499/",
+    "input_lufs": "-20.94"
+   },
+   {
+    "path": "space/space_1.ogg",
+    "bytes": 860081,
+    "seconds": 155.99,
+    "title": "Space ship atmosphere",
+    "author": "jmayoff",
+    "id": "256269",
+    "url": "https://freesound.org/people/jmayoff/sounds/256269/",
+    "input_lufs": "-25.11"
+   }
+  ]
+ },
+ {
+  "key": "music",
+  "name": "Soft music",
+  "files": [
+   {
+    "path": "music/music_0.ogg",
+    "bytes": 2217372,
+    "seconds": 267.5,
+    "title": "Wandering",
+    "author": "Andrewkn",
+    "id": "455855",
+    "url": "https://freesound.org/people/Andrewkn/sounds/455855/",
+    "input_lufs": "-35.06"
+   },
+   {
+    "path": "music/music_1.ogg",
+    "bytes": 2914017,
+    "seconds": 274.17,
+    "title": "Dunes",
+    "author": "Andrewkn",
+    "id": "447511",
+    "url": "https://freesound.org/people/Andrewkn/sounds/447511/",
+    "input_lufs": "-36.67"
+   },
+   {
+    "path": "music/music_2.ogg",
+    "bytes": 4025315,
+    "seconds": 400.0,
+    "title": "Road In The Forest",
+    "author": "Andrewkn",
+    "id": "439553",
+    "url": "https://freesound.org/people/Andrewkn/sounds/439553/",
+    "input_lufs": "-35.23"
+   },
+   {
+    "path": "music/music_3.ogg",
+    "bytes": 2279131,
+    "seconds": 255.71,
+    "title": "Cosmic Glow",
+    "author": "Andrewkn",
+    "id": "391438",
+    "url": "https://freesound.org/people/Andrewkn/sounds/391438/",
+    "input_lufs": "-35.00"
+   }
+  ]
+ }
+]

@@ -21,15 +21,6 @@
     "ss": 2,
     "max": 420,
     "url": "https://freesound.org/people/titi2/sounds/571245/"
-   },
-   {
-    "id": "719056",
-    "user": "giddster",
-    "title": "Forest cabin summer rain 2",
-    "src_seconds": 152.323,
-    "ss": 2,
-    "max": 420,
-    "url": "https://freesound.org/people/giddster/sounds/719056/"
    }
   ],
   "comp": false
@@ -58,15 +49,6 @@
     "url": "https://freesound.org/people/L.Finck/sounds/636552/"
    },
    {
-    "id": "583062",
-    "user": "Profispiesser",
-    "title": "BG SaSc Turkey Slow Ocean Waves Far Low.wav",
-    "src_seconds": 179.67,
-    "ss": 2,
-    "max": 420,
-    "url": "https://freesound.org/people/Profispiesser/sounds/583062/"
-   },
-   {
     "id": "570954",
     "user": "rj13",
     "title": "OceanWaves",
@@ -91,15 +73,6 @@
     "ss": 2,
     "max": 420,
     "url": "https://freesound.org/people/Spandau/sounds/40699/"
-   },
-   {
-    "id": "809834",
-    "user": "rozhkovkirill",
-    "title": "Camp fire #2",
-    "src_seconds": 295.237,
-    "ss": 2,
-    "max": 420,
-    "url": "https://freesound.org/people/rozhkovkirill/sounds/809834/"
    },
    {
     "id": "729396",
@@ -135,15 +108,6 @@
     "ss": 2,
     "max": 420,
     "url": "https://freesound.org/people/felix.blume/sounds/479041/"
-   },
-   {
-    "id": "531534",
-    "user": "siddharthgovindan",
-    "title": "2020_July_11_Portugal_Evora_Night_Cattle_Cows_Crickets_Distance_Night_Ambience.WAV",
-    "src_seconds": 293.556,
-    "ss": 2,
-    "max": 420,
-    "url": "https://freesound.org/people/siddharthgovindan/sounds/531534/"
    }
   ],
   "comp": false
@@ -189,15 +153,6 @@
   "lufs": -29,
   "files": [
    {
-    "id": "477187",
-    "user": "doxent",
-    "title": "Summer forest winds 18 July 2019",
-    "src_seconds": 1229.47,
-    "ss": 300,
-    "max": 420,
-    "url": "https://freesound.org/people/doxent/sounds/477187/"
-   },
-   {
     "id": "655501",
     "user": "felix.blume",
     "title": "Wind in a pine tree, constant, with some birds and cricket, slight gust of wind at the evening in a little woods in the forest in New Mexico",
@@ -233,15 +188,6 @@
     "url": "https://freesound.org/people/PotatokingXII/sounds/443499/"
    },
    {
-    "id": "161615",
-    "user": "LogicMoon",
-    "title": "deep space.aif",
-    "src_seconds": 291.148,
-    "ss": 2,
-    "max": 420,
-    "url": "https://freesound.org/people/LogicMoon/sounds/161615/"
-   },
-   {
     "id": "256269",
     "user": "jmayoff",
     "title": "Space ship atmosphere",
@@ -263,8 +209,8 @@
     "user": "Andrewkn",
     "title": "Wandering",
     "src_seconds": 289.5,
-    "ss": 2,
-    "max": 420,
+    "ss": 20,
+    "max": 400,
     "url": "https://freesound.org/people/Andrewkn/sounds/455855/"
    },
    {
@@ -272,8 +218,8 @@
     "user": "Andrewkn",
     "title": "Dunes",
     "src_seconds": 296.17,
-    "ss": 2,
-    "max": 420,
+    "ss": 20,
+    "max": 400,
     "url": "https://freesound.org/people/Andrewkn/sounds/447511/"
    },
    {
@@ -281,8 +227,8 @@
     "user": "Andrewkn",
     "title": "Road In The Forest",
     "src_seconds": 444.0,
-    "ss": 2,
-    "max": 420,
+    "ss": 20,
+    "max": 400,
     "url": "https://freesound.org/people/Andrewkn/sounds/439553/"
    },
    {
@@ -290,11 +236,11 @@
     "user": "Andrewkn",
     "title": "Cosmic Glow",
     "src_seconds": 277.714,
-    "ss": 2,
-    "max": 420,
+    "ss": 20,
+    "max": 400,
     "url": "https://freesound.org/people/Andrewkn/sounds/391438/"
    }
   ],
-  "comp": false
+  "comp": true
  }
 ]

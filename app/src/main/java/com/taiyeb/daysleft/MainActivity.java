@@ -462,6 +462,7 @@ public class MainActivity extends Activity {
             return ins;
         });
         setContentView(root);
+        NaturalVoice.migrateFx(this);   // once, at the first start of a new version: before the user can touch any voice control
         learn = new LearnUi(this);
         showHome();
         if (!Store.flag(this, "toured", false)) showTour();
@@ -1354,12 +1355,14 @@ public class MainActivity extends Activity {
         final java.util.function.Supplier<NaturalVoice.Voice> pitchVoice = () -> NaturalVoice.pitchOwner(playing[0], loading[0], NaturalVoice.current(this));
         // every change of a control: the sample that is playing and a book that is being read aloud use it at once
         final Runnable tuned = () -> { VoicePreview.refresh(); Player.voiceSettingsChanged(); };
+        // pace and pitch are made by the engine and a resampling: the passage is made again (a few seconds), the colour controls above are instant
+        final Runnable tunedSynth = () -> { VoicePreview.resynth(); VoicePreview.refresh(); Player.voiceSettingsChanged(); };
         // ---- style presets: they set every slider below
         b.addView(tv("Style", 13, SUB, true), lp(-1, -2, 4, 0, 0, 6));
         b.addView(chips(new String[]{"Calm", "Natural", "Lively"}, Store.sp(this).getInt("nvPreset", 1), i -> {
             NaturalVoice.applyPreset(this, i);
             for (Runnable r : sliders) r.run();
-            tuned.run();
+            tunedSynth.run();
             if (!playing[0].isEmpty()) Toast.makeText(this, "The variation of the voice changes the next time it starts", Toast.LENGTH_SHORT).show();
         }), lp(-1, -2, 0, 0, 0, 12));
         // download a voice, then run `then` on the main thread once it is on the phone
@@ -1452,8 +1455,8 @@ public class MainActivity extends Activity {
         }
         // ---- the controls: all of them act on the saved sound, so they can move while it plays
         b.addView(tv("Tune the sound", 13, SUB, true), lp(-1, -2, 4, 8, 0, 6));
-        b.addView(tuneRow("Speed of speech", NaturalVoice.PACE_MIN, NaturalVoice.PACE_MAX, () -> NaturalVoice.pace(this), v -> v + "%", v -> { NaturalVoice.setInt(this, "nvPace", v); tuned.run(); }, sliders), lp(-1, -2, 0, 0, 0, 8));
-        b.addView(tuneRow(() -> "Pitch · " + pitchVoice.get().label, -4, 4, () -> NaturalVoice.pitch(this, pitchVoice.get()), v -> (v > 0 ? "+" : "") + v, v -> { NaturalVoice.setPitch(this, pitchVoice.get(), v); tuned.run(); }, sliders), lp(-1, -2, 0, 0, 0, 8));
+        b.addView(tuneRow("Speed of speech", NaturalVoice.PACE_MIN, NaturalVoice.PACE_MAX, () -> NaturalVoice.pace(this), v -> v + "%", v -> { NaturalVoice.setInt(this, "nvPace", v); tunedSynth.run(); }, sliders), lp(-1, -2, 0, 0, 0, 8));
+        b.addView(tuneRow(() -> "Pitch · " + pitchVoice.get().label, -3, 3, () -> NaturalVoice.pitch(this, pitchVoice.get()), v -> (v > 0 ? "+" : "") + v, v -> { NaturalVoice.setPitch(this, pitchVoice.get(), v); tunedSynth.run(); }, sliders), lp(-1, -2, 0, 0, 0, 8));
         b.addView(tuneRow("Warmth", -6, 6, () -> NaturalVoice.warm(this), v -> v == 0 ? "neutral" : v > 0 ? "warmer +" + v : "brighter " + (-v), v -> { NaturalVoice.setInt(this, "nvWarm", v); tuned.run(); }, sliders), lp(-1, -2, 0, 0, 0, 8));
         b.addView(tuneRow("Noise clean-up (hiss)", 0, 100, () -> NaturalVoice.clean(this), v -> v + "%", v -> { NaturalVoice.setInt(this, "nvClean", v); tuned.run(); }, sliders), lp(-1, -2, 0, 0, 0, 8));
         b.addView(tuneRow("Smoothness (less buzz, less metal)", 0, 100, () -> NaturalVoice.smooth(this), v -> v + "%", v -> { NaturalVoice.setInt(this, "nvSmooth", v); tuned.run(); }, sliders), lp(-1, -2, 0, 0, 0, 8));
@@ -1463,7 +1466,7 @@ public class MainActivity extends Activity {
             NaturalVoice.applyPreset(this, 1);
             for (NaturalVoice.Voice vv : NaturalVoice.VOICES) NaturalVoice.setPitch(this, vv, 0);
             for (Runnable r : sliders) r.run();
-            tuned.run();
+            tunedSynth.run();
             Toast.makeText(this, "Back to Natural", Toast.LENGTH_SHORT).show();
         });
         b.addView(reset, lp(-1, -2, 0, 6, 0, 8));
