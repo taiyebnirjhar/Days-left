@@ -177,6 +177,12 @@ public class CountdownService extends Service {
         return sb;
     }
 
+    /** White icons on a dark phone, black on a light one (follows the phone's own light/dark mode; re-run when it changes). */
+    int systemIconColor() {
+        boolean night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        return night ? Color.WHITE : Color.BLACK;
+    }
+
     void updateOverlay() {
         LocalDateTime now = LocalDateTime.now();
         List<Cd> act = new ArrayList<>();
@@ -188,7 +194,7 @@ public class CountdownService extends Service {
             return Long.compare(p.rest.toMinutes(), q.rest.toMinutes());
         });
         int colMode = Store.num(this, "ovColor", 2);
-        int base = colMode == 1 ? Color.BLACK : Color.WHITE;
+        int base = systemIconColor();   // 'System': the same black or white the phone uses for its own icons
         SpannableStringBuilder sb = null;
         int sbId = getResources().getIdentifier("status_bar_height", "dimen", "android");
         int sbH = sbId > 0 ? getResources().getDimensionPixelSize(sbId) : dp(28);

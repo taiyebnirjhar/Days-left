@@ -1232,9 +1232,9 @@ public class MainActivity extends Activity {
                     Store.num(this, "ovNudge", 0), -120, 120, 2, " dp", x -> { Store.setNum(this, "ovNudge", x); sync(); }), lp(-1, -2, 0, 0, 0, 10));
             box.addView(stepper("Nudge vertically", "Up to down", Store.num(this, "ovY", 0), -20, 20, 1, " dp",
                     x -> { Store.setNum(this, "ovY", x); sync(); }), lp(-1, -2, 0, 0, 0, 10));
-            box.addView(choice("Text colour", "Each colour follows the countdown colour",
-                    new String[]{"White", "Black", "Each colour"}, Store.num(this, "ovColor", 2),
-                    i -> { Store.setNum(this, "ovColor", i); sync(); }), lp(-1, -2, 0, 0, 0, 10));
+            box.addView(choice("Text colour", "System: black or white like your status icons. Card colour: each countdown in its own colour",
+                    new String[]{"System", "Card colour"}, Store.num(this, "ovColor", 2) == 2 ? 1 : 0,
+                    i -> { Store.setNum(this, "ovColor", i == 1 ? 2 : 3); sync(); }), lp(-1, -2, 0, 0, 0, 10));
             box.addView(row("Reset position and size", null, null, v -> {
                 Store.setNum(this, "ovNudge", 0);
                 Store.setNum(this, "ovY", 0);
