@@ -61,8 +61,8 @@ final class LearnUi {
         Runnable paint = () -> {
             for (int i = 0; i < ts.length; i++) {
                 boolean on = i == sel[0];
-                ts[i].setBackground(a.rr(on ? a.alpha(ACC[0], 0x33) : MainActivity.CARD2, 14));
-                ts[i].setTextColor(on ? ACC[0] : MainActivity.SUB);
+                ts[i].setBackground(a.rr(on ? a.alpha(Ds.ORANGE, 0x33) : MainActivity.CARD2, 14));
+                ts[i].setTextColor(on ? Ds.ORANGE : MainActivity.SUB);
             }
         };
         for (int i = 0; i < labels.length; i++) {
@@ -160,9 +160,9 @@ final class LearnUi {
         names.addView(a.tv("By " + a.fmt(LocalDate.ofEpochDay(p.deadline)), 13, MainActivity.SUB, false));
         top.addView(names, a.wt(12, 0, 8, 0));
         if (!k.complete) {
-            TextView dl = a.tv(k.overdue ? "Overdue" : k.daysLeft + "d left", 13, k.overdue ? 0xFFFF7A7A : acc, true);
+            TextView dl = a.tv(k.overdue ? "Overdue" : k.daysLeft + "d left", 13, k.overdue ? Ds.DANGER : acc, true);
             dl.setPadding(a.dp(10), a.dp(6), a.dp(10), a.dp(6));
-            dl.setBackground(a.rr(a.alpha(k.overdue ? 0xFFFF7A7A : acc, 0x22), 12));
+            dl.setBackground(a.rr(a.alpha(k.overdue ? Ds.DANGER : acc, 0x22), 12));
             top.addView(dl);
         }
         card.addView(top);
@@ -208,25 +208,18 @@ final class LearnUi {
     }
 
     void library(LinearLayout box) {
-        List<Plan> ps = Learn.plans(a);
         List<Item> all = Learn.items(a);
-        if (ps.isEmpty() && all.isEmpty()) { emptyLibrary(box); return; }
-        ps.sort((x, y) -> Long.compare(x.deadline, y.deadline));
+        if (all.isEmpty()) { emptyLibrary(box); return; }
 
         View rc = readingCard();
         if (rc != null) box.addView(rc, a.lp(-1, -2, 0, 0, 0, 6));
-
-        if (!ps.isEmpty()) {
-            box.addView(a.label("Plans"));
-            for (Plan p : ps) box.addView(planCard(p, Learn.inPlan(all, p.id)), a.lp(-1, -2, 0, 0, 0, 14));
-        }
 
         // saved for later: the items themselves, not a summary
         List<Item> saved = inbox(all);
         LinearLayout hdr = a.hrow();
         TextView lbl = a.label("Saved for later");
         hdr.addView(lbl, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView paste = a.tv("Paste a list", 13, ACC[0], true);
+        TextView paste = a.tv("Paste a list", 13, Ds.ORANGE, true);
         paste.setPadding(a.dp(10), a.dp(18), a.dp(4), a.dp(4));
         paste.setOnClickListener(v -> pasteSheet(0, a::renderList));
         hdr.addView(paste);
@@ -247,12 +240,73 @@ final class LearnUi {
             box.addView(t);
         }
         if (done > 0) {
-            TextView tg = a.tv((showDone ? "Hide " : "Show ") + done + " finished", 13, ACC[0], true);
+            TextView tg = a.tv((showDone ? "Hide " : "Show ") + done + " finished", 13, Ds.ORANGE, true);
             tg.setPadding(a.dp(4), a.dp(10), a.dp(4), a.dp(8));
             tg.setOnClickListener(v -> { showDone = !showDone; a.renderList(); });
             box.addView(tg);
             if (showDone) for (Item i : saved) if (i.done) box.addView(itemRow(i, null, a::renderList), a.lp(-1, -2, 0, 0, 0, 8));
         }
+    }
+
+    /** The Learn tab: every plan with its deadline. */
+    void plans(LinearLayout box) {
+        List<Plan> ps = Learn.plans(a);
+        List<Item> all = Learn.items(a);
+        if (ps.isEmpty()) {
+            LinearLayout e = a.col();
+            e.setGravity(Gravity.CENTER_HORIZONTAL);
+            TextView t = a.tv("No learning plans yet", 22, MainActivity.TXT, true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, a.dp(40), 0, a.dp(6));
+            e.addView(t, new LinearLayout.LayoutParams(-1, -2));
+            TextView s = a.tv("Many items, one deadline. The app tells you how much to do each day.", 15, MainActivity.SUB, false);
+            s.setGravity(Gravity.CENTER);
+            s.setPadding(a.dp(16), 0, a.dp(16), 0);
+            e.addView(s, new LinearLayout.LayoutParams(-1, -2));
+            e.addView(actionRow("📚", "Learning plan", "Many items with one deadline", () -> showPlanEditor(newPlan(), true), true), a.lp(-1, -2, 0, 26, 0, 10));
+            box.addView(e, new LinearLayout.LayoutParams(-1, -2));
+            return;
+        }
+        ps.sort((x, y) -> Long.compare(x.deadline, y.deadline));
+        for (Plan p : ps) box.addView(planCard(p, Learn.inPlan(all, p.id)), a.lp(-1, -2, 0, 0, 0, 14));
+    }
+
+    View statCard(String big, String label, int numColor) {
+        LinearLayout c = a.col();
+        c.setBackground(a.rr(MainActivity.CARD, 24));
+        c.setPadding(a.dp(18), a.dp(18), a.dp(18), a.dp(16));
+        c.addView(new PixelText(a, big, a.dp(4), numColor));
+        c.addView(a.tv(label, 13, MainActivity.SUB, false), a.lp(-2, -2, 0, 12, 0, 0));
+        return c;
+    }
+
+    /** The Insights tab: where things stand, in big block numbers. */
+    void insights(LinearLayout box) {
+        List<Item> all = Learn.items(a);
+        int done = 0, todo = 0;
+        for (Item i : all) { if (i.done) done++; else todo++; }
+        int cds = Store.load(a).size();
+        int due = a.dueToday();
+        int plans = Learn.plans(a).size();
+        String[][] st = {{String.valueOf(due), "due today"}, {String.valueOf(cds), "countdowns running"},
+                {String.valueOf(todo), "items to go"}, {String.valueOf(done), "items finished"}};
+        for (int i = 0; i < st.length; i += 2) {
+            LinearLayout r = a.hrow();
+            r.addView(statCard(st[i][0], st[i][1], i == 0 ? Ds.ORANGE : MainActivity.TXT), a.wt(0, 0, 5, 0));
+            r.addView(statCard(st[i + 1][0], st[i + 1][1], MainActivity.TXT), a.wt(5, 0, 0, 0));
+            box.addView(r, a.lp(-1, -2, 0, 0, 0, 10));
+        }
+        LinearLayout hero = a.col();
+        hero.setBackground(a.rr(MainActivity.CARD, 24));
+        hero.setPadding(a.dp(18), a.dp(18), a.dp(18), a.dp(18));
+        int total = done + todo;
+        hero.addView(a.tv("Library progress", 14, MainActivity.SUB, true));
+        hero.addView(new PixelText(a, total == 0 ? "0%" : (done * 100 / total) + "%", a.dp(6), MainActivity.TXT), a.lp(-2, -2, 0, 12, 0, 12));
+        MainActivity.Bar bar = new MainActivity.Bar(a);
+        bar.set(total == 0 ? 0 : done / (float) total, Ds.ORANGE);
+        hero.addView(bar, new LinearLayout.LayoutParams(-1, a.dp(10)));
+        hero.addView(a.tv(plans + (plans == 1 ? " learning plan" : " learning plans"), 13, MainActivity.SUB, false), a.lp(-2, -2, 0, 12, 0, 0));
+        box.addView(hero, new LinearLayout.LayoutParams(-1, -2));
     }
 
     void emptyLibrary(LinearLayout box) {
@@ -368,9 +422,9 @@ final class LearnUi {
         LinearLayout bar = (LinearLayout) a.topBar(p == null ? "Inbox" : p.emoji + " " + p.name);
         bar.addView(new View(a), a.wt(0, 0, 0, 0));
         if (p != null) {
-            TextView edit = a.tv("Edit", 14, ACC[0], true);
+            TextView edit = a.tv("Edit", 14, Ds.ORANGE, true);
             edit.setPadding(a.dp(14), a.dp(9), a.dp(14), a.dp(9));
-            edit.setBackground(a.rr(a.alpha(ACC[0], 0x22), 14));
+            edit.setBackground(a.rr(a.alpha(Ds.ORANGE, 0x22), 14));
             edit.setOnClickListener(v -> showPlanEditor(p, false));
             bar.addView(edit);
         }
@@ -399,7 +453,7 @@ final class LearnUi {
         fill[0].run();
 
         LinearLayout btns = a.hrow();
-        TextView add = a.button("+ Add item", ACC[0], MainActivity.DARK), paste = a.button("Paste list", MainActivity.CARD2, MainActivity.TXT);
+        TextView add = a.button("+ Add item", Ds.ORANGE, MainActivity.DARK), paste = a.button("Paste list", MainActivity.CARD2, MainActivity.TXT);
         add.setOnClickListener(v -> {
             Item it = new Item();
             it.planId = planId;
@@ -440,7 +494,7 @@ final class LearnUi {
         MainActivity.Bar bar = new MainActivity.Bar(a);
         bar.set(k.frac, acc);
         card.addView(bar, a.lp(-1, a.dp(8), 0, 12, 0, 0));
-        TextView h = a.tv(k.headline, 17, k.overdue ? 0xFFFF7A7A : MainActivity.TXT, true);
+        TextView h = a.tv(k.headline, 17, k.overdue ? Ds.DANGER : MainActivity.TXT, true);
         h.setPadding(0, a.dp(12), 0, 0);
         card.addView(h);
         String line = (k.sub.isEmpty() ? "" : k.sub + "\n") + "Deadline " + a.fmt(LocalDate.ofEpochDay(p.deadline))
@@ -478,7 +532,7 @@ final class LearnUi {
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
         if (it.done) g.setColor(MainActivity.OK);
-        else g.setStroke(a.dp(2), 0xFF4A5160);
+        else g.setStroke(a.dp(2), Ds.LINE);
         chk.setBackground(g);
         if (it.done) chk.addView(a.ico(3, MainActivity.DARK, 22), new FrameLayout.LayoutParams(a.dp(22), a.dp(22), Gravity.CENTER));
         chk.setOnClickListener(v -> { Learn.setDone(a, it.id, !it.done); refresh.run(); });
@@ -550,7 +604,7 @@ final class LearnUi {
         drawPdf[0] = () -> {
             pbox.removeAllViews();
             boolean has = !pdf[0].isEmpty();
-            TextView val = a.tv(has ? "Change" : "Attach", 14, ACC[0], true);
+            TextView val = a.tv(has ? "Change" : "Attach", 14, Ds.ORANGE, true);
             LinearLayout row = a.row("PDF to read here", has ? pdfName[0] : "Read it in the paper-style reader", val, v -> a.pickPdf((uri, name) -> {
                 pdf[0] = uri;
                 pdfName[0] = name;
@@ -561,7 +615,7 @@ final class LearnUi {
             row.setBackground(a.rr(MainActivity.CARD2, 18));
             pbox.addView(row);
             if (has) {
-                TextView rm = a.tv("Remove PDF", 13, 0xFFFF7A7A, true);
+                TextView rm = a.tv("Remove PDF", 13, Ds.DANGER, true);
                 rm.setPadding(a.dp(4), a.dp(10), a.dp(4), a.dp(2));
                 rm.setOnClickListener(v -> { pdf[0] = ""; pdfName[0] = ""; drawPdf[0].run(); if (afterPdf[0] != null) afterPdf[0].run(); });
                 pbox.addView(rm);
@@ -652,7 +706,7 @@ final class LearnUi {
         drawAud[0] = () -> {
             abox.removeAllViews();
             boolean has = !aud[0].isEmpty();
-            TextView val = a.tv(has ? "Change" : "Attach", 14, ACC[0], true);
+            TextView val = a.tv(has ? "Change" : "Attach", 14, Ds.ORANGE, true);
             LinearLayout row = a.row("Audio file from your phone", has ? audName[0] : "Best: m4b or m4a. Also mp3, aac, ogg, opus, wav, flac", val, v -> a.pickAudio((uri, name) -> {
                 aud[0] = uri;
                 audName[0] = name;
@@ -663,7 +717,7 @@ final class LearnUi {
             if (has) {
                 speak[0] = false;
                 cancelPrepR[0].run();
-                TextView rm = a.tv("Remove audio file", 13, 0xFFFF7A7A, true);
+                TextView rm = a.tv("Remove audio file", 13, Ds.DANGER, true);
                 rm.setPadding(a.dp(4), a.dp(10), a.dp(4), a.dp(2));
                 rm.setOnClickListener(v -> { aud[0] = ""; audName[0] = ""; drawAud[0].run(); });
                 abox.addView(rm);
@@ -714,7 +768,7 @@ final class LearnUi {
         Dialog[] d = new Dialog[1];
         boolean[] saved = {false};
         LinearLayout btns = a.hrow();
-        TextView save = a.button(isNew ? "Save" : "Save changes", ACC[0], MainActivity.DARK);
+        TextView save = a.button(isNew ? "Save" : "Save changes", Ds.ORANGE, MainActivity.DARK);
         saveBtn[0] = save;
         saveState[0] = () -> {
             save.setEnabled(!prepping[0]);
@@ -750,7 +804,7 @@ final class LearnUi {
             else if (after != null) after.run();
         });
         if (!isNew) {
-            TextView del = a.button("Delete", a.alpha(0xFFFF5C5C, 0x33), 0xFFFF7A7A);
+            TextView del = a.button("Delete", a.alpha(Ds.DANGER, 0x33), Ds.DANGER);
             del.setOnClickListener(v -> a.confirm("Delete item?", "“" + it.title + "” will be removed.", "Delete", () -> {
                 List<Item> all = Learn.items(a);
                 all.removeIf(x -> x.id == it.id);
@@ -788,7 +842,7 @@ final class LearnUi {
         b.addView(a.tv("These are", 13, MainActivity.SUB, true), a.lp(-1, -2, 4, 12, 0, 6));
         b.addView(pills(typeLabels(), 0, i -> type[0] = i));
         Dialog[] d = new Dialog[1];
-        TextView add = a.button("Add items", ACC[0], MainActivity.DARK);
+        TextView add = a.button("Add items", Ds.ORANGE, MainActivity.DARK);
         box.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
             public void onTextChanged(CharSequence s, int x, int y, int z) {}
@@ -851,7 +905,7 @@ final class LearnUi {
         c.addView(hs, a.lp(-1, -2, 0, 10, 0, 6));
 
         c.addView(a.label("Deadline"));
-        TextView dv = a.tv(a.fmt(LocalDate.ofEpochDay(p.deadline)), 15, ACC[0], true);
+        TextView dv = a.tv(a.fmt(LocalDate.ofEpochDay(p.deadline)), 15, Ds.ORANGE, true);
         c.addView(a.row("Finish by", "The pace is worked out from this date", dv, v ->
                 a.pickDate(p.deadline, "Finish by", x -> { p.deadline = x; dv.setText(a.fmt(LocalDate.ofEpochDay(x))); })), a.lp(-1, -2, 0, 0, 0, 10));
 
@@ -906,7 +960,7 @@ final class LearnUi {
         LinearLayout bottom = a.hrow();
         bottom.setPadding(a.dp(20), a.dp(10), a.dp(20), a.dp(16));
         if (!isNew) {
-            TextView del = a.button("Delete", a.alpha(0xFFFF5C5C, 0x33), 0xFFFF7A7A);
+            TextView del = a.button("Delete", a.alpha(Ds.DANGER, 0x33), Ds.DANGER);
             del.setOnClickListener(v -> a.confirm("Delete plan?", "“" + p.name + "” and its items will be removed.", "Delete", () -> {
                 List<Plan> ps = Learn.plans(a);
                 ps.removeIf(x -> x.id == p.id);
@@ -919,7 +973,7 @@ final class LearnUi {
             bottom.addView(del, a.wt(0, 0, 6, 0));
         }
         final EditText pasteF = paste;
-        TextView save = a.button(isNew ? "Create plan" : "Save", ACC[0], MainActivity.DARK);
+        TextView save = a.button(isNew ? "Create plan" : "Save", Ds.ORANGE, MainActivity.DARK);
         save.setOnClickListener(v -> {
             String nm = name.getText().toString().trim();
             if (nm.isEmpty()) { Toast.makeText(a, "Give it a name", Toast.LENGTH_SHORT).show(); return; }

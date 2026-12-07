@@ -196,7 +196,7 @@ public class AppE2ETest {
     // ---------------------------------------------------------------- Ambient sound
     private static int highlighted(View root, String[] labels) {
         int n = 0;
-        for (String l : labels) if (Ui.text(root, l).getCurrentTextColor() == CountdownService.ACC[0]) n++;
+        for (String l : labels) if (Ui.text(root, l).getCurrentTextColor() == Ds.ORANGE) n++;
         return n;
     }
     static String[] choices() { String[] l = new String[Ambient.N + 1]; l[0] = "None"; for (int i = 0; i < Ambient.N; i++) l[i + 1] = Ambient.name(i); return l; }
@@ -209,11 +209,11 @@ public class AppE2ETest {
         assertEquals(100, sp.getInt("amb_0", -1));
         for (int i = 1; i < Ambient.N; i++) assertEquals("only Rain is on", 0, sp.getInt("amb_" + i, -1));
         assertEquals("only one choice is marked", 1, highlighted(v, choices()));
-        assertEquals(CountdownService.ACC[0], Ui.text(v, "Rain").getCurrentTextColor());
+        assertEquals(Ds.ORANGE, Ui.text(v, "Rain").getCurrentTextColor());
         Ui.tap(v, "Campfire");
         assertEquals(0, sp.getInt("amb_0", -1)); assertEquals(100, sp.getInt("amb_2", -1));
         assertEquals(1, highlighted(v, choices()));
-        assertEquals(CountdownService.ACC[0], Ui.text(v, "Campfire").getCurrentTextColor());
+        assertEquals(Ds.ORANGE, Ui.text(v, "Campfire").getCurrentTextColor());
         assertEquals(2, Ambient.chosen(a));
         Ui.tap(v, "None");
         for (int i = 0; i < Ambient.N; i++) assertEquals(0, sp.getInt("amb_" + i, -1));

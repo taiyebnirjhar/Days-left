@@ -20,7 +20,7 @@ import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 
 public class MainActivity extends Activity {
-    static final int BG = 0xFF0E1013, CARD = 0xFF181B21, CARD2 = 0xFF222731, TXT = 0xFFF2F4F8, SUB = 0xFF9AA3B2, OK = 0xFF4DD0A1, DARK = 0xFF10131A;
+    static final int BG = Ds.BG, CARD = Ds.CARD, CARD2 = Ds.CARD2, TXT = Ds.TXT, SUB = Ds.SUB, OK = Ds.OK, DARK = Ds.INK;
     static final int[] ACC = CountdownService.ACC;
     static final String[] EMOJI = {"🎯", "📝", "🎂", "💞", "✈️", "💍", "⏳", "🏠", "💼", "🎓", "🏆", "🌙"};
 
@@ -68,6 +68,34 @@ public class MainActivity extends Activity {
                     cv.drawLine(w * 0.5f, hh * 0.25f, w * 0.5f, hh * 0.75f, p);
                     cv.drawLine(w * 0.25f, hh * 0.5f, w * 0.75f, hh * 0.5f, p);
                     break;
+                case 6: // countdown: hourglass
+                    path.moveTo(w * 0.28f, hh * 0.2f); path.lineTo(w * 0.72f, hh * 0.2f); path.lineTo(w * 0.5f, hh * 0.5f); path.close();
+                    path.moveTo(w * 0.28f, hh * 0.8f); path.lineTo(w * 0.72f, hh * 0.8f); path.lineTo(w * 0.5f, hh * 0.5f); path.close();
+                    cv.drawPath(path, p);
+                    break;
+                case 7: // library: book
+                    path.moveTo(w * 0.5f, hh * 0.28f); path.lineTo(w * 0.5f, hh * 0.8f);
+                    path.moveTo(w * 0.5f, hh * 0.28f); path.cubicTo(w * 0.36f, hh * 0.2f, w * 0.22f, hh * 0.22f, w * 0.16f, hh * 0.26f);
+                    path.lineTo(w * 0.16f, hh * 0.74f); path.cubicTo(w * 0.22f, hh * 0.7f, w * 0.36f, hh * 0.68f, w * 0.5f, hh * 0.8f);
+                    path.cubicTo(w * 0.64f, hh * 0.68f, w * 0.78f, hh * 0.7f, w * 0.84f, hh * 0.74f);
+                    path.lineTo(w * 0.84f, hh * 0.26f); path.cubicTo(w * 0.78f, hh * 0.22f, w * 0.64f, hh * 0.2f, w * 0.5f, hh * 0.28f);
+                    cv.drawPath(path, p);
+                    break;
+                case 8: // learn: target
+                    cv.drawCircle(w * 0.5f, hh * 0.5f, w * 0.32f, p);
+                    cv.drawCircle(w * 0.5f, hh * 0.5f, w * 0.14f, p);
+                    break;
+                case 9: // insights: bars
+                    cv.drawLine(w * 0.26f, hh * 0.78f, w * 0.26f, hh * 0.5f, p);
+                    cv.drawLine(w * 0.5f, hh * 0.78f, w * 0.5f, hh * 0.24f, p);
+                    cv.drawLine(w * 0.74f, hh * 0.78f, w * 0.74f, hh * 0.38f, p);
+                    break;
+                case 10: // person
+                    p.setStyle(Paint.Style.FILL);
+                    cv.drawCircle(w * 0.5f, hh * 0.36f, w * 0.17f, p);
+                    path.moveTo(w * 0.2f, hh * 0.84f); path.cubicTo(w * 0.2f, hh * 0.56f, w * 0.8f, hh * 0.56f, w * 0.8f, hh * 0.84f); path.close();
+                    cv.drawPath(path, p);
+                    break;
                 case 4: // play
                     p.setStyle(Paint.Style.FILL_AND_STROKE); p.setStrokeWidth(w * 0.05f);
                     path.moveTo(w * 0.38f, hh * 0.27f); path.lineTo(w * 0.38f, hh * 0.73f); path.lineTo(w * 0.74f, hh * 0.5f); path.close();
@@ -91,7 +119,7 @@ public class MainActivity extends Activity {
         @Override protected void onDraw(Canvas cv) {
             float w = getWidth(), hh = getHeight(), r = hh / 2f;
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            p.setColor(0xFF2A2F39);
+            p.setColor(Ds.LINE);
             cv.drawRoundRect(0, 0, w, hh, r, r, p);
             if (frac > 0) { p.setColor(color); cv.drawRoundRect(0, 0, Math.max(hh, w * frac), hh, r, r, p); }
         }
@@ -173,8 +201,8 @@ public class MainActivity extends Activity {
 
     void tint(Switch s) {
         int[][] st = {{android.R.attr.state_checked}, {}};
-        s.setThumbTintList(new ColorStateList(st, new int[]{ACC[0], 0xFF8A93A3}));
-        s.setTrackTintList(new ColorStateList(st, new int[]{alpha(ACC[0], 0x66), 0xFF2A2F39}));
+        s.setThumbTintList(new ColorStateList(st, new int[]{Ds.ORANGE, Ds.KNOB_OFF}));
+        s.setTrackTintList(new ColorStateList(st, new int[]{alpha(Ds.ORANGE, 0x66), Ds.LINE}));
     }
 
     LinearLayout row(String title, String sub, View right, View.OnClickListener click) {
@@ -211,7 +239,7 @@ public class MainActivity extends Activity {
         LinearLayout t = col();
         t.addView(tv(title, 16, TXT, false));
         if (sub != null) t.addView(tv(sub, 13, SUB, false));
-        TextView value = tv(val + unit, 16, ACC[0], true);
+        TextView value = tv(val + unit, 16, Ds.ORANGE, true);
         value.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         value.setMinWidth(dp(64));
         top.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -223,9 +251,9 @@ public class MainActivity extends Activity {
         android.widget.SeekBar sb = new android.widget.SeekBar(this);
         sb.setMax(curve ? 1000 : n);
         sb.setProgress(curve ? (int) Math.round(1000 * Math.sqrt(Math.max(0, val - min) / (double) (max - min))) : Math.max(0, Math.min(n, (val - min) / step)));
-        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(ACC[0]));
-        sb.setThumbTintList(android.content.res.ColorStateList.valueOf(ACC[0]));
-        sb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF3A404C));
+        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(Ds.ORANGE));
+        sb.setThumbTintList(android.content.res.ColorStateList.valueOf(Ds.ORANGE));
+        sb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ds.LINE));
         sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(android.widget.SeekBar b, int p, boolean fromUser) {
                 if (!fromUser) return;
@@ -277,8 +305,8 @@ public class MainActivity extends Activity {
         Runnable paint = () -> {
             for (int i = 0; i < ts.length; i++) {
                 boolean on = i == sel[0];
-                ts[i].setBackground(rr(on ? alpha(ACC[0], 0x33) : CARD2, 14));
-                ts[i].setTextColor(on ? ACC[0] : SUB);
+                ts[i].setBackground(rr(on ? alpha(Ds.ORANGE, 0x33) : CARD2, 14));
+                ts[i].setTextColor(on ? Ds.ORANGE : SUB);
             }
         };
         for (int i = 0; i < labels.length; i++) {
@@ -315,7 +343,7 @@ public class MainActivity extends Activity {
         w.setBackground(g);
         w.setPadding(dp(20), dp(10), dp(20), dp(24));
         View handle = new View(this);
-        handle.setBackground(rr(0xFF3A404C, 3));
+        handle.setBackground(rr(Ds.LINE, 3));
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(dp(40), dp(5));
         hp.gravity = Gravity.CENTER_HORIZONTAL;
         w.addView(handle, hp);
@@ -337,7 +365,7 @@ public class MainActivity extends Activity {
         Dialog[] d = new Dialog[1];
         LinearLayout btns = hrow();
         TextView no = button("Cancel", CARD2, TXT);
-        TextView y = button(yes, alpha(0xFFFF5C5C, 0x33), 0xFFFF7A7A);
+        TextView y = button(yes, alpha(Ds.DANGER, 0x33), Ds.DANGER);
         no.setOnClickListener(v -> d[0].dismiss());
         y.setOnClickListener(v -> { d[0].dismiss(); ok.run(); });
         btns.addView(no, wt(0, 0, 6, 0));
@@ -351,7 +379,7 @@ public class MainActivity extends Activity {
         LocalDate[] sel = {LocalDate.ofEpochDay(epoch)};
         YearMonth[] vm = {YearMonth.from(sel[0])};
         LinearLayout body = col();
-        TextView big = tv("", 26, ACC[0], true);
+        TextView big = tv("", 26, Ds.ORANGE, true);
         body.addView(big, lp(-1, -2, 0, 0, 0, 6));
 
         LinearLayout nav = hrow();
@@ -389,10 +417,10 @@ public class MainActivity extends Activity {
                     t.setGravity(Gravity.CENTER);
                     if (day >= 1 && day <= len) {
                         LocalDate dd = vm[0].atDay(day);
-                        if (dd.equals(sel[0])) { t.setBackground(rr(ACC[0], 20)); t.setTextColor(DARK); t.setTypeface(Typeface.DEFAULT_BOLD); }
+                        if (dd.equals(sel[0])) { t.setBackground(rr(Ds.ORANGE, 20)); t.setTextColor(DARK); t.setTypeface(Typeface.DEFAULT_BOLD); }
                         else if (dd.equals(LocalDate.now())) {
                             GradientDrawable g = rr(0, 20);
-                            g.setStroke(dp(1.5f), ACC[0]);
+                            g.setStroke(dp(1.5f), Ds.ORANGE);
                             t.setBackground(g);
                         }
                         t.setOnClickListener(v -> { sel[0] = dd; draw[0].run(); });
@@ -414,9 +442,9 @@ public class MainActivity extends Activity {
         String[] ql = {"Today", "+1 week", "+1 month", "+100 days", "+1 year"};
         for (int i = 0; i < ql.length; i++) {
             final int idx = i;
-            TextView t = tv(ql[i], 13, ACC[0], true);
+            TextView t = tv(ql[i], 13, Ds.ORANGE, true);
             t.setPadding(dp(14), dp(9), dp(14), dp(9));
-            t.setBackground(rr(alpha(ACC[0], 0x22), 14));
+            t.setBackground(rr(alpha(Ds.ORANGE, 0x22), 14));
             t.setOnClickListener(v -> {
                 LocalDate n = LocalDate.now();
                 sel[0] = idx == 0 ? n : idx == 1 ? n.plusWeeks(1) : idx == 2 ? n.plusMonths(1) : idx == 3 ? n.plusDays(100) : n.plusYears(1);
@@ -430,7 +458,7 @@ public class MainActivity extends Activity {
 
         Dialog[] d = new Dialog[1];
         LinearLayout btns = hrow();
-        TextView no = button("Cancel", CARD2, TXT), yes = button("Set date", ACC[0], DARK);
+        TextView no = button("Cancel", CARD2, TXT), yes = button("Set date", Ds.ORANGE, DARK);
         no.setOnClickListener(v -> d[0].dismiss());
         yes.setOnClickListener(v -> { d[0].dismiss(); cb.accept(sel[0].toEpochDay()); });
         btns.addView(no, wt(0, 0, 6, 0));
@@ -462,6 +490,10 @@ public class MainActivity extends Activity {
             return ins;
         });
         setContentView(root);
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController wc = getWindow().getInsetsController();
+            if (wc != null) wc.setSystemBarsAppearance(android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+        }
         NaturalVoice.migrateFx(this);   // once, at the first start of a new version: before the user can touch any voice control
         learn = new LearnUi(this);
         showHome();
@@ -485,7 +517,7 @@ public class MainActivity extends Activity {
         b.addView(sv, new LinearLayout.LayoutParams(-1, dp(260)));
         Dialog[] d = new Dialog[1];
         LinearLayout btns = hrow();
-        TextView close = button("Close", CARD2, TXT), copy = button("Copy", ACC[0], DARK);
+        TextView close = button("Close", CARD2, TXT), copy = button("Copy", Ds.ORANGE, DARK);
         close.setOnClickListener(v -> d[0].dismiss());
         copy.setOnClickListener(v -> {
             ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("crash", cr));
@@ -538,7 +570,8 @@ public class MainActivity extends Activity {
     // ====================== home ======================
     View fabView;
     TextView fabText;
-    LinearLayout tabBar;
+    LinearLayout navBar;
+    FrameLayout topHolder, navHolder;
 
     int tab() { return Store.num(this, "tab", 0); }
     java.util.function.BiConsumer<String, String> pickCb;
@@ -567,88 +600,137 @@ public class MainActivity extends Activity {
     }
     LearnUi learn;
 
+    int dueToday() {
+        int n = 0;
+        LocalDateTime now = LocalDateTime.now();
+        for (Cd d : Store.load(this)) { Calc k = Calc.of(d, now); if (k.today) n++; }
+        return n;
+    }
+
+    FrameLayout pill(int bg) {
+        FrameLayout f = new FrameLayout(this);
+        f.setBackground(rr(bg, 22));
+        f.setElevation(dp(1));
+        return f;
+    }
+
+    /** Top bar: due-today pill, pixel wordmark, orange avatar pill (Settings). */
+    View buildTopBar() {
+        FrameLayout bar = new FrameLayout(this);
+        int due = dueToday();
+        LinearLayout left = hrow();
+        left.setBackground(rr(CARD, 22));
+        left.setPadding(dp(12), 0, dp(14), 0);
+        left.addView(ico(6, TXT, 20));
+        left.addView(tv(String.valueOf(due), 15, TXT, true), lp(-2, -2, 6, 0, 0, 0));
+        left.setOnClickListener(v -> { Store.setNum(this, "tab", 0); renderList(); });
+        bar.addView(left, new FrameLayout.LayoutParams(-2, dp(44), Gravity.START | Gravity.CENTER_VERTICAL));
+
+        PixelText wm = new PixelText(this, "DAYS LEFT", dp(3), TXT);
+        bar.addView(wm, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+
+        LinearLayout right = hrow();
+        right.setBackground(rr(Ds.ORANGE, 22));
+        right.setPadding(dp(5), 0, dp(14), 0);
+        FrameLayout av = new FrameLayout(this);
+        av.setBackground(rr(CARD, 17));
+        av.addView(ico(10, Ds.ORANGE, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        right.addView(av, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        right.addView(tv(String.valueOf(Learn.pending(this)), 15, DARK, true), lp(-2, -2, 8, 0, 0, 0));
+        right.setOnClickListener(v -> showSettings());
+        bar.addView(right, new FrameLayout.LayoutParams(-2, dp(44), Gravity.END | Gravity.CENTER_VERTICAL));
+        return bar;
+    }
+
+    /** Floating dark pill with the four places. */
+    View buildNav() {
+        navBar = hrow();
+        navBar.setBackground(rr(DARK, 34));
+        navBar.setElevation(dp(10));
+        navBar.setPadding(dp(8), dp(8), dp(8), dp(8));
+        int[] icons = {6, 7, 8, 9};
+        String[] names = {"Countdowns", "Library", "Learn", "Insights"};
+        for (int i = 0; i < 4; i++) {
+            final int idx = i;
+            boolean on = tab() == i;
+            FrameLayout item = new FrameLayout(this);
+            item.setBackground(rr(on ? 0xFF35353C : 0, 26));
+            item.addView(ico(icons[i], on ? 0xFFFFFFFF : 0xFF8C8C96, 26), new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
+            if ((i == 0 && dueToday() > 0 && !on) || (i == 1 && Learn.pending(this) > 0 && !on)) {
+                View dot = new View(this);
+                dot.setBackground(rr(Ds.ORANGE, 4));
+                FrameLayout.LayoutParams dp2 = new FrameLayout.LayoutParams(dp(8), dp(8), Gravity.TOP | Gravity.END);
+                dp2.setMargins(0, dp(11), dp(11), 0);
+                item.addView(dot, dp2);
+            }
+            item.setContentDescription(names[i]);
+            item.setOnClickListener(v -> { if (tab() != idx) { Store.setNum(this, "tab", idx); renderList(); } });
+            navBar.addView(item, lp(dp(52), dp(52), i == 0 ? 0 : 4, 0, 0, 0));
+        }
+        return navBar;
+    }
+
     void showHome() {
         screen = 0;
         root.removeAllViews();
+        LinearLayout page = col();
+        topHolder = new FrameLayout(this);
+        topHolder.addView(buildTopBar());
+        page.addView(topHolder, lp(-1, dp(44), 16, 10, 16, 6));
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
         sv.setVerticalScrollBarEnabled(false);
         LinearLayout c = col();
-        c.setPadding(dp(20), dp(24), dp(20), dp(110));
+        c.setPadding(dp(16), dp(10), dp(16), dp(130));
+        listBox = c;
+        sv.addView(c, new ViewGroup.LayoutParams(-1, -2));
+        page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        root.addView(page, new FrameLayout.LayoutParams(-1, -1));
 
-        LinearLayout head = hrow();
-        LinearLayout titles = col();
-        titles.addView(tv("Days Left", 32, TXT, true));
-        countLabel = tv("", 14, SUB, false);
-        titles.addView(countLabel);
-        head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
-        head.addView(iconButton(0, v -> showSettings()), new LinearLayout.LayoutParams(dp(48), dp(48)));
-        c.addView(head, lp(-1, -2, 0, 0, 0, 16));
+        FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        np.setMargins(0, 0, 0, dp(18));
+        navHolder = new FrameLayout(this);
+        navHolder.addView(buildNav());
+        root.addView(navHolder, np);
 
-        tabBar = hrow();
-        tabBar.setBackground(rr(CARD, 18));
-        tabBar.setPadding(dp(4), dp(4), dp(4), dp(4));
-        c.addView(tabBar, lp(-1, -2, 0, 0, 0, 18));
-
-        listBox = col();
-        c.addView(listBox, new LinearLayout.LayoutParams(-1, -2));
-        sv.addView(c);
-        root.addView(sv);
-
-        LinearLayout fab = hrow();
-        fab.setBackground(rr(ACC[0], 30));
-        fab.setPadding(dp(18), dp(15), dp(22), dp(15));
+        FrameLayout fab = new FrameLayout(this);
+        fab.setBackground(rr(Ds.ORANGE, 28));
         fab.setElevation(dp(8));
-        fab.addView(ico(2, DARK, 24));
-        fabText = tv("New countdown", 16, DARK, true);
-        fab.addView(fabText, lp(-2, -2, 6, 0, 0, 0));
-        fab.setOnClickListener(v -> { if (tab() == 0) showTemplates(); else learn.addSheet(); });
-        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
-        fp.setMargins(0, 0, dp(20), dp(24));
+        fab.addView(ico(2, DARK, 26), new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
+        fab.setContentDescription("Add");
+        fab.setOnClickListener(v -> {
+            int t = tab();
+            if (t == 0) showTemplates(); else if (t == 2) learn.showPlanEditor(learn.newPlan(), true); else learn.addSheet();
+        });
+        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM | Gravity.END);
+        fp.setMargins(0, 0, dp(20), dp(92));
         root.addView(fab, fp);
         fabView = fab;
         renderList();
         if (tour != null) { root.removeView(tour); root.addView(tour); }
     }
 
-    void drawTabs() {
-        tabBar.removeAllViews();
-        String[] names = {"⏳  Countdowns", "📚  Library"};
-        for (int i = 0; i < 2; i++) {
-            final int idx = i;
-            boolean on = tab() == i;
-            TextView t = tv(names[i], 15, on ? DARK : SUB, true);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(dp(8), dp(11), dp(8), dp(11));
-            t.setBackground(rr(on ? ACC[0] : 0, 14));
-            t.setOnClickListener(v -> { Store.setNum(this, "tab", idx); renderList(); });
-            tabBar.addView(t, wt(0, 0, 0, 0));
-        }
+    void refreshChrome() {
+        if (topHolder != null) { topHolder.removeAllViews(); topHolder.addView(buildTopBar()); }
+        if (navHolder != null) { navHolder.removeAllViews(); navHolder.addView(buildNav()); }
     }
 
     void renderList() {
         listBox.removeAllViews();
-        drawTabs();
+        refreshChrome();
         List<Cd> l = Store.load(this);
         LocalDateTime now = LocalDateTime.now();
-        String date = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH));
-        if (tab() == 1) {
-            int todo = Learn.pending(this);
-            countLabel.setText(date + (todo == 0 ? "" : "  ·  " + todo + " to go"));
-            if (fabText != null) fabText.setText("Add");
-            if (fabView != null) fabView.setVisibility(View.VISIBLE);
-            learn.library(listBox);
-            return;
-        }
-        countLabel.setText(date + (l.isEmpty() ? "" : "  ·  " + l.size() + (l.size() == 1 ? " countdown" : " countdowns")));
-        if (fabText != null) fabText.setText("New countdown");
-        if (fabView != null) fabView.setVisibility(l.isEmpty() ? View.GONE : View.VISIBLE);
+        int tb = tab();
+        if (fabView != null) fabView.setVisibility(tb == 3 || (tb == 0 && l.isEmpty()) ? View.GONE : View.VISIBLE);
+        if (tb == 1) { learn.library(listBox); return; }
+        if (tb == 2) { learn.plans(listBox); return; }
+        if (tb == 3) { learn.insights(listBox); return; }
         if (l.isEmpty()) {
             LinearLayout e = col();
             e.setGravity(Gravity.CENTER_HORIZONTAL);
             TextView em = tv("⏳", 40, TXT, false);
             em.setGravity(Gravity.CENTER);
-            em.setBackground(rr(alpha(ACC[0], 0x22), 60));
+            em.setBackground(rr(alpha(Ds.ORANGE, 0x22), 60));
             e.addView(em, new LinearLayout.LayoutParams(dp(84), dp(84)));
             TextView t = tv("Nothing counting down yet", 22, TXT, true);
             t.setGravity(Gravity.CENTER);
@@ -900,7 +982,7 @@ public class MainActivity extends Activity {
         prev.setPadding(dp(12), dp(18), dp(12), dp(18));
         TextView prevSub = tv("", 13, SUB, false);
         prevSub.setGravity(Gravity.CENTER);
-        TextView tVal = tv("", 15, ACC[0], true), sVal = tv("", 15, ACC[0], true);
+        TextView tVal = tv("", 15, Ds.ORANGE, true), sVal = tv("", 15, Ds.ORANGE, true);
         Runnable upd = () -> {
             if (life) cd.target = LocalDate.ofEpochDay(cd.start).plusYears(cd.years).toEpochDay();
             tVal.setText(fmt(LocalDate.ofEpochDay(cd.target)));
@@ -976,7 +1058,7 @@ public class MainActivity extends Activity {
         bottom.setBackgroundColor(BG);
         bottom.setPadding(dp(20), dp(10), dp(20), dp(14));
         if (!isNew) {
-            TextView del = button("Delete", alpha(0xFFFF5C5C, 0x22), 0xFFFF7A7A);
+            TextView del = button("Delete", alpha(Ds.DANGER, 0x22), Ds.DANGER);
             del.setOnClickListener(v -> confirm("Delete this countdown?", "“" + cd.label + "” will be removed for good.", "Delete", () -> {
                 List<Cd> all = Store.load(this);
                 all.removeIf(x -> x.id == cd.id);
@@ -986,7 +1068,7 @@ public class MainActivity extends Activity {
             }));
             bottom.addView(del, lp(-2, -2, 0, 0, 10, 0));
         }
-        TextView save = button(isNew ? "Create countdown" : "Save changes", ACC[0], DARK);
+        TextView save = button(isNew ? "Create countdown" : "Save changes", Ds.ORANGE, DARK);
         save.setOnClickListener(v -> {
             cd.label = name.getText().toString().trim();
             if (cd.label.isEmpty()) cd.label = "Countdown";
@@ -1065,7 +1147,7 @@ public class MainActivity extends Activity {
                 TextView d = tv("Allow “Display over other apps” so the text can sit in the status bar.", 13, SUB, false);
                 d.setPadding(0, dp(2), 0, dp(12));
                 w.addView(d);
-                TextView g = button("Allow", ACC[0], DARK);
+                TextView g = button("Allow", Ds.ORANGE, DARK);
                 g.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
                 w.addView(g);
                 box.addView(w, lp(-1, -2, 0, 0, 0, 10));
@@ -1151,11 +1233,11 @@ public class MainActivity extends Activity {
         android.text.SpannableString sp = new android.text.SpannableString(title + "\n" + sub);
         sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, title.length(), 0);
         sp.setSpan(new android.text.style.RelativeSizeSpan(1.15f), 0, title.length(), 0);
-        sp.setSpan(new android.text.style.ForegroundColorSpan(on ? ACC[0] : TXT), 0, title.length(), 0);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(on ? Ds.ORANGE : TXT), 0, title.length(), 0);
         sp.setSpan(new android.text.style.ForegroundColorSpan(SUB), title.length(), sp.length(), 0);
         t.setText(sp);
-        GradientDrawable g = rr(on ? alpha(ACC[0], 0x26) : CARD2, 18);
-        g.setStroke(dp(on ? 2 : 1), on ? ACC[0] : alpha(SUB, 0x30));
+        GradientDrawable g = rr(on ? alpha(Ds.ORANGE, 0x26) : CARD2, 18);
+        g.setStroke(dp(on ? 2 : 1), on ? Ds.ORANGE : alpha(SUB, 0x30));
         t.setBackground(g);
     }
 
@@ -1311,11 +1393,11 @@ public class MainActivity extends Activity {
             String ss = !Ambient.configured(this) ? "no sound" : one >= 0 ? Ambient.name(one) : "mixed sounds";
             barText.setText(("loading".equals(hearing[0]) ? "Preparing… " : going ? "Hearing: " : "Tap play to hear: ") + vs + " + " + ss);
             barBtn.removeAllViews();
-            barBtn.addView(ico(going ? 5 : 4, ACC[0], 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+            barBtn.addView(ico(going ? 5 : 4, Ds.ORANGE, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
             if ("loading".equals(hearing[0])) {
                 android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
                 pb.setIndeterminate(true);
-                pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ACC[0]));
+                pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ds.ORANGE));
                 barBtn.addView(pb, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER));
             }
         };
@@ -1376,18 +1458,18 @@ public class MainActivity extends Activity {
         opt.setPadding(dp(4), dp(10), dp(4), dp(10));
         b.addView(opt, lp(-1, -2, 0, 0, 0, 6));
         if (VoiceBench.kokoroInstalled(this)) {
-            TextView free = tv("Free 150 MB: delete the Kokoro test files", 14, 0xFFFF7A7A, true);
+            TextView free = tv("Free 150 MB: delete the Kokoro test files", 14, Ds.DANGER, true);
             free.setPadding(dp(4), dp(8), dp(4), dp(10));
             free.setOnClickListener(x -> { VoiceBench.deleteKokoro(this); free.setVisibility(View.GONE); drawOpt.run(); Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show(); });
             b.addView(free, lp(-1, -2, 0, 0, 0, 6));
         }
-        final TextView stat = tv("", 14, ACC[0], true);
+        final TextView stat = tv("", 14, Ds.ORANGE, true);
         final TextView rep = tv("", 12, TXT, false);
         rep.setTypeface(Typeface.MONOSPACE);
         rep.setTextIsSelectable(true);
         b.addView(stat, lp(-1, -2, 4, 0, 0, 6));
         b.addView(rep, lp(-1, -2, 4, 0, 0, 10));
-        TextView go = button("Start", ACC[0], DARK), copy = button("Copy result", CARD2, TXT);
+        TextView go = button("Start", Ds.ORANGE, DARK), copy = button("Copy result", CARD2, TXT);
         LinearLayout bt = hrow();
         bt.addView(go, wt(0, 0, 6, 0));
         bt.addView(copy, wt(6, 0, 0, 0));
@@ -1435,16 +1517,16 @@ public class MainActivity extends Activity {
         box.setPadding(dp(16), dp(12), dp(16), dp(10));
         LinearLayout top = hrow();
         TextView t = tv(title.get(), 15, TXT, false);
-        TextView val = tv("", 15, ACC[0], true);
+        TextView val = tv("", 15, Ds.ORANGE, true);
         val.setGravity(Gravity.END);
         top.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
         top.addView(val, new LinearLayout.LayoutParams(-2, -2));
         box.addView(top);
         android.widget.SeekBar sb = new android.widget.SeekBar(this);
         sb.setMax(max - min);
-        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(ACC[0]));
-        sb.setThumbTintList(android.content.res.ColorStateList.valueOf(ACC[0]));
-        sb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF3A404C));
+        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(Ds.ORANGE));
+        sb.setThumbTintList(android.content.res.ColorStateList.valueOf(Ds.ORANGE));
+        sb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ds.LINE));
         final boolean[] quiet = {false};
         Runnable refresh = () -> { quiet[0] = true; t.setText(title.get()); sb.setProgress(get.getAsInt() - min); val.setText(fmt.apply(get.getAsInt())); quiet[0] = false; };
         refreshers.add(refresh);
@@ -1470,8 +1552,8 @@ public class MainActivity extends Activity {
         Runnable paint = () -> {
             for (int i = 0; i < ts.length; i++) {
                 boolean on = i == sel[0];
-                ts[i].setBackground(rr(on ? alpha(ACC[0], 0x33) : CARD2, 14));
-                ts[i].setTextColor(on ? ACC[0] : SUB);
+                ts[i].setBackground(rr(on ? alpha(Ds.ORANGE, 0x33) : CARD2, 14));
+                ts[i].setTextColor(on ? Ds.ORANGE : SUB);
             }
         };
         LinearLayout row = null;
@@ -1528,7 +1610,7 @@ public class MainActivity extends Activity {
             layout.run();
         }), lp(-1, -2, 0, 0, 0, 8));
         layout.run();
-        TextView credits = tv("Sound credits", 13, ACC[0], true);
+        TextView credits = tv("Sound credits", 13, Ds.ORANGE, true);
         credits.setPadding(dp(4), dp(8), dp(4), dp(8));
         credits.setOnClickListener(x -> {
             StringBuilder sb = new StringBuilder("Free recordings (CC0, public domain) from freesound.org. Thank you to the recordists.\n");
@@ -1601,7 +1683,7 @@ public class MainActivity extends Activity {
         };
         for (NaturalVoice.Voice v : NaturalVoice.VOICES) {
             LinearLayout right = hrow();
-            TextView mark = tv("", 14, ACC[0], true);
+            TextView mark = tv("", 14, Ds.ORANGE, true);
             mark.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
             mark.setMinWidth(dp(58));
             FrameLayout playBtn = new FrameLayout(this);
@@ -1620,11 +1702,11 @@ public class MainActivity extends Activity {
                 playBtn.removeAllViews();
                 boolean spin = loading[0].equals(v.id) || mine;
                 boolean on = playing[0].equals(v.id) || loading[0].equals(v.id);
-                playBtn.addView(ico(on ? 5 : 4, ACC[0], 22), new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+                playBtn.addView(ico(on ? 5 : 4, Ds.ORANGE, 22), new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
                 if (spin) {   // a ring turns around the button while the voice is being made (the first time takes a few seconds)
                     android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
                     pb.setIndeterminate(true);
-                    pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ACC[0]));
+                    pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ds.ORANGE));
                     playBtn.addView(pb, new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
                 }
                 playBtn.setAlpha(inst || !mine ? 1f : 0.5f);
@@ -1824,7 +1906,7 @@ public class MainActivity extends Activity {
 
         LinearLayout btns = hrow();
         btns.setPadding(dp(20), dp(8), dp(20), dp(16));
-        TextView clear = button("Clear", CARD2, TXT), share = button("Share", CARD2, TXT), copy = button("Copy", ACC[0], DARK);
+        TextView clear = button("Clear", CARD2, TXT), share = button("Share", CARD2, TXT), copy = button("Copy", Ds.ORANGE, DARK);
         copy.setOnClickListener(v -> {
             String all = "=== Days Left log ===\n" + Dbg.header(this) + "\n" + logText(logFilter, 200000);
             ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Days Left log", all));
@@ -1884,7 +1966,7 @@ public class MainActivity extends Activity {
         b.setLineSpacing(dp(3), 1f);
         c.addView(b);
         if (tourPage == 2) {
-            TextView allow = button("Allow now", alpha(ACC[0], 0x33), ACC[0]);
+            TextView allow = button("Allow now", alpha(Ds.ORANGE, 0x33), Ds.ORANGE);
             allow.setOnClickListener(v -> {
                 sync();
                 try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) {}
@@ -1896,7 +1978,7 @@ public class MainActivity extends Activity {
         LinearLayout dots = hrow();
         for (int i = 0; i < pg.length; i++) {
             View d = new View(this);
-            d.setBackground(rr(i == tourPage ? ACC[0] : 0xFF2A2F39, 4));
+            d.setBackground(rr(i == tourPage ? Ds.ORANGE : Ds.LINE, 4));
             dots.addView(d, lp(dp(i == tourPage ? 22 : 8), dp(8), 4, 0, 4, 0));
         }
         FrameLayout.LayoutParams dp1 = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
@@ -1904,7 +1986,7 @@ public class MainActivity extends Activity {
         f.addView(dots, dp1);
 
         boolean last = tourPage == pg.length - 1;
-        TextView next = button(last ? "Get started" : "Next", ACC[0], DARK);
+        TextView next = button(last ? "Get started" : "Next", Ds.ORANGE, DARK);
         next.setOnClickListener(v -> { if (last) endTour(); else { tourPage++; renderTour(); } });
         FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         np.setMargins(dp(24), 0, dp(24), dp(36));
