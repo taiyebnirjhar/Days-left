@@ -251,41 +251,45 @@ public class MainActivity extends Activity {
      * The value is applied when the finger lifts (some callers redraw the status bar). Long ranges (Time 5-3000 min) use a curve, so the small
      * values are easy to hit and the large ones still reachable.
      */
+    /** A setting with - / + buttons: a tap is one step, holding keeps stepping (faster the longer), and every step is applied at once. */
     LinearLayout stepper(String title, String sub, int val, int min, int max, int step, String unit, IntConsumer cb) {
         LinearLayout box = col();
         box.setBackground(rr(CARD, 18));
-        box.setPadding(dp(16), dp(14), dp(16), dp(10));
+        box.setPadding(dp(16), dp(12), dp(12), dp(12));
         LinearLayout top = hrow();
         LinearLayout t = col();
         t.addView(tv(title, 16, TXT, false));
         if (sub != null) t.addView(tv(sub, 13, SUB, false));
-        TextView value = tv(val + unit, 16, Ds.ORANGE, true);
-        value.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-        value.setMinWidth(dp(64));
         top.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
-        top.addView(value, new LinearLayout.LayoutParams(-2, -2));
-        box.addView(top);
-        final int n = Math.max(1, (max - min) / step);
-        final boolean curve = n > 150;
         final int[] cur = {val};
-        android.widget.SeekBar sb = new android.widget.SeekBar(this);
-        sb.setMax(curve ? 1000 : n);
-        sb.setProgress(curve ? (int) Math.round(1000 * Math.sqrt(Math.max(0, val - min) / (double) (max - min))) : Math.max(0, Math.min(n, (val - min) / step)));
-        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(Ds.ORANGE));
-        sb.setThumbTintList(android.content.res.ColorStateList.valueOf(Ds.ORANGE));
-        sb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ds.LINE));
-        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(android.widget.SeekBar b, int p, boolean fromUser) {
-                if (!fromUser) return;
-                double x = curve ? min + (max - min) * Math.pow(p / 1000.0, 2) : min + p * (double) step;
-                int v = (int) (Math.round((x - min) / step) * step + min);
-                cur[0] = Math.max(min, Math.min(max, v));
-                value.setText(cur[0] + unit);
-            }
-            @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
-            @Override public void onStopTrackingTouch(android.widget.SeekBar b) { cb.accept(cur[0]); }
-        });
-        box.addView(sb, lp(-1, -2, 0, 6, 0, 0));
+        final int[] held = {0};
+        TextView value = tv(val + unit, 16, Ds.ORANGE, true);
+        value.setGravity(Gravity.CENTER);
+        value.setMinWidth(dp(58));
+        int span = max - min;
+        Runnable[] mk = new Runnable[1];
+        for (int dir = -1; dir <= 1; dir += 2) {
+            final int d = dir;
+            FrameLayout btn = new FrameLayout(this);
+            btn.setBackground(rr(CARD2, 20));
+            btn.setContentDescription(d < 0 ? "Less " + title : "More " + title);
+            TextView sign = tv(d < 0 ? "\u2212" : "+", 22, TXT, true);
+            sign.setGravity(Gravity.CENTER);
+            btn.addView(sign, new FrameLayout.LayoutParams(-1, -1));
+            Runnable one = () -> {
+                held[0]++;
+                int mult = span / step > 150 ? (held[0] > 30 ? 20 : held[0] > 14 ? 6 : 1) : (held[0] > 40 ? 3 : 1);
+                int v = Math.max(min, Math.min(max, cur[0] + d * step * mult));
+                if (v == cur[0]) return;
+                cur[0] = v;
+                value.setText(v + unit);
+                cb.accept(v);
+            };
+            holdRepeat(btn, one, () -> held[0] = 0);
+            if (d < 0) { top.addView(btn, new LinearLayout.LayoutParams(dp(40), dp(40))); top.addView(value, new LinearLayout.LayoutParams(-2, -2)); }
+            else top.addView(btn, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        }
+        box.addView(top);
         return box;
     }
 

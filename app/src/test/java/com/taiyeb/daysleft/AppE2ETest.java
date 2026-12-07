@@ -67,36 +67,29 @@ public class AppE2ETest {
         assertTrue(Ui.has(Ui.dialogRoot(), "Voice speed test"));
     }
 
-    // ---------------------------------------------------------------- the sliders that replaced the - / + counters
-    @Test public void sliderValuesComeOutRightAndApplyWhenTheFingerLifts() {
+    // ---------------------------------------------------------------- the - / + buttons
+    @Test public void plusAndMinusApplyAtOnceAndStayInRange() {
         final int[] got = {-1};
-        android.widget.LinearLayout s = a.stepper("Nudge time", "Hour", 19, 0, 23, 1, ":00", v -> got[0] = v);
+        android.widget.LinearLayout s = a.stepper("Nudge time", "Hour", 22, 0, 23, 1, ":00", v -> got[0] = v);
         a.setContentView(s);
-        SeekBar sb = Ui.seekBars(s).get(0);
-        assertEquals(19, sb.getProgress());
-        assertTrue(Ui.has(s, "19:00"));
-        Ui.drag(sb, 7);
-        assertEquals(7, got[0]);
-        assertTrue("the value text follows", Ui.has(s, "7:00"));
-        Ui.drag(sb, 0);
-        assertEquals(0, got[0]);
-        Ui.drag(sb, 23);
+        assertTrue(Ui.has(s, "22:00"));
+        Ui.press(Ui.byDesc(s, "More Nudge time"));
         assertEquals(23, got[0]);
+        assertTrue("the value text follows at once", Ui.has(s, "23:00"));
+        got[0] = -1;
+        Ui.press(Ui.byDesc(s, "More Nudge time"));
+        assertEquals("the top of the range is not passed", -1, got[0]);
+        Ui.press(Ui.byDesc(s, "Less Nudge time"));
+        assertEquals(22, got[0]);
+        assertTrue(Ui.has(s, "22:00"));
     }
 
-    @Test public void aLongRangeSliderUsesACurveAndStaysOnTheStep() {
+    @Test public void aLongRangeStepsByItsStep() {
         final int[] got = {-1};
         android.widget.LinearLayout s = a.stepper("Time", "Rough estimate", 60, 5, 3000, 5, " min", v -> got[0] = v);
-        SeekBar sb = Ui.seekBars(s).get(0);
-        Ui.drag(sb, 0); assertEquals(5, got[0]);
-        Ui.drag(sb, 1000); assertEquals(3000, got[0]);
-        Ui.drag(sb, 100); assertTrue("small values are easy to reach: " + got[0], got[0] < 80 && got[0] % 5 == 0);
-        Ui.drag(sb, 500); assertTrue("the middle is not the middle of the range: " + got[0], got[0] > 600 && got[0] < 900 && got[0] % 5 == 0);
-        // a value that is set shows where it should
-        android.widget.LinearLayout s2 = a.stepper("Time", null, 600, 5, 3000, 5, " min", v -> {});
-        int p = Ui.seekBars(s2).get(0).getProgress();
-        Ui.drag(Ui.seekBars(s2).get(0), p);
-        assertTrue(Ui.has(s2, "600 min"));
+        Ui.press(Ui.byDesc(s, "More Time")); assertEquals(65, got[0]);
+        Ui.press(Ui.byDesc(s, "Less Time")); Ui.press(Ui.byDesc(s, "Less Time")); assertEquals(55, got[0]);
+        assertTrue(Ui.has(s, "55 min"));
     }
 
     // ---------------------------------------------------------------- Voice & sound cards
@@ -285,10 +278,8 @@ public class AppE2ETest {
         Dialog d = ShadowDialog.getLatestDialog();
         assertNotNull(d);
         View v = d.getWindow().getDecorView();
-        assertTrue("the time estimate is a slider now", Ui.has(v, "Time"));
-        // the time slider reaches the item when saved: 5 .. 3000 min on a curve, steps of 5
-        SeekBar sb = Ui.sliderOf(v, "Time");
-        Ui.drag(sb, 200);
+        assertTrue("the time estimate has - / + buttons", Ui.has(v, "Time"));
+        Ui.press(Ui.byDesc(v, "More Time"));
         assertTrue(Ui.texts(v).toString(), Ui.texts(v).stream().anyMatch(t -> t.endsWith(" min")));
         a.learn.pasteSheet(0, () -> {});
         a.learn.showPlanEditor(new Plan(), true);

@@ -67,6 +67,16 @@ final class Ui {
         if (x == null) throw new AssertionError("nothing to tap at " + v);
         x.performClick();
     }
+    /** A press and release on a view that reacts to touches (the - / + buttons). */
+    static void press(View v) {
+        long t = android.os.SystemClock.uptimeMillis();
+        v.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, 1, 1, 0));
+        v.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 50, android.view.MotionEvent.ACTION_UP, 1, 1, 0));
+    }
+    static View byDesc(View root, String d) {
+        for (View v : all(root)) if (v.getContentDescription() != null && d.contentEquals(v.getContentDescription())) return v;
+        throw new AssertionError("no view described " + d);
+    }
     static void tap(View root, String text) { tap(text(root, text)); }
 
     /** The slider that sits in the same card as a title `title` (the cards are title row + slider; a title may also be a choice elsewhere on the sheet). */
