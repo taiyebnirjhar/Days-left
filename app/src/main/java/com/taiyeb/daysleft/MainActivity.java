@@ -112,6 +112,36 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** A dark tile with a block zero: the mark of every empty screen. */
+    View emptyMark() {
+        FrameLayout f = new FrameLayout(this);
+        f.setBackground(rr(DARK, 26));
+        f.addView(new PixelText(this, "0", dp(5), Ds.ORANGE), new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        f.setLayoutParams(new LinearLayout.LayoutParams(dp(84), dp(84)));
+        return f;
+    }
+
+    /** Columns of small blocks: one column per day, the height is the count. The last column is today. */
+    static class BlockChart extends View {
+        int[] v = new int[0]; int color = Ds.ORANGE;
+        BlockChart(Context c) { super(c); }
+        void set(int[] values, int col) { v = values; color = col; invalidate(); }
+        @Override protected void onDraw(Canvas cv) {
+            if (v.length == 0) return;
+            int rows = 6, max = 1;
+            for (int x : v) max = Math.max(max, x);
+            rows = Math.min(rows, Math.max(max, 3));
+            float w = getWidth(), hh = getHeight(), gap = w / v.length * 0.22f;
+            float cw = (w - gap * (v.length - 1)) / v.length, ch = Math.min(cw, (hh - gap * (rows - 1)) / rows);
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            for (int i = 0; i < v.length; i++) for (int r = 0; r < rows; r++) {
+                p.setColor(r < Math.min(v[i], rows) ? (i == v.length - 1 ? color : 0xFF16161A) : Ds.LINE);
+                float l = i * (cw + gap), t = hh - (r + 1) * ch - r * gap;
+                cv.drawRoundRect(l, t, l + cw, t + ch, ch * 0.28f, ch * 0.28f, p);
+            }
+        }
+    }
+
     /** Progress as a strip of small rounded blocks (filled = done). */
     static class BlockBar extends View {
         float frac; int color;
@@ -688,7 +718,7 @@ public class MainActivity extends Activity {
                 item.addView(dot, dp2);
             }
             item.setContentDescription(names[i]);
-            item.setOnClickListener(v -> { if (tab() != idx) { Store.setNum(this, "tab", idx); renderList(); } });
+            item.setOnClickListener(v -> { if (tab() != idx) { Store.setNum(this, "tab", idx); renderList(); listBox.setAlpha(0f); listBox.setTranslationY(dp(10)); listBox.animate().alpha(1f).translationY(0).setDuration(180).start(); } });
             navBar.addView(item, lp(dp(52), dp(52), i == 0 ? 0 : 4, 0, 0, 0));
         }
         return navBar;
@@ -752,10 +782,7 @@ public class MainActivity extends Activity {
         if (l.isEmpty()) {
             LinearLayout e = col();
             e.setGravity(Gravity.CENTER_HORIZONTAL);
-            TextView em = tv("⏳", 40, TXT, false);
-            em.setGravity(Gravity.CENTER);
-            em.setBackground(rr(alpha(Ds.ORANGE, 0x22), 60));
-            e.addView(em, new LinearLayout.LayoutParams(dp(84), dp(84)));
+            e.addView(emptyMark());
             TextView t = tv("Nothing counting down yet", 22, TXT, true);
             t.setGravity(Gravity.CENTER);
             t.setPadding(0, dp(18), 0, dp(6));
@@ -797,7 +824,8 @@ public class MainActivity extends Activity {
             if (x.passed != y.passed) return x.passed ? 1 : -1;
             return Long.compare(x.rest.toMinutes(), y.rest.toMinutes());
         });
-        for (Cd d : l) listBox.addView(card(d), lp(-1, -2, 0, 0, 0, 14));
+        boolean first = true;
+        for (Cd d : l) { listBox.addView(card(d, first && !Calc.of(d, now).passed), lp(-1, -2, 0, 0, 0, 14)); first = false; }
     }
 
     void part(SpannableStringBuilder b, String num, float scale, int numCol, String unit) {
@@ -813,7 +841,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    View card(Cd c) {
+    View card(Cd c) { return card(c, false); }
+
+    View card(Cd c, boolean heroCard) {
         Calc k = Calc.of(c, LocalDateTime.now());
         int acc = k.done() ? OK : ACC[c.color % ACC.length];
         LinearLayout card = col();
@@ -858,7 +888,7 @@ public class MainActivity extends Activity {
         else if (k.days > 0) { bigNum = String.valueOf(k.days); unit = k.days == 1 ? "day" : "days"; small1 = k.hours + " hr"; small2 = k.mins + " min"; }
         else { bigNum = String.valueOf(k.hours); unit = "hr"; small1 = k.mins + " min"; }
         if (bigNum != null) {
-            hero.addView(new PixelText(this, bigNum, dp(bigNum.length() > 3 ? 5 : 7), acc));
+            hero.addView(new PixelText(this, bigNum, dp(heroCard ? (bigNum.length() > 3 ? 7 : 10) : (bigNum.length() > 3 ? 5 : 7)), acc));
             LinearLayout side = col();
             side.addView(tv(unit, 16, TXT, true));
             LinearLayout chips = hrow();

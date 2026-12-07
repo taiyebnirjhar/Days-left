@@ -106,7 +106,7 @@ public class ShellE2ETest {
         Plan p = new Plan(); p.id = 1; p.name = "Summer reading"; p.emoji = "📚"; p.start = today - 20; p.deadline = today + 40; p.color = 0;
         Learn.savePlans(a, java.util.Collections.singletonList(p));
         java.util.List<Item> its = new java.util.ArrayList<>();
-        for (int i = 0; i < 5; i++) { Item it = new Item(); it.id = i + 1; it.planId = 1; it.title = "Book " + (i + 1); it.mins = 360; it.done = i < 2; its.add(it); }
+        for (int i = 0; i < 5; i++) { Item it = new Item(); it.id = i + 1; it.planId = 1; it.title = "Book " + (i + 1); it.mins = 360; it.done = i < 3; it.doneAt = System.currentTimeMillis() - i * 26L * 3600 * 1000; its.add(it); }
         Learn.saveItems(a, its);
         for (int i = 0; i < 4; i++) {
             Store.setNum(a, "tab", i);

@@ -253,9 +253,10 @@ final class LearnUi {
         if (ps.isEmpty()) {
             LinearLayout e = a.col();
             e.setGravity(Gravity.CENTER_HORIZONTAL);
+            e.addView(a.emptyMark(), a.lp(a.dp(84), a.dp(84), 0, 24, 0, 0));
             TextView t = a.tv("No learning plans yet", 22, MainActivity.TXT, true);
             t.setGravity(Gravity.CENTER);
-            t.setPadding(0, a.dp(40), 0, a.dp(6));
+            t.setPadding(0, a.dp(18), 0, a.dp(6));
             e.addView(t, new LinearLayout.LayoutParams(-1, -2));
             TextView s = a.tv("Many items, one deadline. The app tells you how much to do each day.", 15, MainActivity.SUB, false);
             s.setGravity(Gravity.CENTER);
@@ -294,6 +295,52 @@ final class LearnUi {
             r.addView(statCard(st[i + 1][0], st[i + 1][1], MainActivity.TXT), a.wt(5, 0, 0, 0));
             box.addView(r, a.lp(-1, -2, 0, 0, 0, 10));
         }
+        // finished items per day, last 14 days
+        int[] perDay = new int[14];
+        long dayMs = 24L * 3600 * 1000, nowMs = System.currentTimeMillis();
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0); cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0);
+        long startToday = cal.getTimeInMillis();
+        int week = 0;
+        for (Item i : all) if (i.done && i.doneAt > 0) {
+            long back = (startToday + dayMs - 1 - i.doneAt) / dayMs;
+            if (back >= 0 && back < 14) { perDay[13 - (int) back]++; if (back < 7) week++; }
+        }
+        LinearLayout act = a.col();
+        act.setBackground(a.rr(MainActivity.CARD, 24));
+        act.setPadding(a.dp(18), a.dp(18), a.dp(18), a.dp(16));
+        act.addView(a.tv("Finished, last 14 days", 14, MainActivity.SUB, true));
+        LinearLayout big = a.hrow();
+        big.setGravity(Gravity.BOTTOM);
+        big.addView(new PixelText(a, String.valueOf(week), a.dp(6), MainActivity.TXT));
+        big.addView(a.tv(week == 1 ? "item this week" : "items this week", 14, MainActivity.SUB, false), a.lp(-2, -2, 12, 0, 0, 2));
+        act.addView(big, a.lp(-2, -2, 0, 12, 0, 14));
+        MainActivity.BlockChart ch = new MainActivity.BlockChart(a);
+        ch.set(perDay, Ds.ORANGE);
+        act.addView(ch, new LinearLayout.LayoutParams(-1, a.dp(72)));
+        box.addView(act, a.lp(-1, -2, 0, 0, 0, 10));
+
+        // next up: the three nearest countdowns
+        java.util.List<Cd> cds2 = new java.util.ArrayList<>(Store.load(a));
+        java.time.LocalDateTime nowT = java.time.LocalDateTime.now();
+        cds2.removeIf(x -> Calc.of(x, nowT).passed);
+        cds2.sort((x, y) -> Long.compare(Calc.of(x, nowT).rest.toMinutes(), Calc.of(y, nowT).rest.toMinutes()));
+        if (!cds2.isEmpty()) {
+            LinearLayout nx = a.col();
+            nx.setBackground(a.rr(MainActivity.CARD, 24));
+            nx.setPadding(a.dp(18), a.dp(16), a.dp(18), a.dp(10));
+            nx.addView(a.tv("Next up", 14, MainActivity.SUB, true));
+            for (int i = 0; i < Math.min(3, cds2.size()); i++) {
+                Cd c = cds2.get(i);
+                Calc k = Calc.of(c, nowT);
+                LinearLayout row = a.hrow();
+                row.setPadding(0, a.dp(12), 0, a.dp(4));
+                row.addView(a.tv(c.emoji + "  " + c.label, 16, MainActivity.TXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+                row.addView(a.tv(k.today ? "Today" : k.days > 0 ? k.days + "d" : k.hours + "h", 16, ACC[c.color % ACC.length], true));
+                nx.addView(row);
+            }
+            box.addView(nx, a.lp(-1, -2, 0, 0, 0, 10));
+        }
         LinearLayout hero = a.col();
         hero.setBackground(a.rr(MainActivity.CARD, 24));
         hero.setPadding(a.dp(18), a.dp(18), a.dp(18), a.dp(18));
@@ -310,10 +357,7 @@ final class LearnUi {
     void emptyLibrary(LinearLayout box) {
         LinearLayout e = a.col();
         e.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView em = a.tv("📚", 40, MainActivity.TXT, false);
-        em.setGravity(Gravity.CENTER);
-        em.setBackground(a.rr(a.alpha(ACC[3], 0x22), 60));
-        e.addView(em, new LinearLayout.LayoutParams(a.dp(84), a.dp(84)));
+        e.addView(a.emptyMark());
         TextView t = a.tv("Your library is empty", 22, MainActivity.TXT, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, a.dp(18), 0, a.dp(6));
@@ -523,14 +567,14 @@ final class LearnUi {
     View itemRow(Item it, Plan p, Runnable refresh) {
         int acc = p == null ? ACC[0] : ACC[p.color % ACC.length];
         LinearLayout r = a.hrow();
-        r.setBackground(a.rr(MainActivity.CARD, 18));
-        r.setPadding(a.dp(12), a.dp(12), a.dp(14), a.dp(12));
+        r.setBackground(a.rr(MainActivity.CARD, 24));
+        r.setPadding(a.dp(14), a.dp(14), a.dp(16), a.dp(14));
 
         FrameLayout chk = new FrameLayout(a);
         GradientDrawable g = new GradientDrawable();
-        g.setShape(GradientDrawable.OVAL);
-        if (it.done) g.setColor(MainActivity.OK);
-        else g.setStroke(a.dp(2), Ds.LINE);
+        g.setCornerRadius(a.dp(10));
+        if (it.done) g.setColor(Ds.ORANGE);
+        else g.setStroke(a.dp(2), Ds.KNOB_OFF);
         chk.setBackground(g);
         if (it.done) chk.addView(a.ico(3, MainActivity.DARK, 22), new FrameLayout.LayoutParams(a.dp(22), a.dp(22), Gravity.CENTER));
         chk.setOnClickListener(v -> { Learn.setDone(a, it.id, !it.done); refresh.run(); });
@@ -540,7 +584,7 @@ final class LearnUi {
         TextView t = a.tv(it.title, 16, it.done ? MainActivity.SUB : MainActivity.TXT, false);
         if (it.done) t.setPaintFlags(t.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
         n.addView(t);
-        String sub = Learn.EMO[it.type % 6] + " " + Learn.TYPES[it.type % 6] + " · about " + Learn.fmtMins(it.mins);
+        String sub = Learn.TYPES[it.type % 6] + " · about " + Learn.fmtMins(it.mins);
         if (it.pages > 0) sub += " · page " + (it.page + 1) + " of " + it.pages;
         else if (!it.url.isEmpty()) sub += " · " + host(it.url);
         TextView s = a.tv(sub, 12, MainActivity.SUB, false);

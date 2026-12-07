@@ -6,7 +6,7 @@ Plain Java, no androidx, all views built in code. Keep it that way. Package `com
 ## Build
 - `gradle assembleDebug --no-daemon -q` (AGP 8.10.1, compileSdk 36, minSdk 26, NDK 27.2.12479018, cmake 3.22.1, abi arm64-v8a only)
 - Set `ANDROID_HOME` first. APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 3.95 (108).
+- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 3.96 (109).
 - Dependency: `com.tom-roush:pdfbox-android:2.0.27.0`. whisper.cpp is vendored in `app/src/main/cpp/whisper` (CPU only), wrapped by `cpp/jni.cpp`.
 
 ## Features
@@ -126,6 +126,8 @@ Countdowns (status bar, notification, overlay) + Library: eye-friendly PDF reade
 - v3.94 VOICE & SOUND SHEET, NOTIFICATIONS, APP ICON (user: 'do the Voice & sound sheet and notification, also a logo icon'): studio cards - the chosen card is the dark one (white text), others light grey, no outlines; the preview bar is a dark pill with white text and an orange round play/stop button (same language as the bottom bar). Notifications: every service notification (sync, downloads, player, update, nudge, 'done') now has the orange accent (`setColor(Ds.ORANGE)`); the countdown notification keeps its own countdown colour (it identifies the countdown). Android draws notifications itself, so they cannot take the block style beyond colour and icon. App icon: orange adaptive background, a pixel-block hourglass (white top, dark falling sand; `drawable/ic_launcher_fg.xml`), `monochrome` layer for themed icons, and `drawable/ic_fg.xml` (all white) is the same shape used as the notification small icon. Rendered by `ShellE2ETest.screenshots` (SHOTS=dir). NOT verified on the phone.
 
 - v3.95 ICON SIZE (user screenshot of the home screen: the hourglass filled the whole icon, bigger than the neighbours): launcher foreground and the themed monochrome layer (`ic_launcher_fg`, `ic_launcher_mono`) are scaled to 0.8 inside the adaptive icon (the glyph then spans ~half of the visible icon like other apps); notification small icon `ic_fg` is unchanged.
+
+- v3.96 REDESIGN REST (user: 'complete the rest'): item rows in Library/plans are 24 dp cards with a rounded-square check (orange when done); empty screens share `MainActivity.emptyMark()` (dark tile with a block zero); the nearest countdown is a hero card (bigger pixel number, `card(c, true)`); tab changes fade/slide the list in; Insights adds 'Finished, last 14 days' (`BlockChart`, one column of blocks per day from `Item.doneAt`) and 'Next up' (three nearest countdowns). NOT done on purpose: reader chrome (kept as it was, user's choice), the status-bar overlay widget (text drawn over the system bar), slide-to-start (no screen in this app starts anything by sliding). NOT verified on device.
 
 ## Open problems (as of v3.17)
 1. NATIVE CRASH in `Whisper.nRun` (no_timestamps + single_segment, 12 s clip) ~1.7 s after model load on the device. Removing `audio_ctx` did not fix it. v3.17 routes `Whisper.transcribe` through `nRunSegs` instead (the path the sync used successfully). UNVERIFIED on device. Real fix needs a repro: build the JNI/whisper for x86_64 on the host, run both paths with the real model (ggml-base.en-q5_1.bin from huggingface) on a 12 s clip, use gdb/ASan.
