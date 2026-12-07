@@ -1398,7 +1398,7 @@ public class MainActivity extends Activity {
                 for (Runnable r : paints) r.run();
             });
             rowL.addView(t, wt(i % 2 == 0 ? 0 : 4, 0, i % 2 == 0 ? 4 : 0, 0));
-            if (i == total - 1 && i % 2 == 0) rowL.addView(new View(this), wt(4, 0, 0, 0));
+            if (i == total - 1 && i % 2 == 0) { LinearLayout.LayoutParams sp = wt(4, 0, 0, 0); sp.height = 1; rowL.addView(new View(this), sp); }
         }
         b.addView(grid, lp(-1, -2, 0, 0, 0, 12));
         b.addView(tuneRow("Sound volume", 0, 100, () -> Ambient.master(this), v -> v + "%", v -> { Ambient.setMaster(this, v); Ambient.previewing = true; Ambient.update(this); }, new java.util.ArrayList<>()), lp(-1, -2, 0, 0, 0, 12));

@@ -418,7 +418,7 @@ final class LearnUi {
         a.root.removeAllViews();
         LinearLayout page = a.col();
         LinearLayout bar = (LinearLayout) a.topBar(p == null ? "Inbox" : p.emoji + " " + p.name);
-        bar.addView(new View(a), a.wt(0, 0, 0, 0));
+        bar.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1f));   // a spacer: a wrap-content View would take the whole screen height
         if (p != null) {
             TextView edit = a.tv("Edit", 14, Ds.ORANGE, true);
             edit.setPadding(a.dp(14), a.dp(9), a.dp(14), a.dp(9));

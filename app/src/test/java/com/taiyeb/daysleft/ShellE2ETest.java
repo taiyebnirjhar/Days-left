@@ -47,6 +47,20 @@ public class ShellE2ETest {
         assertTrue(Ui.has(a.getWindow().getDecorView(), "No learning plans yet"));
     }
 
+    @Test public void planScreenKeepsItsHeaderAtTheTop() {
+        long today = java.time.LocalDate.now().toEpochDay();
+        Plan ep = new Plan(); ep.id = 2; ep.name = "test"; ep.start = today; ep.deadline = today + 30;
+        Learn.savePlans(a, java.util.Collections.singletonList(ep));
+        a.learn.showPlan(2);
+        View v = a.getWindow().getDecorView();
+        v.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, 1080, 2340);
+        View title = Ui.text(v, "📚 test");
+        int[] loc = new int[2];
+        title.getLocationInWindow(loc);
+        assertTrue("the plan header sits at the top, was at y=" + loc[1], loc[1] < 300);
+    }
+
     @Test public void settingsOpensFromTheOrangePill() {
         View s = a.getWindow().getDecorView();
         for (View v : Ui.all(s)) if (v instanceof android.widget.LinearLayout && v.hasOnClickListeners()
@@ -58,6 +72,14 @@ public class ShellE2ETest {
             return;
         }
         throw new AssertionError("no orange pill");
+    }
+
+    static void dump(View v, int d) {
+        if (d > 5) return;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < d; i++) sb.append("  ");
+        System.out.println("DUMP " + sb + v.getClass().getSimpleName() + " " + v.getLeft() + "," + v.getTop() + " " + v.getWidth() + "x" + v.getHeight());
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) dump(((ViewGroup) v).getChildAt(i), d + 1);
     }
 
     static void shot(MainActivity a, String name) throws Exception {
@@ -91,6 +113,9 @@ public class ShellE2ETest {
             a.renderList();
             shot(a, "tab" + i);
         }
+        Plan ep = new Plan(); ep.id = 2; ep.name = "test"; ep.start = today; ep.deadline = today + 30; ep.color = 1;
+        java.util.List<Plan> pl = new java.util.ArrayList<>(Learn.plans(a)); pl.add(ep); Learn.savePlans(a, pl);
+        a.learn.showPlan(2); shot(a, "plan_empty");
         a.showSettings(); shot(a, "settings");
         a.showEditor(Store.load(a).get(0), false); shot(a, "editor");
         a.showTemplates(); shot(a, "templates");
