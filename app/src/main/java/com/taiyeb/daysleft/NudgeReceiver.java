@@ -47,7 +47,7 @@ public class NudgeReceiver extends BroadcastReceiver {
         PendingIntent pi = PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent done = PendingIntent.getBroadcast(c, 3, new Intent(c, NudgeReceiver.class).setAction(A_DONE).putExtra("id", it.id),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder b = new Notification.Builder(c, CH)
+        Notification.Builder b = new Notification.Builder(c, CH).setColor(Ds.ORANGE)
                 .setSmallIcon(R.drawable.ic_fg)
                 .setContentTitle("Up next: " + Learn.EMO[it.type % 6] + " " + it.title)
                 .setContentText(where + " · about " + Learn.fmtMins(it.mins) + (it.url.isEmpty() ? "" : " · tap to open"))

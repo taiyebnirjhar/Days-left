@@ -136,7 +136,7 @@ public class DownloadService extends Service {
         if (paused.isEmpty()) return;
         PendingIntent res = PendingIntent.getService(this, 4, new Intent(this, DownloadService.class).setAction("resume"), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent can = PendingIntent.getService(this, 5, new Intent(this, DownloadService.class).setAction("cancelpaused"), PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new Notification.Builder(this, "downloads").setSmallIcon(R.drawable.ic_fg).setContentTitle("Download paused")
+        Notification n = new Notification.Builder(this, "downloads").setColor(Ds.ORANGE).setSmallIcon(R.drawable.ic_fg).setContentTitle("Download paused")
                 .setContentText("What was fetched is kept. Resume to carry on").setOngoing(false)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
                 .addAction(new Notification.Action.Builder(null, "Resume", res).build())
@@ -147,7 +147,7 @@ public class DownloadService extends Service {
     private Notification note() {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, DownloadService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, "downloads")
+        return new Notification.Builder(this, "downloads").setColor(Ds.ORANGE)
                 .setSmallIcon(R.drawable.ic_fg)
                 .setContentTitle(title.isEmpty() ? "Getting ready…" : title)
                 .setContentText(text)
@@ -161,7 +161,7 @@ public class DownloadService extends Service {
     }
 
     private void finishNote(String t, String x) {
-        Notification n = new Notification.Builder(this, "downloads").setSmallIcon(R.drawable.ic_fg).setContentTitle(t).setContentText(x)
+        Notification n = new Notification.Builder(this, "downloads").setColor(Ds.ORANGE).setSmallIcon(R.drawable.ic_fg).setContentTitle(t).setContentText(x)
                 .setAutoCancel(true).setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build();
         nm.notify(7301, n);
     }

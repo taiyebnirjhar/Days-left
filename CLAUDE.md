@@ -6,7 +6,7 @@ Plain Java, no androidx, all views built in code. Keep it that way. Package `com
 ## Build
 - `gradle assembleDebug --no-daemon -q` (AGP 8.10.1, compileSdk 36, minSdk 26, NDK 27.2.12479018, cmake 3.22.1, abi arm64-v8a only)
 - Set `ANDROID_HOME` first. APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 3.93 (106).
+- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 3.94 (107).
 - Dependency: `com.tom-roush:pdfbox-android:2.0.27.0`. whisper.cpp is vendored in `app/src/main/cpp/whisper` (CPU only), wrapped by `cpp/jni.cpp`.
 
 ## Features
@@ -122,6 +122,8 @@ Countdowns (status bar, notification, overlay) + Library: eye-friendly PDF reade
 - v3.92 LAYOUT SHIFT FIX (user screenshot: the plan screen's header floated in the middle of the screen, items/summary invisible): the top bar of `showPlan` had a spacer `new View(a)` with WRAP_CONTENT height; a plain View takes all the height it is offered, so the bar grew to the full screen height and centred its content (found by dumping the layout in a Robolectric test). Spacer is now 1 px tall with weight 1; same fix in the speed-test grid. Test `ShellE2ETest.planScreenKeepsItsHeaderAtTheTop`. Lesson: never use a bare `new View()` with wrap_content as a spacer.
 
 - v3.93 - / + BUTTONS BACK (user, Settings > status bar text: 'use plus minus buttons instead of the slider, it is not reactive in real time'): `MainActivity.stepper()` (same signature) now has round - and + buttons around the value instead of a SeekBar (the v3.81 slider only applied when the finger lifted). Every step is applied at once (value text + callback), holding repeats faster the longer (via `holdRepeat`; ranges over 150 steps also take bigger steps after a while). Other sliders (brightness, sound volume, voice tuning) stay sliders. Tests: `plusAndMinusApplyAtOnceAndStayInRange`, `aLongRangeStepsByItsStep`. NOT verified on device.
+
+- v3.94 VOICE & SOUND SHEET, NOTIFICATIONS, APP ICON (user: 'do the Voice & sound sheet and notification, also a logo icon'): studio cards - the chosen card is the dark one (white text), others light grey, no outlines; the preview bar is a dark pill with white text and an orange round play/stop button (same language as the bottom bar). Notifications: every service notification (sync, downloads, player, update, nudge, 'done') now has the orange accent (`setColor(Ds.ORANGE)`); the countdown notification keeps its own countdown colour (it identifies the countdown). Android draws notifications itself, so they cannot take the block style beyond colour and icon. App icon: orange adaptive background, a pixel-block hourglass (white top, dark falling sand; `drawable/ic_launcher_fg.xml`), `monochrome` layer for themed icons, and `drawable/ic_fg.xml` (all white) is the same shape used as the notification small icon. Rendered by `ShellE2ETest.screenshots` (SHOTS=dir). NOT verified on the phone.
 
 ## Open problems (as of v3.17)
 1. NATIVE CRASH in `Whisper.nRun` (no_timestamps + single_segment, 12 s clip) ~1.7 s after model load on the device. Removing `audio_ctx` did not fix it. v3.17 routes `Whisper.transcribe` through `nRunSegs` instead (the path the sync used successfully). UNVERIFIED on device. Real fix needs a repro: build the JNI/whisper for x86_64 on the host, run both paths with the real model (ggml-base.en-q5_1.bin from huggingface) on a 12 s clip, use gdb/ASan.

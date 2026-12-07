@@ -1261,12 +1261,10 @@ public class MainActivity extends Activity {
         android.text.SpannableString sp = new android.text.SpannableString(title + "\n" + sub);
         sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, title.length(), 0);
         sp.setSpan(new android.text.style.RelativeSizeSpan(1.15f), 0, title.length(), 0);
-        sp.setSpan(new android.text.style.ForegroundColorSpan(on ? Ds.ORANGE : TXT), 0, title.length(), 0);
-        sp.setSpan(new android.text.style.ForegroundColorSpan(SUB), title.length(), sp.length(), 0);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(on ? 0xFFFFFFFF : TXT), 0, title.length(), 0);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(on ? 0xFFC9C9D2 : SUB), title.length(), sp.length(), 0);
         t.setText(sp);
-        GradientDrawable g = rr(on ? alpha(Ds.ORANGE, 0x26) : CARD2, 18);
-        g.setStroke(dp(on ? 2 : 1), on ? Ds.ORANGE : alpha(SUB, 0x30));
-        t.setBackground(g);
+        t.setBackground(rr(on ? DARK : CARD2, 20));   // the chosen card is the dark one, like the selected place in the bottom bar
     }
 
     void showStudio() {
@@ -1282,11 +1280,12 @@ public class MainActivity extends Activity {
         // ---- the preview bar (bottom of the sheet): what is playing, one button to stop / play
         final TextView barText = tv("", 13, TXT, true);
         final FrameLayout barBtn = new FrameLayout(this);
-        barBtn.setBackground(rr(CARD, 22));
+        barBtn.setBackground(rr(Ds.ORANGE, 22));
         final LinearLayout bar = hrow();
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(14), dp(8), dp(10), dp(8));
-        bar.setBackground(rr(CARD2, 22));
+        bar.setPadding(dp(18), dp(8), dp(8), dp(8));
+        bar.setBackground(rr(DARK, 30));
+        barText.setTextColor(0xFFFFFFFF);
         bar.addView(barText, new LinearLayout.LayoutParams(0, -2, 1f));
         bar.addView(barBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
 
@@ -1421,11 +1420,11 @@ public class MainActivity extends Activity {
             String ss = !Ambient.configured(this) ? "no sound" : one >= 0 ? Ambient.name(one) : "mixed sounds";
             barText.setText(("loading".equals(hearing[0]) ? "Preparing… " : going ? "Hearing: " : "Tap play to hear: ") + vs + " + " + ss);
             barBtn.removeAllViews();
-            barBtn.addView(ico(going ? 5 : 4, Ds.ORANGE, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+            barBtn.addView(ico(going ? 5 : 4, DARK, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
             if ("loading".equals(hearing[0])) {
                 android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
                 pb.setIndeterminate(true);
-                pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ds.ORANGE));
+                pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(DARK));
                 barBtn.addView(pb, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER));
             }
         };

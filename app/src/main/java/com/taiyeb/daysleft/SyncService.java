@@ -172,7 +172,7 @@ public class SyncService extends Service {
     private Notification note(String text, int pct, boolean indeterminate) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, SyncService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, "sync")
+        return new Notification.Builder(this, "sync").setColor(Ds.ORANGE)
                 .setSmallIcon(R.drawable.ic_fg)
                 .setContentTitle("Syncing audiobook with the book")
                 .setContentText(text)
@@ -185,7 +185,7 @@ public class SyncService extends Service {
     }
 
     private void finishNote(String title, String text) {
-        Notification n = new Notification.Builder(this, "sync").setSmallIcon(R.drawable.ic_fg).setContentTitle(title).setContentText(text)
+        Notification n = new Notification.Builder(this, "sync").setColor(Ds.ORANGE).setSmallIcon(R.drawable.ic_fg).setContentTitle(title).setContentText(text)
                 .setAutoCancel(true).setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build();
         nm.notify(7101, n);
     }

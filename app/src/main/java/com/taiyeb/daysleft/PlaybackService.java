@@ -64,7 +64,7 @@ public class PlaybackService extends Service {
         // startForegroundService() needs startForeground() every time, even if we believe we are already foreground (that flag can
         // be stale after a stop): a missed call is a crash a few seconds later.
         try {
-            Notification n = cur != null ? cur : new Notification.Builder(this, "play").setSmallIcon(R.drawable.ic_fg).setContentTitle(Player.title).build();
+            Notification n = cur != null ? cur : new Notification.Builder(this, "play").setColor(Ds.ORANGE).setSmallIcon(R.drawable.ic_fg).setContentTitle(Player.title).build();
             if (Build.VERSION.SDK_INT >= 29) startForeground(7200, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(7200, n);
             fg = true;
         } catch (Exception e) {
@@ -116,7 +116,7 @@ public class PlaybackService extends Service {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent content = PendingIntent.getActivity(this, 5, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         String sub = it != null && it.pages > 0 ? "Page " + (it.page + 1) + " of " + it.pages + " · tap to open" : "Tap to open";
-        Notification.Builder b = new Notification.Builder(this, "play")
+        Notification.Builder b = new Notification.Builder(this, "play").setColor(Ds.ORANGE)
                 .setSmallIcon(R.drawable.ic_fg)
                 .setContentTitle(it != null ? it.title : Player.title)
                 .setContentText(sub)

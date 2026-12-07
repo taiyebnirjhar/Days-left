@@ -119,6 +119,20 @@ public class ShellE2ETest {
         a.showSettings(); shot(a, "settings");
         a.showEditor(Store.load(a).get(0), false); shot(a, "editor");
         a.showTemplates(); shot(a, "templates");
-        a.showStudio(); shot(a, "studio");
+        a.showStudio();
+        View dv = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+        dv.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.AT_MOST));
+        dv.layout(0, 0, dv.getMeasuredWidth(), dv.getMeasuredHeight());
+        if (System.getenv("SHOTS") != null) {
+            Bitmap sb = Bitmap.createBitmap(dv.getMeasuredWidth(), dv.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+            dv.draw(new Canvas(sb));
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(System.getenv("SHOTS") + "/studio.png")) { sb.compress(Bitmap.CompressFormat.PNG, 100, o); }
+            Bitmap ib = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888);
+            Canvas ic = new Canvas(ib);
+            ic.drawColor(0xFFFF6A1F);
+            android.graphics.drawable.Drawable fg = a.getDrawable(R.drawable.ic_launcher_fg);
+            fg.setBounds(0, 0, 432, 432); fg.draw(ic);
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(System.getenv("SHOTS") + "/icon.png")) { ib.compress(Bitmap.CompressFormat.PNG, 100, o); }
+        }
     }
 }
