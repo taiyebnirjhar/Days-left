@@ -112,6 +112,26 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Progress as a strip of small rounded blocks (filled = done). */
+    static class BlockBar extends View {
+        float frac; int color;
+        BlockBar(Context c) { super(c); }
+        void set(float f, int col) { frac = f; color = col; invalidate(); }
+        @Override protected void onDraw(Canvas cv) {
+            float w = getWidth(), hh = getHeight();
+            int n = 30;
+            float gap = hh * 0.35f, cw = (w - gap * (n - 1)) / n;
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            int on = Math.round(Math.max(0f, Math.min(1f, frac)) * n);
+            if (frac > 0 && on == 0) on = 1;
+            for (int i = 0; i < n; i++) {
+                p.setColor(i < on ? color : Ds.LINE);
+                float l = i * (cw + gap);
+                cv.drawRoundRect(l, 0, l + cw, hh, cw * 0.3f, cw * 0.3f, p);
+            }
+        }
+    }
+
     static class Bar extends View {
         float frac; int color;
         Bar(Context c) { super(c); }
@@ -793,15 +813,13 @@ public class MainActivity extends Activity {
         Calc k = Calc.of(c, LocalDateTime.now());
         int acc = k.done() ? OK : ACC[c.color % ACC.length];
         LinearLayout card = col();
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{alpha(acc, 0x38), CARD, CARD});
-        bg.setCornerRadius(dp(26));
-        card.setBackground(bg);
+        card.setBackground(rr(CARD, 26));
         card.setPadding(dp(18), dp(18), dp(18), dp(18));
 
         LinearLayout top = hrow();
         TextView em = tv(c.emoji, 22, TXT, false);
         em.setGravity(Gravity.CENTER);
-        em.setBackground(rr(alpha(acc, 0x33), 24));
+        em.setBackground(rr(CARD2, 24));
         top.addView(em, new LinearLayout.LayoutParams(dp(48), dp(48)));
         LinearLayout names = col();
         TextView nm = tv(c.label, 17, TXT, true);
@@ -826,29 +844,35 @@ public class MainActivity extends Activity {
         top.addView(sc);
         card.addView(top);
 
-        SpannableStringBuilder b = new SpannableStringBuilder();
-        if (k.today) part(b, "🎉 Today!", 1.9f, acc, "");
-        else if (k.done()) part(b, "✓ Completed", 1.9f, OK, "");
-        else if (k.countUp()) {
-            part(b, "+" + k.sinceDays, 2.6f, acc, k.sinceDays == 1 ? "day" : "days");
-            part(b, String.valueOf(k.sinceHours), 1.7f, TXT, "hr");
-            part(b, "since", 1.0f, SUB, "");
-        } else if (k.days > 0) {
-            part(b, String.valueOf(k.days), 2.6f, acc, k.days == 1 ? "day" : "days");
-            part(b, String.valueOf(k.hours), 1.7f, TXT, "hr");
-            part(b, String.valueOf(k.mins), 1.7f, TXT, "min");
-        } else {
-            part(b, String.valueOf(k.hours), 2.6f, acc, "hr");
-            part(b, String.valueOf(k.mins), 2.0f, TXT, "min");
+        LinearLayout hero = hrow();
+        hero.setGravity(Gravity.BOTTOM);
+        hero.setPadding(0, dp(18), 0, dp(14));
+        String bigNum = null, unit = "", small1 = null, small2 = null;
+        if (k.today) { TextView t = tv("Today!", 30, acc, true); hero.addView(t); }
+        else if (k.done()) { TextView t = tv("Completed", 26, OK, true); hero.addView(t); }
+        else if (k.countUp()) { bigNum = "+" + k.sinceDays; unit = k.sinceDays == 1 ? "day" : "days"; small1 = k.sinceHours + " hr"; small2 = "since"; }
+        else if (k.days > 0) { bigNum = String.valueOf(k.days); unit = k.days == 1 ? "day" : "days"; small1 = k.hours + " hr"; small2 = k.mins + " min"; }
+        else { bigNum = String.valueOf(k.hours); unit = "hr"; small1 = k.mins + " min"; }
+        if (bigNum != null) {
+            hero.addView(new PixelText(this, bigNum, dp(bigNum.length() > 3 ? 5 : 7), acc));
+            LinearLayout side = col();
+            side.addView(tv(unit, 16, TXT, true));
+            LinearLayout chips = hrow();
+            for (String sm : new String[]{small1, small2}) {
+                if (sm == null) continue;
+                TextView ch = tv(sm, 12, SUB, true);
+                ch.setBackground(rr(CARD2, 10));
+                ch.setPadding(dp(8), dp(3), dp(8), dp(3));
+                chips.addView(ch, lp(-2, -2, 0, 0, 6, 0));
+            }
+            side.addView(chips, lp(-2, -2, 0, 6, 0, 0));
+            hero.addView(side, lp(-2, -2, 14, 0, 0, 2));
         }
-        TextView big = tv("", 15, TXT, false);
-        big.setText(b);
-        big.setPadding(0, dp(16), 0, dp(12));
-        card.addView(big);
+        card.addView(hero);
 
-        Bar bar = new Bar(this);
+        BlockBar bar = new BlockBar(this);
         bar.set((float) k.frac, acc);
-        card.addView(bar, new LinearLayout.LayoutParams(-1, dp(8)));
+        card.addView(bar, new LinearLayout.LayoutParams(-1, dp(12)));
         String foot;
         if (k.today) foot = "It's here. Make it count!";
         else if (k.done()) foot = "Finished " + k.agoText();

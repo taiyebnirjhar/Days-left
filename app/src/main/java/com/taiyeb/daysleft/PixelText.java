@@ -8,7 +8,7 @@ import android.view.View;
 
 /** Text drawn as a grid of small rounded blocks (own 5x7 font, no font file). Used for the big numbers and the wordmark. */
 public class PixelText extends View {
-    private static final String CH = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ:-.% ";
+    private static final String CH = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ:-.%+ ";
     private static final String[] G = {
             "01110,10001,10011,10101,11001,10001,01110", "00100,01100,00100,00100,00100,00100,01110",
             "01110,10001,00001,00010,00100,01000,11111", "11110,00001,00001,01110,00001,00001,11110",
@@ -30,7 +30,7 @@ public class PixelText extends View {
             "10001,10001,01010,00100,00100,00100,00100", "11111,00001,00010,00100,01000,10000,11111",
             "00000,00100,00100,00000,00100,00100,00000", "00000,00000,00000,11111,00000,00000,00000",
             "00000,00000,00000,00000,00000,01100,01100", "11001,11010,00010,00100,01000,01011,10011",
-            "00000,00000,00000,00000,00000,00000,00000"};
+            "00000,00100,00100,11111,00100,00100,00000", "00000,00000,00000,00000,00000,00000,00000"};
 
     private String text = "";
     private int color = 0xFF111111;

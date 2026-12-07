@@ -142,15 +142,13 @@ final class LearnUi {
         Learn.Pace k = Learn.pace(p, its, LocalDate.now());
         int acc = k.complete ? MainActivity.OK : ACC[p.color % ACC.length];
         LinearLayout card = a.col();
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{a.alpha(acc, 0x38), MainActivity.CARD, MainActivity.CARD});
-        bg.setCornerRadius(a.dp(26));
-        card.setBackground(bg);
+        card.setBackground(a.rr(MainActivity.CARD, 26));
         card.setPadding(a.dp(18), a.dp(18), a.dp(18), a.dp(18));
 
         LinearLayout top = a.hrow();
         TextView em = a.tv(p.emoji, 22, MainActivity.TXT, false);
         em.setGravity(Gravity.CENTER);
-        em.setBackground(a.rr(a.alpha(acc, 0x33), 24));
+        em.setBackground(a.rr(MainActivity.CARD2, 24));
         top.addView(em, new LinearLayout.LayoutParams(a.dp(48), a.dp(48)));
         LinearLayout names = a.col();
         TextView nm = a.tv(p.name, 17, MainActivity.TXT, true);
@@ -167,19 +165,19 @@ final class LearnUi {
         }
         card.addView(top);
 
-        SpannableStringBuilder b = new SpannableStringBuilder();
-        if (k.total == 0) a.part(b, "Empty", 1.9f, acc, "");
+        LinearLayout hero = a.hrow();
+        hero.setGravity(Gravity.BOTTOM);
+        hero.setPadding(0, a.dp(18), 0, a.dp(14));
+        if (k.total == 0) hero.addView(a.tv("Empty", 26, acc, true));
         else {
-            a.part(b, String.valueOf(k.done), 2.6f, acc, "of " + k.total + " done");
+            hero.addView(new PixelText(a, String.valueOf(k.done), a.dp(7), acc));
+            hero.addView(a.tv("of " + k.total + " done", 16, MainActivity.TXT, true), a.lp(-2, -2, 14, 0, 0, 2));
         }
-        TextView big = a.tv("", 15, MainActivity.TXT, false);
-        big.setText(b);
-        big.setPadding(0, a.dp(16), 0, a.dp(12));
-        card.addView(big);
+        card.addView(hero);
 
-        MainActivity.Bar bar = new MainActivity.Bar(a);
+        MainActivity.BlockBar bar = new MainActivity.BlockBar(a);
         bar.set(k.frac, acc);
-        card.addView(bar, new LinearLayout.LayoutParams(-1, a.dp(8)));
+        card.addView(bar, new LinearLayout.LayoutParams(-1, a.dp(12)));
         String foot = k.sub.isEmpty() ? k.headline : k.headline + " · " + k.sub;
         TextView ft = a.tv(foot, 12, MainActivity.SUB, false);
         ft.setPadding(0, a.dp(9), 0, 0);

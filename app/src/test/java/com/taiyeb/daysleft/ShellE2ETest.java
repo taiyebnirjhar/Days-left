@@ -73,10 +73,27 @@ public class ShellE2ETest {
     }
 
     @Test public void screenshots() throws Exception {
+        long today = java.time.LocalDate.now().toEpochDay();
+        java.util.List<Cd> cds = new java.util.ArrayList<>();
+        String[][] d = {{"Final exam", "📝", "43", "90", "0"}, {"Trip to Cox's Bazar", "✈️", "9", "30", "1"}, {"Anniversary", "💍", "212", "365", "4"}, {"Launch day", "🎯", "0", "20", "2"}};
+        for (int i = 0; i < d.length; i++) {
+            Cd c = new Cd(); c.id = i + 1; c.label = d[i][0]; c.emoji = d[i][1]; c.target = today + Long.parseLong(d[i][2]);
+            c.start = today + Long.parseLong(d[i][2]) - Long.parseLong(d[i][3]); c.color = Integer.parseInt(d[i][4]); cds.add(c);
+        }
+        Store.save(a, cds);
+        Plan p = new Plan(); p.id = 1; p.name = "Summer reading"; p.emoji = "📚"; p.start = today - 20; p.deadline = today + 40; p.color = 0;
+        Learn.savePlans(a, java.util.Collections.singletonList(p));
+        java.util.List<Item> its = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) { Item it = new Item(); it.id = i + 1; it.planId = 1; it.title = "Book " + (i + 1); it.mins = 360; it.done = i < 2; its.add(it); }
+        Learn.saveItems(a, its);
         for (int i = 0; i < 4; i++) {
             Store.setNum(a, "tab", i);
             a.renderList();
             shot(a, "tab" + i);
         }
+        a.showSettings(); shot(a, "settings");
+        a.showEditor(Store.load(a).get(0), false); shot(a, "editor");
+        a.showTemplates(); shot(a, "templates");
+        a.showStudio(); shot(a, "studio");
     }
 }
