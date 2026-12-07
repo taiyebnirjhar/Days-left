@@ -20,7 +20,9 @@ import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 
 public class MainActivity extends Activity {
-    static final int BG = Ds.BG, CARD = Ds.CARD, CARD2 = Ds.CARD2, TXT = Ds.TXT, SUB = Ds.SUB, OK = Ds.OK, DARK = Ds.INK;
+    static int BG = Ds.BG, CARD = Ds.CARD, CARD2 = Ds.CARD2, TXT = Ds.TXT, SUB = Ds.SUB, OK = Ds.OK;
+    static final int DARK = Ds.INK;   // text on orange
+    static void refreshTokens() { BG = Ds.BG; CARD = Ds.CARD; CARD2 = Ds.CARD2; TXT = Ds.TXT; SUB = Ds.SUB; OK = Ds.OK; }
     static final int[] ACC = CountdownService.ACC;
     static final String[] EMOJI = {"🎯", "📝", "🎂", "💞", "✈️", "💍", "⏳", "🏠", "💼", "🎓", "🏆", "🌙"};
 
@@ -115,7 +117,7 @@ public class MainActivity extends Activity {
     /** A dark tile with a block zero: the mark of every empty screen. */
     View emptyMark() {
         FrameLayout f = new FrameLayout(this);
-        f.setBackground(rr(DARK, 26));
+        f.setBackground(rr(Ds.PILL, 26));
         f.addView(new PixelText(this, "0", dp(5), Ds.ORANGE), new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         f.setLayoutParams(new LinearLayout.LayoutParams(dp(84), dp(84)));
         return f;
@@ -135,7 +137,7 @@ public class MainActivity extends Activity {
             float cw = (w - gap * (v.length - 1)) / v.length, ch = Math.min(cw, (hh - gap * (rows - 1)) / rows);
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             for (int i = 0; i < v.length; i++) for (int r = 0; r < rows; r++) {
-                p.setColor(r < Math.min(v[i], rows) ? (i == v.length - 1 ? color : 0xFF16161A) : Ds.LINE);
+                p.setColor(r < Math.min(v[i], rows) ? (i == v.length - 1 ? color : Ds.TXT) : Ds.LINE);
                 float l = i * (cw + gap), t = hh - (r + 1) * ch - r * gap;
                 cv.drawRoundRect(l, t, l + cw, t + ch, ch * 0.28f, ch * 0.28f, p);
             }
@@ -524,7 +526,17 @@ public class MainActivity extends Activity {
     }
 
     // ====================== lifecycle ======================
+    /** Appearance: 0 follows the phone, 1 light, 2 dark. */
+    boolean wantDark() {
+        int th = Store.num(this, "theme", 0);
+        return th == 2 || (th == 0 && (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+    }
+
     @Override protected void onCreate(Bundle s) {
+        boolean dk = wantDark();
+        Ds.apply(dk);
+        refreshTokens();
+        setTheme(dk ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(s);
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
@@ -546,7 +558,7 @@ public class MainActivity extends Activity {
         setContentView(root);
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             android.view.WindowInsetsController wc = getWindow().getInsetsController();
-            if (wc != null) wc.setSystemBarsAppearance(android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+            if (wc != null) wc.setSystemBarsAppearance(dk ? 0 : (android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS), android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
         }
         NaturalVoice.migrateFx(this);   // once, at the first start of a new version: before the user can touch any voice control
         learn = new LearnUi(this);
@@ -622,7 +634,6 @@ public class MainActivity extends Activity {
     }
 
     // ====================== home ======================
-    View fabView;
     TextView fabText;
     LinearLayout navBar;
     FrameLayout topHolder, navHolder;
@@ -699,8 +710,11 @@ public class MainActivity extends Activity {
     /** Floating dark pill with the four places. */
     View buildNav() {
         navBar = hrow();
-        navBar.setBackground(rr(DARK, 34));
+        navBar.setBackground(rr(Ds.PILL, 34));
         navBar.setElevation(dp(10));
+        navBar.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getHeight() / 2f); }
+        });
         navBar.setPadding(dp(8), dp(8), dp(8), dp(8));
         int[] icons = {6, 7, 8, 9};
         String[] names = {"Countdowns", "Library", "Learn", "Insights"};
@@ -708,7 +722,7 @@ public class MainActivity extends Activity {
             final int idx = i;
             boolean on = tab() == i;
             FrameLayout item = new FrameLayout(this);
-            item.setBackground(rr(on ? 0xFF35353C : 0, 26));
+            item.setBackground(rr(on ? Ds.PILL_ON : 0, 26));
             item.addView(ico(icons[i], on ? 0xFFFFFFFF : 0xFF8C8C96, 26), new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
             if ((i == 0 && dueToday() > 0 && !on) || (i == 1 && Learn.pending(this) > 0 && !on)) {
                 View dot = new View(this);
@@ -721,6 +735,15 @@ public class MainActivity extends Activity {
             item.setOnClickListener(v -> { if (tab() != idx) { Store.setNum(this, "tab", idx); renderList(); listBox.setAlpha(0f); listBox.setTranslationY(dp(10)); listBox.animate().alpha(1f).translationY(0).setDuration(180).start(); } });
             navBar.addView(item, lp(dp(52), dp(52), i == 0 ? 0 : 4, 0, 0, 0));
         }
+        FrameLayout plus = new FrameLayout(this);
+        plus.setBackground(rr(Ds.ORANGE, 26));
+        plus.addView(ico(2, DARK, 26), new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
+        plus.setContentDescription("Add");
+        plus.setOnClickListener(v -> {
+            int t = tab();
+            if (t == 1) learn.addSheet(); else if (t == 2) learn.showPlanEditor(learn.newPlan(), true); else showTemplates();
+        });
+        navBar.addView(plus, lp(dp(52), dp(52), 10, 0, 0, 0));
         return navBar;
     }
 
@@ -747,19 +770,6 @@ public class MainActivity extends Activity {
         navHolder.addView(buildNav());
         root.addView(navHolder, np);
 
-        FrameLayout fab = new FrameLayout(this);
-        fab.setBackground(rr(Ds.ORANGE, 28));
-        fab.setElevation(dp(8));
-        fab.addView(ico(2, DARK, 26), new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
-        fab.setContentDescription("Add");
-        fab.setOnClickListener(v -> {
-            int t = tab();
-            if (t == 0) showTemplates(); else if (t == 2) learn.showPlanEditor(learn.newPlan(), true); else learn.addSheet();
-        });
-        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM | Gravity.END);
-        fp.setMargins(0, 0, dp(20), dp(92));
-        root.addView(fab, fp);
-        fabView = fab;
         renderList();
         if (tour != null) { root.removeView(tour); root.addView(tour); }
     }
@@ -775,7 +785,6 @@ public class MainActivity extends Activity {
         List<Cd> l = Store.load(this);
         LocalDateTime now = LocalDateTime.now();
         int tb = tab();
-        if (fabView != null) fabView.setVisibility(tb == 3 || (tb == 0 && l.isEmpty()) ? View.GONE : View.VISIBLE);
         if (tb == 1) { learn.library(listBox); return; }
         if (tb == 2) { learn.plans(listBox); return; }
         if (tb == 3) { learn.insights(listBox); return; }
@@ -1175,6 +1184,9 @@ public class MainActivity extends Activity {
         LinearLayout c = col();
         c.setPadding(dp(20), dp(0), dp(20), dp(40));
 
+        c.addView(label("Look"));
+        c.addView(choice("Appearance", "Light, dark, or whatever your phone uses. The reader keeps its own page themes",
+                new String[]{"Phone", "Light", "Dark"}, Store.num(this, "theme", 0), i -> { Store.setNum(this, "theme", i); recreate(); }), lp(-1, -2, 0, 0, 0, 10));
         c.addView(label("Status bar"));
         LinearLayout box = col();   // everything here depends on "Show as"; rebuilt in place
         c.addView(box);
@@ -1294,7 +1306,7 @@ public class MainActivity extends Activity {
         sp.setSpan(new android.text.style.ForegroundColorSpan(on ? 0xFFFFFFFF : TXT), 0, title.length(), 0);
         sp.setSpan(new android.text.style.ForegroundColorSpan(on ? 0xFFC9C9D2 : SUB), title.length(), sp.length(), 0);
         t.setText(sp);
-        t.setBackground(rr(on ? DARK : CARD2, 20));   // the chosen card is the dark one, like the selected place in the bottom bar
+        t.setBackground(rr(on ? Ds.PILL : CARD2, 20));   // the chosen card is the dark one, like the selected place in the bottom bar
     }
 
     void showStudio() {
@@ -1314,7 +1326,7 @@ public class MainActivity extends Activity {
         final LinearLayout bar = hrow();
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(18), dp(8), dp(8), dp(8));
-        bar.setBackground(rr(DARK, 30));
+        bar.setBackground(rr(Ds.PILL, 30));
         barText.setTextColor(0xFFFFFFFF);
         bar.addView(barText, new LinearLayout.LayoutParams(0, -2, 1f));
         bar.addView(barBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));

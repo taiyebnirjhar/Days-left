@@ -61,6 +61,37 @@ public class ShellE2ETest {
         assertTrue("the plan header sits at the top, was at y=" + loc[1], loc[1] < 300);
     }
 
+    @Test public void thePlusIsInTheBarAndOpensTheRightSheet() {
+        View s = a.getWindow().getDecorView();
+        Ui.tap(byDesc(s, "Add"));
+        assertTrue("on Countdowns Add offers templates", Ui.has(a.getWindow().getDecorView(), "Exam") || org.robolectric.shadows.ShadowDialog.getLatestDialog() != null || a.screen == 1);
+        Store.setNum(a, "tab", 1); a.renderList();
+        Ui.tap(byDesc(a.getWindow().getDecorView(), "Add"));
+        assertTrue(org.robolectric.shadows.ShadowDialog.getLatestDialog() != null);
+    }
+
+    @Test public void darkModeFollowsTheSettingAndTheLightOneStaysDefault() throws Exception {
+        assertTrue("light by default", !Ds.dark);
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        Store.setNum(app, "theme", 2);
+        MainActivity d = Robolectric.buildActivity(MainActivity.class).setup().get();
+        assertTrue(Ds.dark);
+        assertEquals(Ds.BG, MainActivity.BG);
+        assertTrue("dark page is dark", (Ds.BG & 0xFF) < 0x40);
+        d.showSettings();
+        assertTrue(Ui.has(d.getWindow().getDecorView(), "Appearance"));
+        long today = java.time.LocalDate.now().toEpochDay();
+        Cd c = new Cd(); c.id = 1; c.label = "Final exam"; c.emoji = "📝"; c.target = today + 40; c.start = today - 20;
+        Store.save(d, java.util.Collections.singletonList(c));
+        d.showHome();
+        for (int i = 0; i < 4; i++) { Store.setNum(d, "tab", i); d.renderList(); shot(d, "dark" + i); }
+        d.showSettings(); shot(d, "dark_settings");
+        d.showStudio();
+        Store.setNum(app, "theme", 1);
+        MainActivity l = Robolectric.buildActivity(MainActivity.class).setup().get();
+        assertTrue("light again", !Ds.dark);
+    }
+
     @Test public void settingsOpensFromTheOrangePill() {
         View s = a.getWindow().getDecorView();
         for (View v : Ui.all(s)) if (v instanceof android.widget.LinearLayout && v.hasOnClickListeners()
