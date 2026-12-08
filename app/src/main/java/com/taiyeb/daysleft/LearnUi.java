@@ -380,15 +380,14 @@ final class LearnUi {
     }
 
     // ====================== add sheet ======================
-    void addSheet() {
-        LinearLayout box = a.col();
-        Dialog[] d = new Dialog[1];
-        box.addView(actionRow("📖", "Read a book", "Open a PDF, add its audiobook link", () -> { d[0].dismiss(); newBook(); }, false));
-        box.addView(actionRow("📚", "Learning plan", "Many items with one deadline", () -> { d[0].dismiss(); showPlanEditor(newPlan(), true); }, false));
+    void addSheet() { a.showAdd(1, false); }
+
+    void addRows(LinearLayout box, Dialog[] d, boolean planFirst) {
+        View book = actionRow("📖", "Read a book", "Open a PDF, add its audiobook link", () -> { d[0].dismiss(); newBook(); }, false);
+        View plan = actionRow("📚", "Learning plan", "Many items with one deadline", () -> { d[0].dismiss(); showPlanEditor(newPlan(), true); }, false);
+        if (planFirst) { box.addView(plan); box.addView(book); } else { box.addView(book); box.addView(plan); }
         box.addView(actionRow("📥", "Save for later", "A link or title to get to soon", () -> { d[0].dismiss(); saveOne(); }, false));
         box.addView(actionRow("📋", "Paste a list", "Many titles at once, one per line", () -> { d[0].dismiss(); pasteSheet(0, a::renderList); }, false));
-        d[0] = a.sheet("Add to library", box);
-        d[0].show();
     }
 
     /** Pick a PDF first, then confirm the title and audio link, then open the reader. */

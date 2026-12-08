@@ -741,7 +741,7 @@ public class MainActivity extends Activity {
         plus.setContentDescription("Add");
         plus.setOnClickListener(v -> {
             int t = tab();
-            if (t == 1) learn.addSheet(); else if (t == 2) learn.showPlanEditor(learn.newPlan(), true); else showTemplates();
+            showAdd(t == 1 || t == 2 ? 1 : 0, t == 2);
         });
         navBar.addView(plus, lp(dp(52), dp(52), 10, 0, 0, 0));
         return navBar;
@@ -929,7 +929,51 @@ public class MainActivity extends Activity {
     }
 
     // ====================== templates ======================
-    void showTemplates() {
+    void showTemplates() { showAdd(0, false); }
+
+    /** ONE add sheet for everything: a Countdown / Library switch, pre-selected from the screen you are on. */
+    void showAdd(int startTab, boolean planFirst) {
+        Dialog[] d = new Dialog[1];
+        int[] cur = {startTab};
+        LinearLayout body = col();
+        LinearLayout seg = hrow();
+        seg.setBackground(rr(CARD2, 18));
+        seg.setPadding(dp(4), dp(4), dp(4), dp(4));
+        TextView[] tabs = {tv("Countdown", 15, TXT, true), tv("Library", 15, TXT, true)};
+        FrameLayout holder = new FrameLayout(this);
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        holder.addView(sv);
+        Runnable[] show = new Runnable[1];
+        show[0] = () -> {
+            for (int i = 0; i < 2; i++) {
+                boolean on = i == cur[0];
+                tabs[i].setBackground(on ? rr(Ds.PILL, 14) : null);
+                tabs[i].setTextColor(on ? Color.WHITE : SUB);
+            }
+            LinearLayout box = col();
+            if (cur[0] == 0) countdownRows(box, d);
+            else learn.addRows(box, d, planFirst);
+            sv.removeAllViews();
+            sv.addView(box);
+            sv.scrollTo(0, 0);
+        };
+        for (int i = 0; i < 2; i++) {
+            final int idx = i;
+            tabs[i].setGravity(Gravity.CENTER);
+            tabs[i].setPadding(0, dp(11), 0, dp(11));
+            tabs[i].setContentDescription(i == 0 ? "Countdown tab" : "Library tab");
+            tabs[i].setOnClickListener(v -> { if (cur[0] != idx) { cur[0] = idx; show[0].run(); } });
+            seg.addView(tabs[i], wt(i == 0 ? 0 : 2, 0, i == 0 ? 2 : 0, 0));
+        }
+        body.addView(seg, lp(-1, -2, 0, 14, 0, 8));
+        body.addView(holder, new LinearLayout.LayoutParams(-1, Math.min(dp(440), (int) (getResources().getDisplayMetrics().heightPixels * 0.58f))));
+        d[0] = sheet("Add", body);
+        show[0].run();
+        d[0].show();
+    }
+
+    void countdownRows(LinearLayout box, Dialog[] d) {
         String[][] t = {
                 {"📝", "Exam", "Days until your exam"},
                 {"🎂", "Birthday", "His / her birthday, repeats every year"},
@@ -939,11 +983,6 @@ public class MainActivity extends Activity {
                 {"🎯", "Goal", "A target you're working toward"},
                 {"⏳", "Life clock", "Approximate time left in a lifetime"},
                 {"✏️", "Custom", "Start from scratch"}};
-        ScrollView sv = new ScrollView(this);
-        sv.setVerticalScrollBarEnabled(false);
-        LinearLayout box = col();
-        sv.addView(box);
-        Dialog[] d = new Dialog[1];
         for (String[] x : t) {
             LinearLayout r = hrow();
             r.setPadding(dp(6), dp(10), dp(6), dp(10));
@@ -959,10 +998,6 @@ public class MainActivity extends Activity {
             r.setOnClickListener(v -> { d[0].dismiss(); startTemplate(x[1], x[0]); });
             box.addView(r);
         }
-        LinearLayout wrap = col();
-        wrap.addView(sv, new LinearLayout.LayoutParams(-1, Math.min(dp(470), (int) (getResources().getDisplayMetrics().heightPixels * 0.62f))));
-        d[0] = sheet("New countdown", wrap);
-        d[0].show();
     }
 
     Cd preset(String label, String emoji, boolean yearly, int daysAhead) {

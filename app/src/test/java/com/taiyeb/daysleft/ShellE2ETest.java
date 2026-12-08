@@ -70,6 +70,20 @@ public class ShellE2ETest {
         assertTrue(org.robolectric.shadows.ShadowDialog.getLatestDialog() != null);
     }
 
+    @Test public void oneAddSheetPreselectsTheScreenAndSwitches() {
+        a.showAdd(0, false);
+        View v = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+        assertTrue(Ui.has(v, "Exam"));
+        assertTrue(!Ui.has(v, "Read a book"));
+        Ui.tap(Ui.byDesc(v, "Library tab"));
+        assertTrue(Ui.has(v, "Read a book") && Ui.has(v, "Paste a list"));
+        assertTrue(!Ui.has(v, "Exam"));
+        Ui.tap(Ui.byDesc(v, "Countdown tab"));
+        assertTrue(Ui.has(v, "Exam"));
+        a.showAdd(1, false);
+        assertTrue(Ui.has(org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView(), "Read a book"));
+    }
+
     @Test public void darkModeFollowsTheSettingAndTheLightOneStaysDefault() throws Exception {
         assertTrue("light by default", !Ds.dark);
         android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
@@ -149,7 +163,7 @@ public class ShellE2ETest {
         a.learn.showPlan(2); shot(a, "plan_empty");
         a.showSettings(); shot(a, "settings");
         a.showEditor(Store.load(a).get(0), false); shot(a, "editor");
-        a.showTemplates(); shot(a, "templates");
+        a.showTemplates(); shot(a, "templates"); a.showAdd(1, false); shot(a, "add_library");
         a.showStudio();
         View dv = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
         dv.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.AT_MOST));
