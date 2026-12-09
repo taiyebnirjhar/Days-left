@@ -60,11 +60,16 @@ jobs:
           echo "key in secret: $want"; echo "key in APK:    $got"
           [ "$want" = "$got" ] || { echo "::error::APK is not signed with the key from SIGNING_PASSPHRASE"; exit 1; }
       - if: steps.v.outputs.skip == 'false'
-        run: cp app/build/outputs/apk/debug/app-debug.apk Lockin-${{ steps.v.outputs.tag }}.apk
+        # DaysLeft-<tag>.apk is the name the installed builds (<= v4.1) look for in the redirect-based updater: without it they get a 404 and can never update
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Lockin-${{ steps.v.outputs.tag }}.apk
+          cp app/build/outputs/apk/debug/app-debug.apk DaysLeft-${{ steps.v.outputs.tag }}.apk
       - if: steps.v.outputs.skip == 'false'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.v.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          files: Lockin-*.apk
+          files: |
+            Lockin-*.apk
+            DaysLeft-*.apk
           generate_release_notes: true

@@ -146,7 +146,7 @@ public class Updater {
                     if (Version.compare(tag, installedVersion(c)) > 0) {
                         Info n = new Info();
                         n.version = tag.replaceFirst("^[vV]", "");
-                        n.url = "https://github.com/" + REPO + "/releases/download/" + tag + "/DaysLeft-" + tag + ".apk";
+                        n.url = "https://github.com/" + REPO + "/releases/download/" + tag + "/Lockin-" + tag + ".apk";
                         n.notes = "";
                         res = n;
                     }
