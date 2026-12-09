@@ -6,7 +6,7 @@ Plain Java, no androidx, all views built in code. Keep it that way. Package `com
 ## Build
 - `gradle assembleDebug --no-daemon -q` (AGP 8.10.1, compileSdk 36, minSdk 26, NDK 27.2.12479018, cmake 3.22.1, abi arm64-v8a only)
 - Set `ANDROID_HOME` first. APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.13 (126).
+- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.14 (127).
 - Dependency: `com.tom-roush:pdfbox-android:2.0.27.0`. whisper.cpp is vendored in `app/src/main/cpp/whisper` (CPU only), wrapped by `cpp/jni.cpp`.
 
 ## Features
@@ -162,6 +162,8 @@ Countdowns (status bar, notification, overlay) + Library: eye-friendly PDF reade
 - v4.12 A BIT SMALLER STILL (user: 'bit smaller'): `TEXT_SCALE` 0.8; nav items 38 dp with 20 dp icons; top bar 36 dp (15/17 dp icons); cards padding 13/12, emoji tile 34, pixel numbers 5 dp per block (3.5 for 4+ digits), progress 8 dp, 8 dp between cards. Site screenshots regenerated. NOT verified on the phone.
 
 - v4.13 SMALLER AGAIN (user: 'bit smaller'): `TEXT_SCALE` 0.76; nav items 35 dp with 18 dp icons; top bar 33 dp; cards padding 12/10, emoji tile 30, pixel numbers 4.5 dp (3 for 4+ digits), progress 7 dp, 7 dp between cards. This is about the floor for readable text (13 sp subtitles -> ~10 sp): going smaller needs a different layout, not a smaller scale. NOT verified on the phone.
+
+- v4.14 BETWEEN 4.12 AND 4.13 (user: 'prev was better, go to prev just slightly smaller'): `TEXT_SCALE` 0.78, nav items 36.5 dp / icons 19, top bar 34.5 dp, cards padding 12.5/11, emoji tile 32, pixel numbers 4.75 dp (3.25 for 4+ digits), progress 7.5 dp. The v4.13 size (0.76) was too small. NOT verified on the phone.
 
 ## Open problems (as of v3.17)
 1. NATIVE CRASH in `Whisper.nRun` (no_timestamps + single_segment, 12 s clip) ~1.7 s after model load on the device. Removing `audio_ctx` did not fix it. v3.17 routes `Whisper.transcribe` through `nRunSegs` instead (the path the sync used successfully). UNVERIFIED on device. Real fix needs a repro: build the JNI/whisper for x86_64 on the host, run both paths with the real model (ggml-base.en-q5_1.bin from huggingface) on a 12 s clip, use gdb/ASan.

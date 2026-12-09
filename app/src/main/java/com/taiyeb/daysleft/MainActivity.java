@@ -190,7 +190,7 @@ public class MainActivity extends Activity {
     int alpha(int c, int a) { return (c & 0x00FFFFFF) | (a << 24); }
 
     /** One knob for the size of all text built with tv(): 1 = as designed. */
-    static final float TEXT_SCALE = 0.76f;
+    static final float TEXT_SCALE = 0.78f;
 
     TextView tv(String s, float sp, int col, boolean bold) {
         TextView t = new TextView(this);
@@ -754,10 +754,10 @@ public class MainActivity extends Activity {
         LinearLayout left = hrow();
         left.setBackground(rr(CARD, 17));
         left.setPadding(dp(12), 0, dp(14), 0);
-        left.addView(ico(6, TXT, 14));
+        left.addView(ico(6, TXT, 15));
         left.addView(tv(String.valueOf(due), 15, TXT, true), lp(-2, -2, 6, 0, 0, 0));
         left.setOnClickListener(v -> { Store.setNum(this, "tab", 0); renderList(); });
-        bar.addView(left, new FrameLayout.LayoutParams(-2, dp(33), Gravity.START | Gravity.CENTER_VERTICAL));
+        bar.addView(left, new FrameLayout.LayoutParams(-2, dp(34.5f), Gravity.START | Gravity.CENTER_VERTICAL));
 
         PixelText wm = new PixelText(this, "LOCKIN", dp(3), TXT);
         bar.addView(wm, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -767,13 +767,13 @@ public class MainActivity extends Activity {
         right.setPadding(dp(5), 0, dp(14), 0);
         FrameLayout av = new FrameLayout(this);
         av.setBackground(rr(CARD, 13));
-        av.addView(ico(7, Ds.ORANGE, 15), new FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER));
-        right.addView(av, new LinearLayout.LayoutParams(dp(25), dp(25)));
+        av.addView(ico(7, Ds.ORANGE, 16), new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER));
+        right.addView(av, new LinearLayout.LayoutParams(dp(26), dp(26)));
         right.addView(tv(String.valueOf(Learn.books(this)), 15, DARK, true), lp(-2, -2, 8, 0, 0, 0));
         right.setContentDescription("Library");
         left.setContentDescription("Countdowns");
         right.setOnClickListener(v -> { Store.setNum(this, "tab", 1); renderList(); });
-        bar.addView(right, new FrameLayout.LayoutParams(-2, dp(33), Gravity.END | Gravity.CENTER_VERTICAL));
+        bar.addView(right, new FrameLayout.LayoutParams(-2, dp(34.5f), Gravity.END | Gravity.CENTER_VERTICAL));
         return bar;
     }
 
@@ -785,16 +785,16 @@ public class MainActivity extends Activity {
         navBar.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getHeight() / 2f); }
         });
-        navBar.setPadding(dp(4), dp(4), dp(4), dp(4));
+        navBar.setPadding(dp(4.5f), dp(4.5f), dp(4.5f), dp(4.5f));
         int[] icons = {6, 7, 8, 9};
         String[] names = {"Countdowns", "Library", "Learn", "Insights"};
-        navBar.setPadding(dp(4), dp(4), dp(4), dp(4));
+        navBar.setPadding(dp(4.5f), dp(4.5f), dp(4.5f), dp(4.5f));
         for (int i = 0; i < 4; i++) {
             final int idx = i;
             boolean on = tab() == i;
             FrameLayout item = new FrameLayout(this);
-            item.setBackground(rr(on ? Ds.PILL_ON : 0, 18));
-            item.addView(ico(icons[i], on ? 0xFFFFFFFF : 0xFF8C8C96, 18), new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
+            item.setBackground(rr(on ? Ds.PILL_ON : 0, 19));
+            item.addView(ico(icons[i], on ? 0xFFFFFFFF : 0xFF8C8C96, 19), new FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER));
             if ((i == 0 && dueToday() > 0 && !on) || (i == 1 && Learn.pending(this) > 0 && !on)) {
                 View dot = new View(this);
                 dot.setBackground(rr(Ds.ORANGE, 4));
@@ -804,22 +804,22 @@ public class MainActivity extends Activity {
             }
             item.setContentDescription(names[i]);
             item.setOnClickListener(v -> { if (tab() != idx) { Store.setNum(this, "tab", idx); renderList(); listBox.setAlpha(0f); listBox.setTranslationY(dp(10)); listBox.animate().alpha(1f).translationY(0).setDuration(180).start(); } });
-            navBar.addView(item, lp(dp(35), dp(35), i == 0 ? 0 : 2, 0, 0, 0));
+            navBar.addView(item, lp(dp(36.5f), dp(36.5f), i == 0 ? 0 : 2, 0, 0, 0));
         }
         FrameLayout gear = new FrameLayout(this);
-        gear.addView(ico(0, 0xFF8C8C96, 18), new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
+        gear.addView(ico(0, 0xFF8C8C96, 19), new FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER));
         gear.setContentDescription("Settings");
         gear.setOnClickListener(v -> showSettings());
-        navBar.addView(gear, lp(dp(35), dp(35), 2, 0, 0, 0));
+        navBar.addView(gear, lp(dp(36.5f), dp(36.5f), 2, 0, 0, 0));
         FrameLayout plus = new FrameLayout(this);
-        plus.setBackground(rr(Ds.ORANGE, 18));
-        plus.addView(ico(2, DARK, 18), new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
+        plus.setBackground(rr(Ds.ORANGE, 19));
+        plus.addView(ico(2, DARK, 19), new FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER));
         plus.setContentDescription("Add");
         plus.setOnClickListener(v -> {
             int t = tab();
             showAdd(t == 1 || t == 2 ? 1 : 0, t == 2);
         });
-        navBar.addView(plus, lp(dp(35), dp(35), 8, 0, 0, 0));
+        navBar.addView(plus, lp(dp(36.5f), dp(36.5f), 8, 0, 0, 0));
         return navBar;
     }
 
@@ -829,12 +829,12 @@ public class MainActivity extends Activity {
         LinearLayout page = col();
         topHolder = new FrameLayout(this);
         topHolder.addView(buildTopBar());
-        page.addView(topHolder, lp(-1, dp(33), 16, 6, 16, 4));
+        page.addView(topHolder, lp(-1, dp(34.5f), 16, 7, 16, 4));
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
         sv.setVerticalScrollBarEnabled(false);
         LinearLayout c = col();
-        c.setPadding(dp(14), dp(6), dp(14), dp(88));
+        c.setPadding(dp(15), dp(6), dp(15), dp(92));
         listBox = c;
         sv.addView(c, new ViewGroup.LayoutParams(-1, -2));
         page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -932,14 +932,14 @@ public class MainActivity extends Activity {
         Calc k = Calc.of(c, LocalDateTime.now());
         int acc = k.done() ? OK : ACC[c.color % ACC.length];
         LinearLayout card = col();
-        card.setBackground(rr(CARD, 18));
-        card.setPadding(dp(12), dp(10), dp(12), dp(10));
+        card.setBackground(rr(CARD, 19));
+        card.setPadding(dp(12.5f), dp(11), dp(12.5f), dp(11));
 
         LinearLayout top = hrow();
-        TextView em = tv(c.emoji, 15, TXT, false);
+        TextView em = tv(c.emoji, 16, TXT, false);
         em.setGravity(Gravity.CENTER);
-        em.setBackground(rr(CARD2, 15));
-        top.addView(em, new LinearLayout.LayoutParams(dp(30), dp(30)));
+        em.setBackground(rr(CARD2, 16));
+        top.addView(em, new LinearLayout.LayoutParams(dp(32), dp(32)));
         LinearLayout names = col();
         TextView nm = tv(c.label, 17, TXT, true);
         nm.setSingleLine(true);
@@ -965,7 +965,7 @@ public class MainActivity extends Activity {
 
         LinearLayout hero = hrow();
         hero.setGravity(Gravity.BOTTOM);
-        hero.setPadding(0, dp(7), 0, dp(6));
+        hero.setPadding(0, dp(8), 0, dp(7));
         String bigNum = null, unit = "", small1 = null, small2 = null;
         if (k.today) { TextView t = tv("Today!", 30, acc, true); hero.addView(t); }
         else if (k.done()) { TextView t = tv("Completed", 26, OK, true); hero.addView(t); }
@@ -973,7 +973,7 @@ public class MainActivity extends Activity {
         else if (k.days > 0) { bigNum = String.valueOf(k.days); unit = k.days == 1 ? "day" : "days"; small1 = k.hours + " hr"; small2 = k.mins + " min"; }
         else { bigNum = String.valueOf(k.hours); unit = "hr"; small1 = k.mins + " min"; }
         if (bigNum != null) {
-            hero.addView(new PixelText(this, bigNum, dp(heroCard ? (bigNum.length() > 3 ? 7 : 10) : (bigNum.length() > 3 ? 3 : 4.5f)), acc));
+            hero.addView(new PixelText(this, bigNum, dp(heroCard ? (bigNum.length() > 3 ? 7 : 10) : (bigNum.length() > 3 ? 3.25f : 4.75f)), acc));
             LinearLayout side = col();
             side.addView(tv(unit, 16, TXT, true));
             LinearLayout chips = hrow();
@@ -991,14 +991,14 @@ public class MainActivity extends Activity {
 
         BlockBar bar = new BlockBar(this);
         bar.set((float) k.frac, acc);
-        card.addView(bar, new LinearLayout.LayoutParams(-1, dp(7)));
+        card.addView(bar, new LinearLayout.LayoutParams(-1, dp(7.5f)));
         String foot;
         if (k.today) foot = "It's here. Make it count!";
         else if (k.done()) foot = "Finished " + k.agoText();
         else if (k.countUp()) foot = "Counting up since " + fmt(k.target);
         else foot = k.pctText() + " done · since " + (c.yearly ? "last time" : fmt(k.startDate));
         TextView ft = tv(foot, 12, SUB, false);
-        ft.setPadding(0, dp(5), 0, 0);
+        ft.setPadding(0, dp(5.5f), 0, 0);
         card.addView(ft);
         card.setOnClickListener(v -> showEditor(c, false));
         return card;
