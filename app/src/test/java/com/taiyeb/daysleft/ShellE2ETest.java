@@ -106,17 +106,27 @@ public class ShellE2ETest {
         assertTrue("light again", !Ds.dark);
     }
 
-    @Test public void settingsOpensFromTheOrangePill() {
-        View s = a.getWindow().getDecorView();
-        for (View v : Ui.all(s)) if (v instanceof android.widget.LinearLayout && v.hasOnClickListeners()
-                && v.getBackground() instanceof android.graphics.drawable.GradientDrawable
-                && ((android.graphics.drawable.GradientDrawable) v.getBackground()).getColor() != null
-                && ((android.graphics.drawable.GradientDrawable) v.getBackground()).getColor().getDefaultColor() == Ds.ORANGE) {
+    @Test public void settingsIsInTheNavAndTheOrangePillOpensTheLibrary() {
+        Ui.tap(Ui.byDesc(a.getWindow().getDecorView(), "Settings"));
+        assertTrue(Ui.has(a.getWindow().getDecorView(), "Voice & sound"));
+        a.showHome();
+        Store.setNum(a, "tab", 0); a.renderList();
+        for (View v : Ui.all(a.getWindow().getDecorView())) if (v instanceof android.widget.LinearLayout && v.hasOnClickListeners()
+                && "Library".contentEquals(v.getContentDescription() == null ? "" : v.getContentDescription())) {
             Ui.tap(v);
-            assertTrue(Ui.has(a.getWindow().getDecorView(), "Voice & sound"));
+            assertEquals(1, Store.num(a, "tab", 0));
             return;
         }
-        throw new AssertionError("no orange pill");
+        throw new AssertionError("no library pill");
+    }
+
+    @Test public void topCountsAreTheActiveCountdownsAndTheBooks() {
+        long today = java.time.LocalDate.now().toEpochDay();
+        Cd c = new Cd(); c.id = 1; c.label = "A"; c.emoji = "x"; c.target = today + 30; c.start = today - 5;
+        Cd p = new Cd(); p.id = 2; p.label = "B"; p.emoji = "x"; p.target = today - 10; p.start = today - 40;
+        Store.save(a, java.util.Arrays.asList(c, p));
+        assertEquals(1, a.activeCountdowns());
+        assertEquals(0, Learn.books(a));
     }
 
     static void dump(View v, int d) {

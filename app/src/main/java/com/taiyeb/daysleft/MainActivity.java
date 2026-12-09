@@ -722,6 +722,14 @@ public class MainActivity extends Activity {
     }
     LearnUi learn;
 
+    /** Countdowns that have not passed yet (what the hourglass pill counts). */
+    int activeCountdowns() {
+        int n = 0;
+        LocalDateTime now = LocalDateTime.now();
+        for (Cd d : Store.load(this)) if (!Calc.of(d, now).passed) n++;
+        return n;
+    }
+
     int dueToday() {
         int n = 0;
         LocalDateTime now = LocalDateTime.now();
@@ -739,7 +747,7 @@ public class MainActivity extends Activity {
     /** Top bar: due-today pill, pixel wordmark, orange avatar pill (Settings). */
     View buildTopBar() {
         FrameLayout bar = new FrameLayout(this);
-        int due = dueToday();
+        int due = activeCountdowns();
         LinearLayout left = hrow();
         left.setBackground(rr(CARD, 22));
         left.setPadding(dp(12), 0, dp(14), 0);
@@ -756,10 +764,12 @@ public class MainActivity extends Activity {
         right.setPadding(dp(5), 0, dp(14), 0);
         FrameLayout av = new FrameLayout(this);
         av.setBackground(rr(CARD, 17));
-        av.addView(ico(10, Ds.ORANGE, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        av.addView(ico(7, Ds.ORANGE, 22), new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
         right.addView(av, new LinearLayout.LayoutParams(dp(34), dp(34)));
-        right.addView(tv(String.valueOf(Learn.pending(this)), 15, DARK, true), lp(-2, -2, 8, 0, 0, 0));
-        right.setOnClickListener(v -> showSettings());
+        right.addView(tv(String.valueOf(Learn.books(this)), 15, DARK, true), lp(-2, -2, 8, 0, 0, 0));
+        right.setContentDescription("Library");
+        left.setContentDescription("Countdowns");
+        right.setOnClickListener(v -> { Store.setNum(this, "tab", 1); renderList(); });
         bar.addView(right, new FrameLayout.LayoutParams(-2, dp(44), Gravity.END | Gravity.CENTER_VERTICAL));
         return bar;
     }
@@ -775,32 +785,38 @@ public class MainActivity extends Activity {
         navBar.setPadding(dp(8), dp(8), dp(8), dp(8));
         int[] icons = {6, 7, 8, 9};
         String[] names = {"Countdowns", "Library", "Learn", "Insights"};
+        navBar.setPadding(dp(7), dp(7), dp(7), dp(7));
         for (int i = 0; i < 4; i++) {
             final int idx = i;
             boolean on = tab() == i;
             FrameLayout item = new FrameLayout(this);
-            item.setBackground(rr(on ? Ds.PILL_ON : 0, 26));
-            item.addView(ico(icons[i], on ? 0xFFFFFFFF : 0xFF8C8C96, 26), new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
+            item.setBackground(rr(on ? Ds.PILL_ON : 0, 23));
+            item.addView(ico(icons[i], on ? 0xFFFFFFFF : 0xFF8C8C96, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
             if ((i == 0 && dueToday() > 0 && !on) || (i == 1 && Learn.pending(this) > 0 && !on)) {
                 View dot = new View(this);
                 dot.setBackground(rr(Ds.ORANGE, 4));
                 FrameLayout.LayoutParams dp2 = new FrameLayout.LayoutParams(dp(8), dp(8), Gravity.TOP | Gravity.END);
-                dp2.setMargins(0, dp(11), dp(11), 0);
+                dp2.setMargins(0, dp(9), dp(9), 0);
                 item.addView(dot, dp2);
             }
             item.setContentDescription(names[i]);
             item.setOnClickListener(v -> { if (tab() != idx) { Store.setNum(this, "tab", idx); renderList(); listBox.setAlpha(0f); listBox.setTranslationY(dp(10)); listBox.animate().alpha(1f).translationY(0).setDuration(180).start(); } });
-            navBar.addView(item, lp(dp(52), dp(52), i == 0 ? 0 : 4, 0, 0, 0));
+            navBar.addView(item, lp(dp(46), dp(46), i == 0 ? 0 : 2, 0, 0, 0));
         }
+        FrameLayout gear = new FrameLayout(this);
+        gear.addView(ico(0, 0xFF8C8C96, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        gear.setContentDescription("Settings");
+        gear.setOnClickListener(v -> showSettings());
+        navBar.addView(gear, lp(dp(46), dp(46), 2, 0, 0, 0));
         FrameLayout plus = new FrameLayout(this);
-        plus.setBackground(rr(Ds.ORANGE, 26));
-        plus.addView(ico(2, DARK, 26), new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
+        plus.setBackground(rr(Ds.ORANGE, 23));
+        plus.addView(ico(2, DARK, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
         plus.setContentDescription("Add");
         plus.setOnClickListener(v -> {
             int t = tab();
             showAdd(t == 1 || t == 2 ? 1 : 0, t == 2);
         });
-        navBar.addView(plus, lp(dp(52), dp(52), 10, 0, 0, 0));
+        navBar.addView(plus, lp(dp(46), dp(46), 8, 0, 0, 0));
         return navBar;
     }
 

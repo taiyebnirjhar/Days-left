@@ -253,6 +253,13 @@ final class Learn {
         return best;
     }
 
+    /** Books in the library: items with a PDF/EPUB, an audio file or read-aloud (not saved links). */
+    static int books(Context c) {
+        int n = 0;
+        for (Item i : items(c)) if (!i.pdf.isEmpty() || !i.audio.isEmpty() || i.speak) n++;
+        return n;
+    }
+
     static int pending(Context c) {
         int n = 0;
         for (Item i : items(c)) if (!i.done) n++;
