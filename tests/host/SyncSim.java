@@ -40,6 +40,12 @@ public class SyncSim {
         }
     }
 
+    static boolean outro;   // audio after the last book word holds speech that is not in the book (a publisher outro)
+    static void hearOutro(double start, double len, List<String> w, List<Double> t) {
+        if (!outro) return;
+        for (double x = Math.max(start, tw[N - 1] + 1); x < start + len; x += 0.4) { w.add("w" + rnd.nextInt(8000)); t.add(x); }
+    }
+
     static int trueWordAt(double t) { int i = Arrays.binarySearch(tw, t); if (i < 0) i = -i - 1; return Math.min(i, N - 1); }
 
     static double[] accuracy(Alignment al) {
@@ -83,6 +89,7 @@ public class SyncSim {
             startCount.merge(Math.round(r.start * 10), 1, Integer::sum);
             List<String> w = new ArrayList<>(); List<Double> t = new ArrayList<>();
             hear(r.start, r.len, w, t);
+            hearOutro(r.start, r.len, w, t);
             double[] tt = new double[t.size()]; for (int i = 0; i < tt.length; i++) tt[i] = t.get(i);
             r.heard = w.size();
             p.feed(r, al.align(w.toArray(new String[0]), tt, r.lo, r.hi));
@@ -327,6 +334,29 @@ public class SyncSim {
         while (p.goalTime == -1 && step(p, al)) if (calls - c0 > 8) break;
         System.out.printf("play page 7 min ahead (outside the dense zone): %s after %d call(s)%n", p.goalTime >= 0 ? "answered, error " + String.format("%.2f s", Math.abs(p.goalTime - tw[farW])) : "NO ANSWER", calls - c0);
         if (!instant || nearErr > 1.5 || p.goalTime < 0 || Math.abs(p.goalTime - tw[farW]) > 2.5) bad++;
+
+        // ---- 4. restarting the service on a book that is linked except for an outro that is not in the book: nothing is tried twice (v4.6; the phone log
+        //         showed the same ten failed end probes at every start) ----
+        build(91, hours, callSec); total += 360; outro = true;
+        int[] ps4 = {0, N};
+        Aligner al4 = new Aligner(new BookIndex(book, ps4, new float[N * 4], new byte[N]));
+        SyncPlanner p4 = new SyncPlanner(total, 0.37 * total, N, new int[0], new double[0]); p4.dense = true;
+        calls = 0;
+        while (step(p4, al4)) if (calls > 6000) break;
+        int firstRun = calls;
+        List<int[]> pw = new ArrayList<>(); List<Double> pt = new ArrayList<>();
+        int[] wArr = new int[p4.anchors.size()]; double[] tArr = new double[wArr.length]; int k4 = 0;
+        for (Map.Entry<Double, Integer> e : p4.anchors.entrySet()) { wArr[k4] = e.getValue(); tArr[k4++] = e.getKey(); }
+        String saved = p4.settledState();
+        SyncPlanner without = new SyncPlanner(total, 0.37 * total, N, wArr, tArr); without.dense = true;
+        calls = 0; while (step(without, al4)) if (calls > 400) break;
+        int repeat = calls;
+        SyncPlanner with = new SyncPlanner(total, 0.37 * total, N, wArr, tArr); with.dense = true;
+        with.restoreSettled(saved);
+        calls = 0; while (step(with, al4)) if (calls > 400) break;
+        System.out.printf("restart after a full run (%d calls): %d calls repeated without the saved state, %d with it%n", firstRun, repeat, calls);
+        if (calls > 3 || calls * 3 > repeat || with.lost) bad++;   // a few probes at the edges of the first stretch are still allowed
+        outro = false;
 
         System.out.println(bad == 0 ? "ALL SIM RUNS OK" : bad + " SIM CHECKS BAD");
         System.exit(bad == 0 ? 0 : 1);

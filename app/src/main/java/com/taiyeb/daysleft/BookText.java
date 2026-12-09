@@ -273,7 +273,7 @@ class BookText {
         if (SyncService.liveItem == itemId) { SyncService.live = null; SyncService.liveItem = -1; }   // the in-memory copy must not bring cleared data back
         clearSamples(c, itemId);
         alignFile(c, itemId).delete();
-        Store.sp(c).edit().remove("syncDone_" + itemId).remove("syncFull_" + itemId).remove("syncPct_" + itemId).remove("syncWin_" + itemId).apply();
+        Store.sp(c).edit().remove("syncDone_" + itemId).remove("syncFull_" + itemId).remove("syncPct_" + itemId).remove("syncWin_" + itemId).remove("syncSettled_" + itemId).apply();
     }
 
     /** Moves a book text prepared under a temporary id (the sheet was still open) to the item's own id. */

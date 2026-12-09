@@ -247,6 +247,7 @@ public class SyncService extends Service {
             { int[] pw = prior.words(); double[] pt = prior.times(); for (int i = 0; i < pw.length; i++) { livePos.add(new int[]{pw[i]}); liveTime.add(pt[i]); } }
             double here = Player.pos();   // start where the user is listening: usable within one short clip
             SyncPlanner pl = new SyncPlanner(totalSec, here, bi.count(), prior.words(), prior.times());
+            pl.restoreSettled(Store.sp(this).getString("syncSettled_" + id, ""));   // gaps and book ends already tried in vain: not again at every start
             idle = winReady(this, id);   // was ready last time: stays "Synced" unless new work turns up
             final String audioUri = it.audio;
             // the control logic lives in SyncCore (pure Java, run end to end by tests/host/E2E); here are its ears and side effects
@@ -321,13 +322,13 @@ public class SyncService extends Service {
                 idleSince = 0;
                 if (nowMs - lastNote > 4000) {
                     lastNote = nowMs;
-                    Store.sp(this).edit().putInt("syncPct_" + id, pct()).apply();   // the saved number only grows too
+                    Store.sp(this).edit().putInt("syncPct_" + id, pct()).putString("syncSettled_" + id, pl.settledState()).apply();   // the saved number only grows too
                     nm.notify(7100, note(statusText(), statusPct(), false));
                 }
             }
             Dbg.i("Sync", "listened to " + (long) core.listened + " s of " + (int) pl.total + " s in " + core.probes + " probes (" + (long) (core.listened * 100 / Math.max(1, pl.total)) + "%)");
             if (!cancel && pl.lost && error.isEmpty()) error = "Lost the place in the audio. Pin a page, then start the sync again.";
-            Store.sp(this).edit().putInt("syncPct_" + id, pct()).apply();
+            Store.sp(this).edit().putInt("syncPct_" + id, pct()).putString("syncSettled_" + id, pl.settledState()).apply();
         } catch (Exception e) {
             error = String.valueOf(e.getMessage());
             Dbg.e("Sync", "failed", e);

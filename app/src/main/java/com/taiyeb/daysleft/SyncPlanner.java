@@ -389,9 +389,55 @@ final class SyncPlanner {
     }
 
     private boolean endProbed, startProbed;
+    /** The last / first anchor at the time the walk reached the end / start of the audio without finding more: while that anchor is still the last / first one, walking there again would only repeat the same failed probes (an outro or intro that is not in the book). */
+    private double edgeHiAt = -1, edgeLoAt = -1;
+
+    /** What was already tried in vain, as text, so the next run of the service (a new planner) does not repeat it: gaps given up on, silent stretches, the two ends. */
+    String settledState() {
+        StringBuilder b = new StringBuilder();
+        if (edgeHiAt >= 0) b.append('H').append(edgeHiAt).append(';');
+        if (edgeLoAt >= 0) b.append('L').append(edgeLoAt).append(';');
+        for (long k : badGaps) b.append('G').append(k).append(';');
+        int from = Math.max(0, voids.size() - 500);
+        for (int i = from; i < voids.size(); i++) b.append('V').append(voids.get(i)[0]).append(',').append(voids.get(i)[1]).append(';');
+        return b.toString();
+    }
+
+    void restoreSettled(String s) {
+        if (s == null || s.isEmpty()) return;
+        for (String part : s.split(";")) {
+            if (part.length() < 2) continue;
+            try {
+                String v = part.substring(1);
+                switch (part.charAt(0)) {
+                    case 'H': edgeHiAt = Double.parseDouble(v); break;
+                    case 'L': edgeLoAt = Double.parseDouble(v); break;
+                    case 'G': badGaps.add(Long.parseLong(v)); break;
+                    case 'V': { int c = v.indexOf(','); double[] d = {Double.parseDouble(v.substring(0, c)), Double.parseDouble(v.substring(c + 1))}; voids.add(d); restoredVoids.add(d); break; }
+                    default: break;
+                }
+            } catch (Exception ignored) { }
+        }
+    }
+
+    /** Stretches given up on in an earlier run (restored): the walkers step over them instead of probing the same place again. */
+    private final List<double[]> restoredVoids = new ArrayList<>();
+    private void skipRestoredAhead() {
+        boolean moved = true;
+        while (moved) { moved = false; for (double[] v : restoredVoids) if (fwdCursor >= v[0] && fwdCursor < v[1]) { fwdCursor = v[1]; moved = true; } }
+    }
+    private void skipRestoredBehind() {
+        boolean moved = true;
+        while (moved) { moved = false; for (double[] v : restoredVoids) if (bwdEnd > v[0] && bwdEnd <= v[1]) { bwdEnd = v[0]; moved = true; } }
+    }
+
+    private boolean edgeSettledHi() { return edgeHiAt >= 0 && !anchors.isEmpty() && fwdCursor >= anchors.lastKey() - 1 && Math.abs(anchors.lastKey() - edgeHiAt) < 0.01; }
+    private boolean edgeSettledLo() { return edgeLoAt >= 0 && !anchors.isEmpty() && bwdEnd <= anchors.firstKey() + 1 && Math.abs(anchors.firstKey() - edgeLoAt) < 0.01; }
 
     private Req forward() {
         skipMappedAhead();
+        skipRestoredAhead();
+        if (edgeSettledHi()) { fwdDone = true; return null; }
         Map.Entry<Double, Integer> ref = anchors.floorEntry(fwdCursor);
         if (ref == null) ref = anchors.firstEntry();
         if (fwdCursor >= total - 8) {
@@ -404,6 +450,7 @@ final class SyncPlanner {
                 r.why = "the end of the book";
                 return r;
             }
+            if (last != null) edgeHiAt = last.getKey();
             fwdDone = true; return null;
         }
         if (fwdCursor > startSec + reach) { fwdDone = true; return null; }
@@ -444,6 +491,8 @@ final class SyncPlanner {
 
     private Req backward() {
         skipMappedBehind();
+        skipRestoredBehind();
+        if (edgeSettledLo()) { bwdDone = true; return null; }
         Map.Entry<Double, Integer> ref = anchors.ceilingEntry(bwdEnd);
         if (ref == null) ref = anchors.lastEntry();
         if (bwdEnd <= 8) {
@@ -454,6 +503,7 @@ final class SyncPlanner {
                 r.why = "the start of the book";
                 return r;
             }
+            if (first != null) edgeLoAt = first.getKey();
             bwdDone = true; return null;
         }
         if (bwdEnd < startSec - reach) { bwdDone = true; return null; }
@@ -558,11 +608,11 @@ final class SyncPlanner {
         boolean fwd = r.kind == 1;
         if (!ok) {
             if (r.heard < 6) { if (fwd) voids.add(new double[]{r.start, r.start + r.len + 20}); else voids.add(new double[]{r.start - 20, r.start + r.len}); }
-            if (fwd) { fwdFails++; fwdCursor += 20; fwdStride = Math.max(0, fwdStride / 2); if (fwdFails >= EXT_FAILS_GIVE_UP) { fwdDone = true; lost = true; } }
+            if (fwd) { fwdFails++; fwdCursor += 20; fwdStride = Math.max(0, fwdStride / 2); if (fwdFails >= EXT_FAILS_GIVE_UP) { fwdDone = true; lost = true; if (fwdCursor > total - 900 && !anchors.isEmpty()) edgeHiAt = anchors.lastKey(); } }   // giving up in the last 15 minutes = an outro that is not in the book: remembered
             else {
                 bwdFails++; bwdEnd -= 20; bwdStride = Math.max(0, bwdStride / 2);
-                if (r.start < 40) bwdDone = true;   // the start of the audio is usually an intro that is not in the book
-                else if (bwdFails >= EXT_FAILS_GIVE_UP) { bwdDone = true; lost = anchors.size() < 3; }   // text before the first match that the book does not have (an intro) is not 'lost'
+                if (r.start < 40) { bwdDone = true; if (!anchors.isEmpty()) edgeLoAt = anchors.firstKey(); }   // the start of the audio is usually an intro that is not in the book
+                else if (bwdFails >= EXT_FAILS_GIVE_UP) { bwdDone = true; lost = anchors.size() < 3; if (bwdEnd < 900 && !anchors.isEmpty()) edgeLoAt = anchors.firstKey(); }   // text before the first match that the book does not have (an intro) is not 'lost'
             }
             return 0;
         }
