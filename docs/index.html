@@ -87,9 +87,9 @@ header{position:sticky;top:0;z-index:50;padding:12px 0;backdrop-filter:blur(14px
 /* experience */
 .exp-grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:clamp(28px,6vw,90px);align-items:center}
 .tabs{display:flex;flex-direction:column;gap:10px;margin-top:34px}
-.tab{background:var(--card);border-radius:20px;padding:18px 22px;cursor:pointer;text-align:left;border:0;font:inherit;color:inherit;transition:background .25s,color .25s,transform .25s}
+.tab{background:var(--card);border-radius:20px;padding:18px 22px;cursor:default;text-align:left;border:0;font:inherit;color:inherit;transition:background .25s,color .25s,transform .25s}
 .tab b{display:block;font-size:17px;letter-spacing:-.01em}
-.tab small{display:block;color:var(--sub);font-size:14px;max-height:0;overflow:hidden;transition:max-height .35s,margin .35s;margin-top:0}
+.tab small{display:block;color:var(--sub);font-size:14px;margin-top:6px}
 .tab.on{background:var(--ink);color:#fff;transform:translateX(6px)}
 .tab.on small{max-height:90px;margin-top:6px;color:#d6cfcd}
 .exp-phone{display:flex;justify-content:center;position:relative}
@@ -200,13 +200,13 @@ footer{padding:44px 0 60px;color:var(--sub);font-size:14px}
     <span class="eyebrow mono rv">The experience</span>
     <h2 class="rv" style="margin-top:18px;--d:.08s">Watch a book <em>like a movie.</em></h2>
     <div class="tabs rv" style="--d:.16s" id="tabs">
-      <button class="tab on"><b>The sentence you hear is underlined</b><small>The audiobook and the page move together, so your eyes always know where the voice is.</small></button>
+      <button class="tab"><b>The sentence you hear is underlined</b><small>The audiobook and the page move together, so your eyes always know where the voice is.</small></button>
       <button class="tab"><b>The page turns by itself</b><small>Keep listening, keep looking. Lockin follows the voice and turns the pages for you.</small></button>
       <button class="tab"><b>Lost? Find your place in a tap</b><small>Pins, Find my page and Play this page connect any moment of the audio to its page.</small></button>
     </div>
   </div>
   <div class="exp-phone rv" style="--d:.15s">
-    <div class="phone"><div class="screen slides" id="slides"><video class="on" id="demoV" playsinline preload="metadata" poster="video/poster.webp" aria-label="Lockin reading along with an audiobook"><source src="video/demo.webm" type="video/webm"><source src="video/demo.mp4" type="video/mp4"></video><img src="img/r_scroll.webp" alt="Scrolling mode with the marker moving across the pages"><img src="img/r_pin.webp" alt="Pins, Play page and Find page"><button class="tapplay" id="tapPlay" type="button" aria-label="Play the demo"><span class="pb"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span><span class="ph">Tap to play</span></button></div></div>
+    <div class="phone"><div class="screen slides" id="slides"><video class="on" id="demoV" playsinline preload="metadata" poster="video/poster.webp" aria-label="Lockin reading along with an audiobook"><source src="video/demo.webm" type="video/webm"><source src="video/demo.mp4" type="video/mp4"></video><button class="tapplay" id="tapPlay" type="button" aria-label="Play the demo"><span class="pb"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span><span class="ph">Tap to play</span></button></div></div>
   </div>
 </div></section>
 
@@ -288,11 +288,7 @@ var G={'0':'01110,10001,10011,10101,11001,10001,01110','1':'00100,01100,00100,00
 function pix(str,col,hgt){var out='',x=0;String(str).split('').forEach(function(ch){var g=G[ch];if(!g)return;g.split(',').forEach(function(r,y){r.split('').forEach(function(v,xx){if(v==='1')out+='<rect x="'+((x+xx)*6+.5)+'" y="'+(y*6+.5)+'" width="5" height="5" rx="1.3"/>'})});x+=6});return '<svg viewBox="0 0 '+(x*6-6+0)+' 42" height="'+hgt+'" fill="'+col+'" style="display:block">'+out+'</svg>'}
 $$('[data-pix]').forEach(function(e){e.innerHTML=pix(e.dataset.pix,'#F55313',54)});
 /* experience slider */
-var tabs=$$('.tab'),imgs=$$('#slides img,#slides video'),cur=0,T=5000,t0=Date.now(),paused=false;
-function go(i){cur=i;var tp=document.getElementById('tapPlay'),dv=document.getElementById('demoV');if(tp)tp.style.visibility=(i===0&&!window.__lockinDemo)?'visible':'hidden';if(i!==0&&dv&&!dv.paused){dv.pause();window.__lockinDemo=false;if(tp)tp.classList.remove('off')}tabs.forEach(function(t,k){t.classList.toggle('on',k===i)});imgs.forEach(function(m,k){m.classList.toggle('on',k===i)});t0=Date.now()}
-tabs.forEach(function(t,i){t.addEventListener('click',function(){go(i)})});
-$('#experience').addEventListener('pointerenter',function(){paused=true});$('#experience').addEventListener('pointerleave',function(){paused=false;t0=Date.now()});
-(function tick(){if(!paused&&!window.__lockinDemo){var p=(Date.now()-t0)/T;if(p>=1)go((cur+1)%tabs.length)}requestAnimationFrame(tick)})();
+/* the experience phone only plays the video */
 /* screens carousel */
 var car=$('#car'),step=function(){return car.firstElementChild.getBoundingClientRect().width+24};
 $('#next').onclick=function(){car.scrollBy({left:step(),behavior:'smooth'})};$('#prev').onclick=function(){car.scrollBy({left:-step(),behavior:'smooth'})};
