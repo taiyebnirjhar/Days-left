@@ -281,7 +281,7 @@ a[data-framer-name="Red"]{background-color:#4E4848!important}
 <script data-currency="৳" data-root="" src="js/local-cart.js"></script><script>(function(){var REPO="taiyebnirjhar/Days-left",FB="https://github.com/"+REPO+"/releases/latest";
 function apply(a){document.querySelectorAll("a[data-dl]").forEach(function(el){el.href=a.url;el.setAttribute("download",a.name)});
 document.querySelectorAll("*").forEach(function(){});
-document.title="Days Left "+a.ver+" — download for Android";}
+document.title="Lockin "+a.ver+" — download for Android";}
 fetch("https://api.github.com/repos/"+REPO+"/releases/latest",{headers:{Accept:"application/vnd.github+json"}}).then(function(r){return r.ok?r.json():Promise.reject()}).then(function(j){
 var x=(j.assets||[]).filter(function(a){return /\.apk$/i.test(a.name)})[0];if(!x)return;
 apply({url:x.browser_download_url,name:x.name,ver:j.tag_name||""});
