@@ -6,7 +6,7 @@ Plain Java, no androidx, all views built in code. Keep it that way. Package `com
 ## Build
 - `gradle assembleDebug --no-daemon -q` (AGP 8.10.1, compileSdk 36, minSdk 26, NDK 27.2.12479018, cmake 3.22.1, abi arm64-v8a only)
 - Set `ANDROID_HOME` first. APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.4 (117).
+- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.5 (118).
 - Dependency: `com.tom-roush:pdfbox-android:2.0.27.0`. whisper.cpp is vendored in `app/src/main/cpp/whisper` (CPU only), wrapped by `cpp/jni.cpp`.
 
 ## Features
@@ -144,6 +144,8 @@ Countdowns (status bar, notification, overlay) + Library: eye-friendly PDF reade
 - v4.3 BLOCKIT'S EXACT COLOURS (user sent two Blockit screenshots; colours sampled from the pixels): light BG #E0E0E0, CARD #FFFFFF, CARD2 #F0F0F0, LINE #CDCDCD, TXT/PILL #4E4848, SUB #8D7F7C, PILL_ON #615C59, KNOB_OFF #A4A09F, accent `Ds.ORANGE` #F55313 (launcher background and the hourglass's dark sand #4E4848 follow); dark mode got warm browns (BG #1E1B1B, CARD #2B2727, PILL #3A3535) in the same family. Landing page gallery regenerated from the new Robolectric screenshots (`ShellE2ETest.screenshots`, SHOTS=dir). NOT verified on device.
 
 - v4.4 FIRST-RUN TOUR = THE READER STORY (user: build the onboarding). `MainActivity.renderTour` (flag `toured`, existing installs do not see it again, Settings -> Replay tour) now has 5 pages: 'Become who you always wanted to be' / 'Bring a book' (PDF or EPUB + audiobook, or Read it aloud for me) / 'Never lose your place' (marker, Find my page, Play this page) / 'Set a goal, see it every time' (countdown in the status bar, with the Allow-now battery button) / 'Ready when you are': 'Add my first book' opens the Add sheet on the Library tab, 'Add a countdown instead' opens it on Countdown. Test `firstRunTourTellsTheReaderStoryAndEndsInTheAddSheet`. Not looked at on screen (no screenshot), NOT verified on device. Site: hero shelf = 16 real books (colour, title and type style of each cover, Google fonts Cinzel/Archivo Black/Playfair/Bebas Neue), covers in 'Books that build you' from Open Library by id.
+
+- v4.5 LIBRARY IS THE HOME TAB (user: 'make Library the home tab'): `MainActivity.tab()` defaults to 1 (Library) and `onCreate` sets tab 1 on a fresh start (`savedInstanceState == null`), so the app always opens on the books; a rotation/recreate keeps the tab you were on, the nav order is unchanged (Countdowns, Library, Learn, Insights). Test `theAppOpensOnTheLibrary`; `addingACountdownShowsItOnTheHomeScreen` selects tab 0 first. Site (docs/) was rebuilt as an own responsive page (v4.4 era): marquees, sliders, real reader screenshots. NOT verified on device.
 
 ## Open problems (as of v3.17)
 1. NATIVE CRASH in `Whisper.nRun` (no_timestamps + single_segment, 12 s clip) ~1.7 s after model load on the device. Removing `audio_ctx` did not fix it. v3.17 routes `Whisper.transcribe` through `nRunSegs` instead (the path the sync used successfully). UNVERIFIED on device. Real fix needs a repro: build the JNI/whisper for x86_64 on the host, run both paths with the real model (ggml-base.en-q5_1.bin from huggingface) on a 12 s clip, use gdb/ASan.

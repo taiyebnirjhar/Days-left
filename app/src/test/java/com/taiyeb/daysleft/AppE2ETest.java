@@ -272,12 +272,19 @@ public class AppE2ETest {
         assertFalse(AmbientLibrary.installed(a, 0));
     }
 
+    @Test public void theAppOpensOnTheLibrary() {
+        Store.setNum(a, "tab", 0);
+        MainActivity f = Robolectric.buildActivity(MainActivity.class).setup().get();
+        assertEquals(1, f.tab());
+    }
+
     // ---------------------------------------------------------------- the countdown list
     @Test public void addingACountdownShowsItOnTheHomeScreen() {
         List<Cd> list = new ArrayList<>();
         Cd c = new Cd(); c.id = 1; c.label = "Holiday"; c.emoji = "🏖"; long today = java.time.LocalDate.now().toEpochDay(); c.target = today + 10; c.start = today - 5;   // days since 1970
         list.add(c);
         Store.save(a, list);
+        Store.setNum(a, "tab", 0);
         a.showHome();
         assertTrue(Ui.has(screen(a), "Holiday"));
     }

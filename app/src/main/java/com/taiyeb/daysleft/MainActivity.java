@@ -538,6 +538,8 @@ public class MainActivity extends Activity {
         refreshTokens();
         setTheme(dk ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(s);
+        // Library is the home tab: a fresh start of the app opens on the books (a rotation or recreate keeps the tab you were on)
+        if (s == null) Store.setNum(this, "tab", 1);
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
         root.setOnApplyWindowInsetsListener((v, ins) -> {
@@ -665,7 +667,7 @@ public class MainActivity extends Activity {
     LinearLayout navBar;
     FrameLayout topHolder, navHolder;
 
-    int tab() { return Store.num(this, "tab", 0); }
+    int tab() { return Store.num(this, "tab", 1); }
     java.util.function.BiConsumer<String, String> pickCb;
 
     /** A book: a PDF, or an EPUB (turned into a PDF with a real text layer when it is added, see EpubToPdf). */
