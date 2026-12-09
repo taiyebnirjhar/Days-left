@@ -51,7 +51,6 @@ header{position:sticky;top:0;z-index:50;padding:12px 0;backdrop-filter:blur(14px
 .fine{font-size:13px;color:var(--sub);margin-top:14px}
 @media(max-width:900px){.hero-grid{grid-template-columns:1fr}.hero-phone{order:-1;margin:0 auto 8px}}
 /* phone */
-.demo{padding-top:10px}.demo-grid{display:grid;justify-items:center;gap:22px;text-align:center}.demo .phone{width:min(300px,76vw)}.demo video{width:100%;height:100%;object-fit:cover;display:block;background:#efe6cf}.snd{position:absolute;right:12px;top:48px;border:0;border-radius:99px;padding:9px 14px;font:600 13px/1 inherit;background:rgba(40,35,35,.82);color:#fff;cursor:pointer}
 .phone{position:relative;width:min(300px,76vw);aspect-ratio:9/19.4;background:#1d1a1a;border-radius:42px;padding:9px;box-shadow:0 40px 80px -30px rgba(40,30,30,.55),0 0 0 2px #3a3535 inset}
 .screen{position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;background:#fff}
 .screen img{width:100%;height:100%;object-fit:cover;object-position:top}
@@ -94,6 +93,11 @@ header{position:sticky;top:0;z-index:50;padding:12px 0;backdrop-filter:blur(14px
 .exp-phone{display:flex;justify-content:center;position:relative}
 .slides img{position:absolute;inset:0;opacity:0;transition:opacity .6s}
 .slides img.on{opacity:1}
+.slides video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s;background:#efe6cf}.slides video.on{opacity:1}
+.tapplay{position:absolute;left:50%;top:82%;transform:translate(-50%,-50%);z-index:3;border:0;background:none;cursor:pointer;display:grid;justify-items:center;gap:8px;font:600 13px/1 inherit;color:#fff}.tapplay .pb{width:58px;height:58px;border-radius:50%;background:var(--or);display:grid;place-items:center;box-shadow:0 0 0 0 rgba(245,83,19,.5);animation:pp 1.8s infinite}.tapplay .pb svg{margin-left:3px}.tapplay .ph{background:rgba(40,35,35,.85);padding:7px 12px;border-radius:99px}.tapplay.off{display:none}
+@keyframes pp{70%{box-shadow:0 0 0 16px rgba(245,83,19,0)}100%{box-shadow:0 0 0 0 rgba(245,83,19,0)}}
+.curious{position:absolute;left:12px;right:12px;bottom:14px;z-index:4;background:rgba(40,35,35,.94);color:#fff;border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.35;text-align:center;opacity:0;transform:translateY(8px);pointer-events:none;transition:.25s}.curious.show{opacity:1;transform:none;pointer-events:auto}.curious a{color:var(--peach,#ffb08a);font-weight:700;text-decoration:underline}
+
 @media(max-width:900px){.exp-grid{grid-template-columns:1fr}.exp-phone{order:-1}}
 /* how */
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
@@ -190,11 +194,6 @@ footer{padding:44px 0 60px;color:var(--sub);font-size:14px}
   <div class="beats" style="margin-top:18px;grid-template-columns:1fr"><div class="beat last rv"><span class="n">04 · SO I BUILT LOCKIN</span><blockquote style="max-width:30em">Now the app keeps the line for me. I get the pleasure of reading a book without the pain of it.</blockquote></div></div>
 </div></section>
 
-<section class="demo" id="demo"><div class="wrap demo-grid">
-  <div><span class="eyebrow mono rv">See it work</span><h2 class="rv" style="margin-top:18px;--d:.08s">The page follows <em>the voice.</em></h2></div>
-  <div class="phone rv" style="--d:.15s"><div class="screen"><video id="demoV" autoplay muted loop playsinline preload="metadata" poster="video/poster.webp" aria-label="Lockin reading along with an audiobook: the spoken sentence is underlined and the page follows"><source src="video/demo.webm" type="video/webm"><source src="video/demo.mp4" type="video/mp4"></video><button class="snd" id="demoSnd" type="button">Sound on</button></div></div>
-</div></section>
-
 <section id="experience"><div class="wrap exp-grid">
   <div>
     <span class="eyebrow mono rv">The experience</span>
@@ -206,7 +205,7 @@ footer{padding:44px 0 60px;color:var(--sub);font-size:14px}
     </div>
   </div>
   <div class="exp-phone rv" style="--d:.15s">
-    <div class="phone"><div class="screen slides" id="slides"><img class="on" src="img/r_mark.webp" alt="The sentence being read is underlined"><img src="img/r_scroll.webp" alt="Scrolling mode with the marker moving across the pages"><img src="img/r_pin.webp" alt="Pins, Play page and Find page"></div></div>
+    <div class="phone"><div class="screen slides" id="slides"><video class="on" id="demoV" playsinline preload="metadata" poster="video/poster.webp" aria-label="Lockin reading along with an audiobook"><source src="video/demo.webm" type="video/webm"><source src="video/demo.mp4" type="video/mp4"></video><img src="img/r_scroll.webp" alt="Scrolling mode with the marker moving across the pages"><img src="img/r_pin.webp" alt="Pins, Play page and Find page"><button class="tapplay" id="tapPlay" type="button" aria-label="Play the demo"><span class="pb"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span><span class="ph">Tap to play</span></button><div class="curious" id="curious" role="status">Hmm! Curious? Why not <a href="https://github.com/taiyebnirjhar/Days-left/releases/latest" data-dl>download the app?</a></div></div></div>
   </div>
 </div></section>
 
@@ -288,11 +287,11 @@ var G={'0':'01110,10001,10011,10101,11001,10001,01110','1':'00100,01100,00100,00
 function pix(str,col,hgt){var out='',x=0;String(str).split('').forEach(function(ch){var g=G[ch];if(!g)return;g.split(',').forEach(function(r,y){r.split('').forEach(function(v,xx){if(v==='1')out+='<rect x="'+((x+xx)*6+.5)+'" y="'+(y*6+.5)+'" width="5" height="5" rx="1.3"/>'})});x+=6});return '<svg viewBox="0 0 '+(x*6-6+0)+' 42" height="'+hgt+'" fill="'+col+'" style="display:block">'+out+'</svg>'}
 $$('[data-pix]').forEach(function(e){e.innerHTML=pix(e.dataset.pix,'#F55313',54)});
 /* experience slider */
-var tabs=$$('.tab'),imgs=$$('#slides img'),cur=0,T=5000,t0=Date.now(),paused=false;
-function go(i){cur=i;tabs.forEach(function(t,k){t.classList.toggle('on',k===i)});imgs.forEach(function(m,k){m.classList.toggle('on',k===i)});t0=Date.now()}
+var tabs=$$('.tab'),imgs=$$('#slides img,#slides video'),cur=0,T=5000,t0=Date.now(),paused=false;
+function go(i){cur=i;var tp=document.getElementById('tapPlay'),dv=document.getElementById('demoV');if(tp)tp.style.visibility=(i===0&&!window.__lockinDemo)?'visible':'hidden';if(i!==0&&dv&&!dv.paused){dv.pause();window.__lockinDemo=false;if(tp)tp.classList.remove('off')}tabs.forEach(function(t,k){t.classList.toggle('on',k===i)});imgs.forEach(function(m,k){m.classList.toggle('on',k===i)});t0=Date.now()}
 tabs.forEach(function(t,i){t.addEventListener('click',function(){go(i)})});
 $('#experience').addEventListener('pointerenter',function(){paused=true});$('#experience').addEventListener('pointerleave',function(){paused=false;t0=Date.now()});
-(function tick(){if(!paused){var p=(Date.now()-t0)/T;if(p>=1)go((cur+1)%tabs.length)}requestAnimationFrame(tick)})();
+(function tick(){if(!paused&&!window.__lockinDemo){var p=(Date.now()-t0)/T;if(p>=1)go((cur+1)%tabs.length)}requestAnimationFrame(tick)})();
 /* screens carousel */
 var car=$('#car'),step=function(){return car.firstElementChild.getBoundingClientRect().width+24};
 $('#next').onclick=function(){car.scrollBy({left:step(),behavior:'smooth'})};$('#prev').onclick=function(){car.scrollBy({left:-step(),behavior:'smooth'})};
@@ -309,7 +308,11 @@ fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{headers:{Accept:'
 }).catch(function(){});
 })();
 </script>
-<script>(function(){var v=document.getElementById('demoV'),b=document.getElementById('demoSnd');if(!v||!b)return;b.onclick=function(){v.muted=!v.muted;b.textContent=v.muted?'Sound on':'Sound off';if(!v.muted)v.play()};
-if('IntersectionObserver' in window){new IntersectionObserver(function(e){e[0].isIntersecting?v.play().catch(function(){}):v.pause()},{threshold:.25}).observe(v)}})();</script>
+<script>(function(){var v=document.getElementById('demoV'),b=document.getElementById('tapPlay'),c=document.getElementById('curious'),sc=document.getElementById('slides');if(!v||!b)return;var started=false,tm;
+function hint(){c.classList.add('show');clearTimeout(tm);tm=setTimeout(function(){c.classList.remove('show')},4200)}
+b.addEventListener('click',function(e){e.stopPropagation();started=true;b.classList.add('off');window.__lockinDemo=true;v.muted=false;v.currentTime=0;v.play().catch(function(){v.muted=true;v.play()})});
+v.addEventListener('ended',function(){window.__lockinDemo=false;started=false;b.classList.remove('off');v.currentTime=0});
+sc.addEventListener('click',function(e){if(!started||e.target.closest('a'))return;hint()});
+})();</script>
 </body>
 </html>
