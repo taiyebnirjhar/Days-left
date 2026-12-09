@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Days Left — countdowns and an audiobook reader for Android</title>
+<meta name="description" content="Days Left is a personal Android app: countdowns in your status bar, and a reader that follows your audiobook or reads the book aloud. Free, no ads, everything stays on the phone.">
+<meta name="theme-color" content="#EDEDF0">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{
+  --bg:#EDEDF0; --card:#FFFFFF; --card2:#F3F3F6; --line:#E1E1E6; --txt:#111114; --sub:#8A8A93;
+  --orange:#FF6A1F; --ink:#16161A; --pill:#16161A; --pill-on:#35353C; --ok:#2DB67C;
+  --shadow:0 1px 0 rgba(17,17,20,.04),0 12px 32px -12px rgba(17,17,20,.18);
+  --font:"Roboto",system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,"SFMono-Regular","Roboto Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D0D10; --card:#1A1A1F; --card2:#26262C; --line:#35353C; --txt:#F3F3F6; --sub:#9C9CA7;
+    --pill:#2C2C33; --pill-on:#484851; --ok:#3CCB8D; --shadow:0 1px 0 rgba(0,0,0,.4),0 12px 32px -12px rgba(0,0,0,.6);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D0D10; --card:#1A1A1F; --card2:#26262C; --line:#35353C; --txt:#F3F3F6; --sub:#9C9CA7;
+  --pill:#2C2C33; --pill-on:#484851; --ok:#3CCB8D; --shadow:0 1px 0 rgba(0,0,0,.4),0 12px 32px -12px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font-family:var(--font);font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--sub)}
+h1,h2,h3{font-weight:700;letter-spacing:-.025em;line-height:1.04}
+h2{font-size:clamp(34px,5vw,56px)}
+.sub{color:var(--sub);max-width:46ch}
+.btn{display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 24px;border-radius:999px;font:600 16px var(--font);text-decoration:none;border:0;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--orange);color:var(--ink);box-shadow:0 10px 24px -10px rgba(255,106,31,.7)}
+.btn.primary:hover{transform:translateY(-2px)}
+.btn.dark{background:var(--pill);color:#fff}
+.btn.ghost{background:var(--card);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line)}
+.btn svg{width:20px;height:20px}
+
+/* announcement strip */
+.strip{background:var(--pill);color:#fff;font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;text-align:center;padding:9px 16px}
+.strip b{color:var(--orange);font-weight:600}
+
+/* nav */
+nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:68px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none}
+.brand img{width:36px;height:36px;border-radius:10px}
+.pix{display:inline-block;vertical-align:middle;line-height:0}
+.links{display:flex;gap:6px;align-items:center}
+.links a.l{padding:8px 14px;border-radius:999px;text-decoration:none;font-weight:500;font-size:15px;color:var(--sub)}
+.links a.l:hover{background:var(--card);color:var(--txt)}
+@media(max-width:760px){.links a.l{display:none}}
+
+/* hero */
+.hero{padding:56px 0 24px}
+.hero .top{display:grid;grid-template-columns:1.25fr 1fr;gap:48px;align-items:end}
+.hero .copy{padding-bottom:18px}
+@media(max-width:900px){.hero .top{grid-template-columns:1fr;gap:12px}}
+.hero h1{font-size:clamp(46px,8vw,104px);margin:18px 0 0;max-width:9ch}
+.hero h1 em{font-style:normal;color:var(--orange)}
+.hero .sub{margin:0 0 28px;font-size:19px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.meta{margin-top:16px;font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--sub)}
+
+/* the shelf of countdown spines (our take on the template's book shelf) */
+.shelf{margin:48px auto 0;display:flex;align-items:flex-end;justify-content:center;gap:8px;height:360px;padding:0 6px;border-bottom:14px solid var(--pill);overflow:hidden;border-radius:0 0 4px 4px}
+.spine{flex:1 1 0;max-width:62px;min-width:26px;border-radius:12px 12px 2px 2px;padding:14px 0 12px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;color:var(--ink);cursor:pointer;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s;box-shadow:var(--shadow);position:relative}
+.spine:hover,.spine:focus-visible,.spine.on{transform:translateY(-22px);outline:none}
+.spine .n{font:700 20px var(--font);letter-spacing:-.02em}
+.spine .t{writing-mode:vertical-rl;transform:rotate(180deg);font:600 15px var(--font);letter-spacing:.02em;white-space:nowrap}
+.spine .u{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.7}
+.caption{margin-top:14px;font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--sub);min-height:18px}
+@media(max-width:700px){.shelf{height:300px;gap:5px}.spine .t{font-size:12px}.spine:nth-child(n+9){display:none}}
+
+/* stats strip */
+.stats{text-align:left;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:56px 0 0}
+.stat{background:var(--card);border-radius:24px;padding:22px 24px;box-shadow:var(--shadow)}
+.stat .pix{margin-bottom:10px}
+.stat p{color:var(--sub);font-size:14px;line-height:1.35}
+@media(max-width:760px){.stats{grid-template-columns:1fr 1fr}}
+
+section{padding:96px 0 0}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:34px}
+.head h2{margin-top:12px}
+.head .sub{margin-top:12px}
+
+/* favorites carousel */
+.rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 20px 24px;margin:0 -20px;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.fav{flex:0 0 min(360px,82vw);scroll-snap-align:start;background:var(--card);border-radius:28px;padding:26px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:14px;min-height:300px}
+.fav .tile{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;font-size:26px}
+.fav h3{font-size:26px}
+.fav p{color:var(--sub);font-size:16px}
+.fav .by{margin-top:auto;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--sub)}
+.arrows{display:flex;gap:8px;align-items:center}
+.arrows button{width:46px;height:46px;border-radius:50%;border:0;background:var(--pill);color:#fff;font-size:20px;cursor:pointer}
+.arrows button:active{transform:scale(.94)}
+.count{font-family:var(--mono);font-size:12px;letter-spacing:.1em;color:var(--sub);margin-right:8px}
+
+/* feature of the month */
+.feature{display:grid;grid-template-columns:1.05fr 1fr;gap:14px}
+.feature .big{background:var(--pill);color:#fff;border-radius:36px;padding:44px;display:flex;flex-direction:column;justify-content:space-between;gap:36px;min-height:460px}
+.feature .big .eyebrow{color:var(--orange)}
+.feature .big h3{font-size:clamp(34px,4.4vw,58px);margin:14px 0}
+.feature .big p{color:#b8b8c2;max-width:44ch}
+.feature .big blockquote{border-left:3px solid var(--orange);padding-left:16px;font-size:18px;color:#fff}
+.feature .side{display:grid;gap:14px}
+.card{background:var(--card);border-radius:28px;padding:26px;box-shadow:var(--shadow)}
+.wave{display:flex;align-items:flex-end;gap:4px;height:84px;margin:6px 0 16px}
+.wave i{flex:1;background:var(--orange);border-radius:3px;opacity:.9}
+.wave i:nth-child(3n){opacity:.45}
+.bar{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;margin:14px 0 8px}
+.bar i{height:14px;border-radius:4px;background:var(--card2)}
+.bar i.f{background:var(--orange)}
+@media(max-width:860px){.feature{grid-template-columns:1fr}.feature .big{padding:30px;min-height:0}}
+
+/* shelves grid */
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.cell{background:var(--card);border-radius:24px;padding:22px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px;min-height:190px;transition:transform .2s}
+.cell:hover{transform:translateY(-4px)}
+.cell .no{font-family:var(--mono);font-size:12px;color:var(--orange);letter-spacing:.1em}
+.cell h3{font-size:22px;margin-top:auto}
+.cell p{color:var(--sub);font-size:15px;line-height:1.4}
+@media(max-width:980px){.grid{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+
+/* download */
+#download{scroll-margin-top:80px}
+.dl{background:var(--orange);color:var(--ink);border-radius:40px;padding:56px;display:grid;grid-template-columns:1.1fr 1fr;gap:36px;align-items:center}
+.dl h2{font-size:clamp(38px,5.6vw,72px)}
+.dl p{margin:16px 0 26px;max-width:40ch;color:rgba(22,22,26,.78)}
+.dl .btn.dark{background:var(--ink);height:60px;font-size:18px;padding:0 30px}
+.dl small{display:block;margin-top:14px;font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:rgba(22,22,26,.7)}
+.steps{display:grid;gap:10px;counter-reset:s}
+.step{background:rgba(255,255,255,.9);color:#111114;border-radius:22px;padding:18px 20px;display:flex;gap:16px;align-items:flex-start}
+.step:before{counter-increment:s;content:counter(s);flex:0 0 32px;height:32px;border-radius:10px;background:var(--ink);color:#fff;display:grid;place-items:center;font:700 15px var(--font)}
+.step b{display:block}
+.step span{font-size:15px;color:#55555e;line-height:1.4}
+@media(max-width:860px){.dl{grid-template-columns:1fr;padding:32px}}
+
+/* visit-like facts */
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.row{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-top:1px solid var(--line);font-size:16px}
+.row:first-of-type{border-top:0}
+.row span:first-child{color:var(--sub)}
+@media(max-width:760px){.facts{grid-template-columns:1fr}}
+details{border-top:1px solid var(--line);padding:18px 0}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600;font-size:18px;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"+";color:var(--orange);font-size:24px;line-height:1}
+details[open] summary::after{content:"–"}
+details p{margin-top:10px;color:var(--sub);max-width:70ch}
+
+footer{padding:96px 0 40px}
+.fgrid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:30px;padding-top:30px;border-top:1px solid var(--line)}
+.fgrid h4{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--sub);font-weight:500;margin-bottom:10px}
+.fgrid a{display:block;text-decoration:none;padding:3px 0}
+.fgrid a:hover{color:var(--orange)}
+.fine{margin-top:36px;color:var(--sub);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media(max-width:700px){.fgrid{grid-template-columns:1fr 1fr}.fgrid div:first-child{grid-column:1/-1}}
+
+.reveal{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform .6s ease}
+.reveal.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<div class="strip">Free · Android 8+ · No ads · <b>Everything stays on your phone</b></div>
+
+<nav><div class="wrap">
+  <a class="brand" href="#top" aria-label="Days Left"><img src="icon.svg" alt=""><span class="pix" data-pix="DAYS LEFT" data-s="3"></span></a>
+  <div class="links">
+    <a class="l" href="#features">Features</a>
+    <a class="l" href="#shelves">Everything inside</a>
+    <a class="l" href="#faq">Questions</a>
+    <a class="btn primary" style="height:42px;padding:0 18px;font-size:15px" href="#download" data-dl>Download</a>
+  </div>
+</div></nav>
+
+<main id="top">
+<header class="hero"><div class="wrap">
+  <div class="top">
+    <div>
+      <div class="eyebrow">Countdowns &amp; an audiobook reader · for Android</div>
+      <h1>Know how many <em>days</em> are left.</h1>
+    </div>
+    <div class="copy">
+      <p class="sub">Your deadlines sit in the status bar. Your books read themselves, or follow the audiobook you already own. One small app, built for one phone and made to feel good.</p>
+      <div class="cta">
+        <a class="btn primary" href="#download" data-dl>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+          <span data-dl-label>Download for Android</span>
+        </a>
+        <a class="btn ghost" href="#features">See what it does</a>
+      </div>
+      <div class="meta" data-dl-meta>APK · free · sideload in one tap</div>
+    </div>
+  </div>
+
+  <div class="shelf" id="shelf" role="list" aria-label="Example countdowns"></div>
+  <div class="caption" id="cap">Hover or tap a block</div>
+
+  <div class="stats">
+    <div class="stat reveal"><span class="pix" data-pix="2" data-s="6" data-c="#FF6A1F"></span><p>natural voices that read your books, on the phone</p></div>
+    <div class="stat reveal"><span class="pix" data-pix="8" data-s="6" data-c="#FF6A1F"></span><p>calm sounds to read to: rain, fire, waves…</p></div>
+    <div class="stat reveal"><span class="pix" data-pix="0" data-s="6" data-c="#FF6A1F"></span><p>accounts, ads or trackers. Nothing leaves the phone</p></div>
+    <div class="stat reveal"><span class="pix" data-pix="2" data-s="6" data-c="#FF6A1F"></span><p>kinds of book: PDF and EPUB</p></div>
+  </div>
+</div></header>
+
+<section id="features"><div class="wrap">
+  <div class="head">
+    <div><div class="eyebrow">What it does</div><h2>Everything it<br>does for you.</h2><p class="sub">Drag, use the arrows or scroll. Six things you will actually use.</p></div>
+    <div class="arrows"><span class="count" id="count">01 / 06</span><button id="prev" aria-label="Previous">←</button><button id="next" aria-label="Next">→</button></div>
+  </div>
+  <div class="rail" id="rail">
+    <article class="fav"><div class="tile" style="background:#FFE3D3">⏳</div><h3>Countdowns in the status bar</h3><p>Pick a date and watch the days drop in the corner of the screen, in a notification, or floating over other apps. Each countdown has its own colour.</p><div class="by">Countdowns</div></article>
+    <article class="fav"><div class="tile" style="background:#DDEBFF">🎧</div><h3>Audiobook that follows the book</h3><p>Attach your m4a audiobook and the page turns with the narrator, with the spoken sentence highlighted. Pin a page, jump to it, or find where you are.</p><div class="by">Library</div></article>
+    <article class="fav"><div class="tile" style="background:#E3F6EA">🗣️</div><h3>No audiobook? It reads aloud</h3><p>Turn on “Read it aloud” and the app speaks the book with a natural voice that runs on the phone. Same player, same marker, same pins.</p><div class="by">Read aloud</div></article>
+    <article class="fav"><div class="tile" style="background:#FFF1C9">🌧️</div><h3>Sounds to read to</h3><p>Rain, a camp fire, waves, night crickets, birds, wind, space and soft music. Real recordings that never loop in an obvious way.</p><div class="by">Voice &amp; sound</div></article>
+    <article class="fav"><div class="tile" style="background:#EBDDFF">📖</div><h3>PDF and EPUB</h3><p>Add either kind of book. An eye-friendly reader with page themes, trimmed margins, text size, swipe or scroll, and a touch lock.</p><div class="by">Reader</div></article>
+    <article class="fav"><div class="tile" style="background:#E7E7EC">🌙</div><h3>Light, dark, and yours</h3><p>The whole app follows your phone’s light or dark mode, or stays in the one you pick. Updates arrive with one tap.</p><div class="by">Look</div></article>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="feature">
+    <div class="big reveal">
+      <div>
+        <div class="eyebrow">Feature of the month · 01</div>
+        <h3>The marker<br>never loses you.</h3>
+        <p>Link a book to its audiobook once. After that the sentence being spoken is highlighted and the page follows along, even when you jump around the audio.</p>
+      </div>
+      <div>
+        <blockquote>“Play this page” starts the narration at the page you are on. “Find my page” does the opposite.</blockquote>
+        <div style="margin-top:24px"><a class="btn primary" href="#download" data-dl>Get the app</a></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="card reveal">
+        <div class="eyebrow">Linking your audiobook</div>
+        <div class="bar" id="bar" style="margin-top:18px"></div>
+        <p class="sub" style="font-size:15px">It listens in short samples in the background, so the whole book is linked in a while, not an afternoon.</p>
+      </div>
+      <div class="card reveal">
+        <div class="eyebrow">Reads while you do something else</div>
+        <div class="wave" id="wave" style="margin-top:18px"></div>
+        <p class="sub" style="font-size:15px">Lock the screen and the voice keeps going, with controls on the lock screen.</p>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="shelves"><div class="wrap">
+  <div class="head"><div><div class="eyebrow">Everything inside</div><h2>Find your<br>next shelf.</h2><p class="sub">Eight small parts, kept by one person.</p></div></div>
+  <div class="grid">
+    <div class="cell reveal"><span class="no">01</span><h3>Countdowns</h3><p>Days, hours and minutes, with a coloured block bar.</p></div>
+    <div class="cell reveal"><span class="no">02</span><h3>Library</h3><p>Books, plans, and things saved for later.</p></div>
+    <div class="cell reveal"><span class="no">03</span><h3>Learn</h3><p>Plans with a daily time and a daily nudge.</p></div>
+    <div class="cell reveal"><span class="no">04</span><h3>Insights</h3><p>What you finished in the last 14 days, and what is next.</p></div>
+    <div class="cell reveal"><span class="no">05</span><h3>Pins</h3><p>Tie a page to a moment in the audio, by hand.</p></div>
+    <div class="cell reveal"><span class="no">06</span><h3>Natural voices</h3><p>A man and a woman, with pace and pitch you can tune.</p></div>
+    <div class="cell reveal"><span class="no">07</span><h3>Status bar</h3><p>Text colour follows the phone, or each card’s own.</p></div>
+    <div class="cell reveal"><span class="no">08</span><h3>Updates</h3><p>A notification when a new version is out. One tap installs it.</p></div>
+  </div>
+</div></section>
+
+<section id="download"><div class="wrap">
+  <div class="dl reveal">
+    <div>
+      <div class="eyebrow" style="color:rgba(22,22,26,.7)">Download</div>
+      <h2>Come and<br>get it.</h2>
+      <p>One file, about <span data-dl-size>50 MB</span>. It installs like any app, and tells you when a new version is out.</p>
+      <a class="btn dark" href="https://github.com/taiyebnirjhar/Days-left/releases/latest" data-dl>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+        <span data-dl-label>Download for Android</span>
+      </a>
+      <small data-dl-meta>APK · free</small>
+    </div>
+    <div class="steps">
+      <div class="step"><div><b>Tap download</b><span>Your phone saves the file. Open it from the notification.</span></div></div>
+      <div class="step"><div><b>Allow the install once</b><span>Android asks to let your browser install apps. Say yes. This is normal for apps outside the Play Store.</span></div></div>
+      <div class="step"><div><b>Open Days Left</b><span>Add a countdown or a book. Later versions arrive by a notification.</span></div></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <div class="facts">
+    <div>
+      <div class="eyebrow">Good to know</div>
+      <h2 style="margin:12px 0 24px">The<br>details.</h2>
+      <div class="row"><span>Works on</span><span>Android 8 and newer</span></div>
+      <div class="row"><span>Processor</span><span>64-bit ARM (arm64)</span></div>
+      <div class="row"><span>Price</span><span>Free</span></div>
+      <div class="row"><span>Account</span><span>None</span></div>
+      <div class="row"><span>Latest</span><span data-dl-version>…</span></div>
+    </div>
+    <div style="padding-top:34px">
+      <details><summary>Is it on the Play Store?</summary><p>No. It is a personal app you install from this page. Android will ask you once to allow installs from your browser.</p></details>
+      <details><summary>Does it send my books anywhere?</summary><p>No. Reading, syncing and the voice all run on the phone. The app only goes online to download its voices, sounds and updates.</p></details>
+      <details><summary>Why does the first sync take a while?</summary><p>It listens to the audiobook in short samples to learn where each page is. The part around where you are listening is ready first.</p></details>
+      <details><summary>Will it work with my EPUB?</summary><p>Yes, if it is not copy-protected. Text, headings and lists come across; pictures and the book’s own styling do not.</p></details>
+      <details><summary>How do I update?</summary><p>The app tells you when a new version is out. Tap the notification and it downloads in the background.</p></details>
+    </div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <div class="fgrid">
+    <div><span class="pix" data-pix="DAYS LEFT" data-s="4" data-c="#FF6A1F"></span><p class="sub" style="margin-top:14px">A personal app, made with care for one phone, and shared with you.</p></div>
+    <div><h4>Page</h4><a href="#features">Features</a><a href="#shelves">Everything inside</a><a href="#download">Download</a><a href="#faq">Questions</a></div>
+    <div><h4>Project</h4><a href="https://github.com/taiyebnirjhar/Days-left">Source on GitHub</a><a href="https://github.com/taiyebnirjhar/Days-left/releases">All releases</a><a href="https://github.com/taiyebnirjhar/Days-left/blob/main/ambient/CREDITS.md">Sound credits</a></div>
+  </div>
+  <div class="fine"><span>© <span id="yr"></span> Days Left</span><span>Layout inspired by the Endpaper template</span></div>
+</div></footer>
+
+<script>
+// ---- the app's own 5x7 block font (same glyphs as PixelText.java) ----
+const CH="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ:-.%+ ";
+const G="01110,10001,10011,10101,11001,10001,01110|00100,01100,00100,00100,00100,00100,01110|01110,10001,00001,00010,00100,01000,11111|11110,00001,00001,01110,00001,00001,11110|00010,00110,01010,10010,11111,00010,00010|11111,10000,11110,00001,00001,10001,01110|00110,01000,10000,11110,10001,10001,01110|11111,00001,00010,00100,01000,01000,01000|01110,10001,10001,01110,10001,10001,01110|01110,10001,10001,01111,00001,00010,01100|01110,10001,10001,11111,10001,10001,10001|11110,10001,10001,11110,10001,10001,11110|01110,10001,10000,10000,10000,10001,01110|11110,10001,10001,10001,10001,10001,11110|11111,10000,10000,11110,10000,10000,11111|11111,10000,10000,11110,10000,10000,10000|01110,10001,10000,10111,10001,10001,01111|10001,10001,10001,11111,10001,10001,10001|01110,00100,00100,00100,00100,00100,01110|00111,00010,00010,00010,00010,10010,01100|10001,10010,10100,11000,10100,10010,10001|10000,10000,10000,10000,10000,10000,11111|10001,11011,10101,10101,10001,10001,10001|10001,11001,10101,10011,10001,10001,10001|01110,10001,10001,10001,10001,10001,01110|11110,10001,10001,11110,10000,10000,10000|01110,10001,10001,10001,10101,10010,01101|11110,10001,10001,11110,10100,10010,10001|01111,10000,10000,01110,00001,00001,11110|11111,00100,00100,00100,00100,00100,00100|10001,10001,10001,10001,10001,10001,01110|10001,10001,10001,10001,10001,01010,00100|10001,10001,10001,10101,10101,11011,10001|10001,10001,01010,00100,01010,10001,10001|10001,10001,01010,00100,00100,00100,00100|11111,00001,00010,00100,01000,10000,11111|00000,00000,00000,01110,00000,00000,00000|00000,00000,00000,00000,00000,01100,01100|11001,11010,00100,01000,10110,00110,00110|00000,00100,00100,11111,00100,00100,00000|00000,00000,00000,00000,00000,00000,00000".split("|");
+function pixel(el){
+  const t=(el.dataset.pix||"").toUpperCase(), s=+el.dataset.s||4, gap=Math.max(1,Math.round(s/4));
+  const col=el.dataset.c||"currentColor", cell=s+gap, gw=5*cell+cell;
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("width",t.length*gw-cell); svg.setAttribute("height",7*cell-gap);
+  svg.setAttribute("role","img"); svg.setAttribute("aria-label",t.toLowerCase());
+  let h="";
+  [...t].forEach((c,i)=>{const g=(G[CH.indexOf(c)<0?CH.length-1:CH.indexOf(c)]||"").split(",");
+    g.forEach((row,y)=>[...row].forEach((b,x)=>{ if(b==="1") h+=`<rect x="${i*gw+x*cell}" y="${y*cell}" width="${s}" height="${s}" rx="${s*.28}"/>`; }));});
+  svg.innerHTML=h; svg.setAttribute("fill",col); el.appendChild(svg);
+}
+document.querySelectorAll("[data-pix]").forEach(pixel);
+
+// ---- the shelf of countdown spines ----
+const spines=[["Birthday","12","#FF6A1F"],["Exam","31","#7C9CFF"],["Trip","48","#3CCB8D"],["Launch","7","#FFC83D"],["Rent","3","#FF6B70"],["Wedding","96","#C58BFF"],["Visa","58","#5AC8E8"],["Marathon","120","#FF9A57"],["Move","22","#8BD66B"],["Concert","15","#FF7AB6"],["Deadline","2","#FF6A1F"],["Holiday","64","#7C9CFF"]];
+const shelf=document.getElementById("shelf"), cap=document.getElementById("cap");
+const heights=[.78,.9,.7,.96,.62,.84,.74,.92,.66,.88,.8,.72];
+spines.forEach(([t,n,c],i)=>{
+  const s=document.createElement("div"); s.className="spine"; s.tabIndex=0; s.setAttribute("role","listitem");
+  s.style.background=c; s.style.height=Math.round(heights[i]*100)+"%";
+  s.innerHTML=`<span class="n">${n}</span><span class="t">${t}</span><span class="u">days</span>`;
+  const on=()=>{shelf.querySelectorAll(".on").forEach(x=>x.classList.remove("on"));s.classList.add("on");cap.textContent=`${t} · ${n} ${+n===1?"day":"days"} left`;};
+  s.addEventListener("mouseenter",on); s.addEventListener("focus",on); s.addEventListener("click",on);
+  shelf.appendChild(s);
+});
+
+// ---- decorations ----
+const bar=document.getElementById("bar"); for(let i=0;i<30;i++){const e=document.createElement("i"); if(i<19)e.className="f"; bar.appendChild(e);}
+const wave=document.getElementById("wave"); for(let i=0;i<42;i++){const e=document.createElement("i"); e.style.height=(18+Math.abs(Math.sin(i*.55)*60+Math.sin(i*1.7)*22))+"%"; wave.appendChild(e);}
+document.getElementById("yr").textContent=new Date().getFullYear();
+
+// ---- carousel ----
+const rail=document.getElementById("rail"), count=document.getElementById("count");
+const cards=[...rail.children], pad=n=>String(n).padStart(2,"0");
+function idx(){const l=rail.scrollLeft; let b=0,d=1e9; cards.forEach((c,i)=>{const x=Math.abs(c.offsetLeft-rail.offsetLeft-l); if(x<d){d=x;b=i;}}); return b;}
+function go(i){i=Math.max(0,Math.min(cards.length-1,i)); rail.scrollTo({left:cards[i].offsetLeft-rail.offsetLeft,behavior:"smooth"});}
+document.getElementById("prev").onclick=()=>go(idx()-1);
+document.getElementById("next").onclick=()=>go(idx()+1);
+rail.addEventListener("scroll",()=>{count.textContent=pad(idx()+1)+" / "+pad(cards.length);},{passive:true});
+
+// ---- reveal on scroll ----
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target);}}),{threshold:.12});
+document.querySelectorAll(".reveal").forEach(e=>io.observe(e));
+
+// ---- one-click download: the newest release's APK, found at load time ----
+(async function(){
+  const REPO="taiyebnirjhar/Days-left", fallback=`https://github.com/${REPO}/releases/latest`;
+  try{
+    const r=await fetch(`https://api.github.com/repos/${REPO}/releases/latest`,{headers:{Accept:"application/vnd.github+json"}});
+    if(!r.ok) throw 0;
+    const j=await r.json(), a=(j.assets||[]).find(x=>/\.apk$/i.test(x.name));
+    if(!a) throw 0;
+    const ver=(j.tag_name||"").replace(/^v/i,""), mb=(a.size/1048576).toFixed(0);
+    document.querySelectorAll("[data-dl]").forEach(el=>{el.href=a.browser_download_url; el.setAttribute("download",a.name);});
+    document.querySelectorAll("[data-dl-label]").forEach(el=>el.textContent=`Download v${ver}`);
+    document.querySelectorAll("[data-dl-meta]").forEach(el=>el.textContent=`APK · ${mb} MB · free · version ${ver}`);
+    document.querySelectorAll("[data-dl-size]").forEach(el=>el.textContent=`${mb} MB`);
+    document.querySelectorAll("[data-dl-version]").forEach(el=>el.textContent=`v${ver}`);
+  }catch(e){
+    document.querySelectorAll("[data-dl]").forEach(el=>{el.href=fallback;});
+    document.querySelectorAll("[data-dl-version]").forEach(el=>el.textContent="see releases");
+  }
+})();
+</script>
+</body>
+</html>
