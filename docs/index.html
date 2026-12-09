@@ -118,7 +118,7 @@ header{position:sticky;top:0;z-index:50;padding:12px 0;backdrop-filter:blur(14px
 /* screens carousel */
 .car-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:36px;flex-wrap:wrap}
 .arrows{display:flex;gap:10px}
-.arr{width:52px;height:52px;border-radius:50%;border:0;background:var(--card);cursor:pointer;font-size:20px;color:var(--ink);transition:background .2s,transform .2s}
+.arr{display:flex;align-items:center;justify-content:center;padding:0;width:52px;height:52px;border-radius:50%;border:0;background:var(--card);cursor:pointer;font-size:20px;color:var(--ink);transition:background .2s,transform .2s}
 .arr:hover{background:var(--ink);color:#fff;transform:scale(1.06)}
 .car{display:flex;gap:clamp(18px,3vw,36px);overflow-x:auto;scroll-snap-type:x mandatory;padding:10px var(--pad) 40px;scrollbar-width:none;cursor:grab}
 .car::-webkit-scrollbar{display:none}
@@ -220,19 +220,13 @@ footer{padding:44px 0 60px;color:var(--sub);font-size:14px}
     <span class="eyebrow mono rv" style="background:rgba(255,255,255,.12)">The second half · Countdowns</span>
     <h2 class="rv" style="margin-top:18px;--d:.08s">Your goal, every time <em>you pick up your phone.</em></h2>
     <p class="rv" style="--d:.16s">I used to mark the start and the end of a goal on a calendar and count the days left every morning. The phone is the most personal thing I own, so the countdown lives there: in the status bar, in a notification and over any app.</p>
-    <div class="demo rv" style="--d:.24s">
-      <label for="goal">Try it: when is your exam, your first job, your deadline?</label>
-      <input type="date" id="goal">
-      <div class="num"><div id="pixnum"></div><span id="daysword">days left</span></div>
-      <div class="blocks" id="blocks"></div>
-    </div>
   </div>
   <div class="rv" style="--d:.15s;display:flex;justify-content:center"><div class="phone"><div class="screen"><img src="img/s_home.webp" alt="Countdowns in Lockin" loading="lazy"></div></div></div>
 </div></section>
 
 <section id="screens" style="padding-bottom:30px"><div class="wrap car-head">
   <div><span class="eyebrow mono rv">Screens</span><h2 class="rv" style="margin-top:18px;--d:.08s">A look <em>around.</em></h2></div>
-  <div class="arrows rv"><button class="arr" id="prev" aria-label="Previous">←</button><button class="arr" id="next" aria-label="Next">→</button></div>
+  <div class="arrows rv"><button class="arr" id="prev" aria-label="Previous"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button class="arr" id="next" aria-label="Next"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
 </div>
 <div class="car" id="car">
   <div class="slide"><div class="phone"><div class="screen"><img src="img/s_home.webp" alt="" loading="lazy"></div></div><h3>Countdowns</h3><p>Days, hours and minutes left</p></div>
@@ -288,12 +282,6 @@ $$('.rv').forEach(function(e){io.observe(e)});
 var G={'0':'01110,10001,10011,10101,11001,10001,01110','1':'00100,01100,00100,00100,00100,00100,01110','2':'01110,10001,00001,00010,00100,01000,11111','3':'11110,00001,00001,01110,00001,00001,11110','4':'00010,00110,01010,10010,11111,00010,00010','5':'11111,10000,11110,00001,00001,10001,01110','6':'00110,01000,10000,11110,10001,10001,01110','7':'11111,00001,00010,00100,01000,01000,01000','8':'01110,10001,10001,01110,10001,10001,01110','9':'01110,10001,10001,01111,00001,00010,01100'};
 function pix(str,col,hgt){var out='',x=0;String(str).split('').forEach(function(ch){var g=G[ch];if(!g)return;g.split(',').forEach(function(r,y){r.split('').forEach(function(v,xx){if(v==='1')out+='<rect x="'+((x+xx)*6+.5)+'" y="'+(y*6+.5)+'" width="5" height="5" rx="1.3"/>'})});x+=6});return '<svg viewBox="0 0 '+(x*6-6+0)+' 42" height="'+hgt+'" fill="'+col+'" style="display:block">'+out+'</svg>'}
 $$('[data-pix]').forEach(function(e){e.innerHTML=pix(e.dataset.pix,'#F55313',54)});
-/* countdown demo */
-var gi=$('#goal'),d=new Date();d.setDate(d.getDate()+90);gi.value=d.toISOString().slice(0,10);gi.min=new Date().toISOString().slice(0,10);
-var bl=$('#blocks');for(var i=0;i<30;i++)bl.appendChild(document.createElement('i'));
-var start=new Date();start.setHours(0,0,0,0);
-function upd(){var t=new Date(gi.value+'T00:00:00'),n=new Date();n.setHours(0,0,0,0);var days=Math.max(0,Math.round((t-n)/864e5));$('#pixnum').innerHTML=pix(String(days),'#F55313',64);$('#daysword').textContent=days===1?'day left':'days left';var total=Math.max(1,Math.round((t-start)/864e5)),done=Math.min(30,Math.round(30*(1-days/Math.max(total,1))));$$('i',bl).forEach(function(b,i){b.className=i<done?'f':''})}
-gi.addEventListener('input',upd);upd();
 /* experience slider */
 var tabs=$$('.tab'),imgs=$$('#slides img'),cur=0,T=5000,t0=Date.now(),paused=false;
 function go(i){cur=i;tabs.forEach(function(t,k){t.classList.toggle('on',k===i)});imgs.forEach(function(m,k){m.classList.toggle('on',k===i)});t0=Date.now()}
