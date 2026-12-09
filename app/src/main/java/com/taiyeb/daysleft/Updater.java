@@ -121,7 +121,22 @@ public class Updater {
      * Uses the public "latest release" web redirect (github.com/.../releases/latest -> .../tag/vX.Y): unlike the
      * api.github.com endpoint it has no 60-requests-per-hour limit per network address. The API is only a fallback.
      */
+    private static final java.util.List<Cb<Info>> waiting = new java.util.ArrayList<>();
+    private static long lastDone;
+    private static Info lastInfo;
+    private static String lastErr;
+
+    /** One check at a time: taps while one runs share its answer, and an answer under 15 s old is reused (no request storm). */
     static void check(Context c, Cb<Info> cb) {
+        synchronized (waiting) {
+            if (lastDone != 0 && lastErr == null && System.currentTimeMillis() - lastDone < 15000) {
+                Info r = lastInfo;
+                UI.post(() -> cb.done(r, null));
+                return;
+            }
+            waiting.add(cb);
+            if (waiting.size() > 1) return;
+        }
         new Thread(() -> {
             Info res = null;
             String err = null;
@@ -153,7 +168,13 @@ public class Updater {
                 Dbg.e("Update", "check failed", e);
             }
             Info r = res; String er = err;
-            UI.post(() -> cb.done(r, er));
+            java.util.List<Cb<Info>> all;
+            synchronized (waiting) {
+                all = new java.util.ArrayList<>(waiting);
+                waiting.clear();
+                lastInfo = r; lastErr = er; lastDone = System.currentTimeMillis();
+            }
+            UI.post(() -> { for (Cb<Info> w : all) w.done(r, er); });
         }, "update-check").start();
     }
 
@@ -265,6 +286,7 @@ public class Updater {
         h.setReadTimeout(30000);
         h.setInstanceFollowRedirects(true);
         h.setRequestProperty("User-Agent", "DaysLeft-updater");
+        h.setRequestProperty("Cache-Control", "no-cache");
         return h;
     }
 
