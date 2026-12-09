@@ -99,7 +99,7 @@ header{position:sticky;top:0;z-index:50;padding:12px 0;backdrop-filter:blur(14px
 .tapplay{position:absolute;left:50%;top:82%;transform:translate(-50%,-50%);z-index:3;border:0;background:none;cursor:pointer;display:grid;justify-items:center;gap:8px;font:600 13px/1 inherit;color:#fff}.tapplay .pb{width:58px;height:58px;border-radius:50%;background:var(--or);display:grid;place-items:center;box-shadow:0 0 0 0 rgba(245,83,19,.5);animation:pp 1.8s infinite}.tapplay .pb svg{margin-left:3px}.tapplay .ph{background:rgba(40,35,35,.85);padding:7px 12px;border-radius:99px}.tapplay.off{display:none}
 @keyframes pp{70%{box-shadow:0 0 0 16px rgba(245,83,19,0)}100%{box-shadow:0 0 0 0 rgba(245,83,19,0)}}
 
-@media(max-width:900px){.exp-grid{grid-template-columns:1fr}.exp-phone{order:-1}}
+@media(max-width:900px){.exp-grid{grid-template-columns:1fr}.exp-phone{order:-1}.tab.on{transform:none}}
 /* how */
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
 .step{background:var(--card);border-radius:var(--r);padding:30px 28px}
@@ -262,7 +262,7 @@ footer{padding:44px 0 60px;color:var(--sub);font-size:14px}
     <div class="inst rv" style="--d:.1s"><b>2 · Open the file</b><p>Allow installs from your browser once, if Android asks.</p></div>
     <div class="inst rv" style="--d:.2s"><b>3 · Confirm</b><p>Android asks you to confirm. After that, updates arrive with one tap.</p></div>
   </div>
-  <div class="big rv"><h2>Start with the book you keep <em style="color:var(--peach)">putting off.</em></h2><p>Free for Android 8 and up. No account, no ads, nothing leaves your phone.</p><a class="btn" href="https://github.com/taiyebnirjhar/Days-left/releases/latest" data-dl>Download Lockin</a><p class="fine" id="dlmeta2" style="margin:18px 0 0;color:#cfc8c6"></p></div>
+  <div class="big rv"><h2>Start with the book you keep <em style="color:var(--peach)">putting off.</em></h2><p>Free for Android 8 and up. No account, no ads, nothing leaves your phone.</p><a class="btn" href="https://github.com/taiyebnirjhar/Days-left/releases/latest" data-dl>Download Lockin</a></div>
 </div></section>
 </main>
 <footer><div class="wrap foot"><span>© 2026 Lockin · A personal app by Taiyeb Nirjhor</span><span><a href="https://github.com/taiyebnirjhar/Days-left/releases">Releases</a> · <a href="https://github.com/taiyebnirjhar/Days-left">Source</a></span></div></footer>
@@ -305,7 +305,7 @@ fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{headers:{Accept:'
  var a=(j.assets||[]).filter(function(x){return /\.apk$/i.test(x.name)})[0];if(!a)return;
  $$('a[data-dl]').forEach(function(l){l.href=a.browser_download_url;l.setAttribute('download',a.name)});
  var mb=Math.round(a.size/1048576)+' MB';
- $('#dlmeta').textContent='Free · no account · no ads · works offline · Android 8+ · '+mb;$('#dlmeta2').textContent='Free · '+mb;
+ $('#dlmeta').textContent='Free · no account · no ads · works offline · Android 8+ · '+mb;
 }).catch(function(){});
 })();
 </script>
