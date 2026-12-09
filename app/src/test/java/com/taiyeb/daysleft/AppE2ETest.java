@@ -56,6 +56,20 @@ public class AppE2ETest {
         a.showTour();
     }
 
+    @Test public void firstRunTourTellsTheReaderStoryAndEndsInTheAddSheet() {
+        a.showTour();
+        assertTrue(Ui.has(a.root, "Become who you always wanted to be"));
+        for (String t : new String[]{"Bring a book", "Never lose your place", "Set a goal, see it every time", "Ready when you are"}) {
+            Ui.tap(a.root, "Next");
+            assertTrue(t, Ui.has(a.root, t));
+        }
+        assertTrue(Ui.has(a.root, "Add my first book"));
+        assertTrue(Ui.has(a.root, "Add a countdown instead"));
+        Ui.tap(a.root, "Add my first book");
+        assertTrue(a.tour == null);
+        assertNotNull(ShadowDialog.getLatestDialog());
+    }
+
     @Test public void settingsRowsOpenTheirSheets() {
         a.showSettings();
         Ui.tap(screen(a), "Voice & sound");

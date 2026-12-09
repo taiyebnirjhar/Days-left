@@ -2103,11 +2103,11 @@ public class MainActivity extends Activity {
 
     void renderTour() {
         String[][] pg = {
-                {"⏳", "Your countdown, always in sight", "Days and hours left show right next to the clock in your status bar."},
-                {"🎯", "Start from a template", "Exam, birthday, until we meet, life clock — or build your own with an emoji and colour."},
-                {"📌", "It stays pinned", "The notification comes back if you swipe it away. Allow notifications and unrestricted battery so it never stops."},
-                {"📚", "Your library", "Save books, podcasts and videos you keep meaning to get to. Set a deadline, read PDFs on paper-style pages and pause your audiobook from the reader."},
-                {"🎉", "Celebrate the finish", "When the day arrives you get an alert. Afterwards it shows ✓ Completed, counts up, or removes itself — your choice."}};
+                {"📖", "Become who you always wanted to be", "Lockin helps you finish the books that change you: listen to the audiobook while the page follows along."},
+                {"🎧", "Bring a book", "Add a PDF or EPUB, then its audiobook. No audio file? Turn on “Read it aloud for me” and the app reads it in a natural voice."},
+                {"✨", "Never lose your place", "The sentence you hear is highlighted and the page turns by itself. Lost? Tap Find my page. Want the audio for a page? Tap Play this page."},
+                {"⏳", "Set a goal, see it every time", "Add a countdown for your exam, first job or a skill. It sits in your status bar, so you see it every time you pick up your phone. Allow notifications and unrestricted battery so it never stops."},
+                {"🚀", "Ready when you are", "Start with the book you keep putting off. Or set the first countdown and come back to it later."}};
         FrameLayout f = (FrameLayout) tour;
         f.removeAllViews();
         String[] p = pg[tourPage];
@@ -2127,7 +2127,7 @@ public class MainActivity extends Activity {
         b.setGravity(Gravity.CENTER);
         b.setLineSpacing(dp(3), 1f);
         c.addView(b);
-        if (tourPage == 2) {
+        if (tourPage == 3) {
             TextView allow = button("Allow now", alpha(Ds.ORANGE, 0x33), Ds.ORANGE);
             allow.setOnClickListener(v -> {
                 sync();
@@ -2148,8 +2148,8 @@ public class MainActivity extends Activity {
         f.addView(dots, dp1);
 
         boolean last = tourPage == pg.length - 1;
-        TextView next = button(last ? "Get started" : "Next", Ds.ORANGE, DARK);
-        next.setOnClickListener(v -> { if (last) endTour(); else { tourPage++; renderTour(); } });
+        TextView next = button(last ? "Add my first book" : "Next", Ds.ORANGE, DARK);
+        next.setOnClickListener(v -> { if (last) { endTour(); showAdd(1, false); } else { tourPage++; renderTour(); } });
         FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         np.setMargins(dp(24), 0, dp(24), dp(36));
         f.addView(next, np);
@@ -2158,6 +2158,11 @@ public class MainActivity extends Activity {
             skip.setPadding(dp(24), dp(22), dp(24), dp(22));
             skip.setOnClickListener(v -> endTour());
             f.addView(skip, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
+        } else {
+            TextView other = tv("Add a countdown instead", 15, SUB, true);
+            other.setPadding(dp(24), dp(22), dp(24), dp(22));
+            other.setOnClickListener(v -> { endTour(); showAdd(0, false); });
+            f.addView(other, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
         }
     }
 
