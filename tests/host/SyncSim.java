@@ -358,6 +358,19 @@ public class SyncSim {
         if (calls > 3 || calls * 3 > repeat || with.lost) bad++;   // a few probes at the edges of the first stretch are still allowed
         outro = false;
 
+        // ---- 5. a gap given up on (the phone log: 17305-17414 s, 'pace far from this narrator's') is remembered by the next planner ----
+        try {
+            SyncPlanner g1 = new SyncPlanner(total, 0.37 * total, N, new int[0], new double[0]);
+            java.lang.reflect.Field f = SyncPlanner.class.getDeclaredField("badGaps"); f.setAccessible(true);
+            java.lang.reflect.Field gt = SyncPlanner.class.getDeclaredField("gapTries"); gt.setAccessible(true);
+            ((java.util.Set<Long>) f.get(g1)).add(Math.round(17305.0 * 10));
+            SyncPlanner g2 = new SyncPlanner(total, 0.37 * total, N, new int[0], new double[0]);
+            g2.restoreSettled(g1.settledState());
+            boolean kept = ((java.util.Set<Long>) f.get(g2)).contains(Math.round(17305.0 * 10));
+            System.out.println("given-up gap survives a restart: " + kept);
+            if (!kept) bad++;
+        } catch (Exception e) { System.out.println("gap check failed: " + e); bad++; }
+
         System.out.println(bad == 0 ? "ALL SIM RUNS OK" : bad + " SIM CHECKS BAD");
         System.exit(bad == 0 ? 0 : 1);
     }
