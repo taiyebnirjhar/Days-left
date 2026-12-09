@@ -6,7 +6,7 @@ Plain Java, no androidx, all views built in code. Keep it that way. Package `com
 ## Build
 - `gradle assembleDebug --no-daemon -q` (AGP 8.10.1, compileSdk 36, minSdk 26, NDK 27.2.12479018, cmake 3.22.1, abi arm64-v8a only)
 - Set `ANDROID_HOME` first. APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.8 (121).
+- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.9 (122).
 - Dependency: `com.tom-roush:pdfbox-android:2.0.27.0`. whisper.cpp is vendored in `app/src/main/cpp/whisper` (CPU only), wrapped by `cpp/jni.cpp`.
 
 ## Features
@@ -152,6 +152,8 @@ Countdowns (status bar, notification, overlay) + Library: eye-friendly PDF reade
 - v4.7 NAV + TOP BAR + SYNC MEMORY (user: 'settings icon on the navbar; the person icon becomes books and opens the library; both counts accurate'). The floating bar has a Settings item (slider icon) before the orange plus (items 46 dp so six fit); Settings is no longer behind the orange pill. Top bar: left pill = hourglass + number of countdowns not yet passed (`activeCountdowns`, was 'due today' = 0 most days), right orange pill = book icon + number of books (`Learn.books`: items with a PDF/EPUB, audio or read-aloud; was every undone item incl. saved links) and tapping it opens the Library tab. Sync: `SyncPlanner.settledState/restoreSettled` (pref `syncSettled_<id>`) remembers failed gaps and book ends between service runs, so the end-of-audio probes are not repeated (sim: 14 -> 2 calls). Tests: `settingsIsInTheNavAndTheOrangePillOpensTheLibrary`, `topCountsAreTheActiveCountdownsAndTheBooks`. NOT verified on device.
 
 - v4.8 UPDATE WATCH PERMISSION (from the user's 4.6 log): `UpdateWatch.schedule` threw `SecurityException: ACCESS_NETWORK_STATE required for jobs with a connectivity constraint` on every app start, so the background 'update available' alert (v4.1) never ran; the permission is now in the manifest. Same log: `INSTALL_FAILED_VERIFICATION_FAILURE` on the 4.1 and 4.7 installs (the system's package verification, e.g. Play Protect; the app cannot influence it: retry, or turn off 'Scan apps' / allow the install in Play Protect), 4.6 installed fine. The 4.6 log still showed the edge probes because 4.7 (settled-state memory) was not installed yet; a gap at 17305-17414 s ('pace far from this narrator's', outro) was re-listened twice per run only because 4.6 had no memory: since 4.7 a gap given up on twice (`badGaps` + void) is saved in `syncSettled_<id>`; `tests/host/SyncSim.java` check 5 proves the round trip. NOT verified on device.
+
+- v4.9 SMALLER LAUNCHER ICON (user screenshot of the home screen: the hourglass still looked bigger than the neighbours at the v3.95 scale 0.8): `ic_launcher_fg` and `ic_launcher_mono` are scaled to 0.62 inside the adaptive icon (the glyph spans about 35% of the visible icon); the notification icon `ic_fg` is unchanged. NOT verified on the phone.
 
 ## Open problems (as of v3.17)
 1. NATIVE CRASH in `Whisper.nRun` (no_timestamps + single_segment, 12 s clip) ~1.7 s after model load on the device. Removing `audio_ctx` did not fix it. v3.17 routes `Whisper.transcribe` through `nRunSegs` instead (the path the sync used successfully). UNVERIFIED on device. Real fix needs a repro: build the JNI/whisper for x86_64 on the host, run both paths with the real model (ggml-base.en-q5_1.bin from huggingface) on a 12 s clip, use gdb/ASan.
