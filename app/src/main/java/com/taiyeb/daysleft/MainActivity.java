@@ -565,7 +565,9 @@ public class MainActivity extends Activity {
         showHome();
         if (!Store.flag(this, "toured", false)) showTour();
         NudgeReceiver.schedule(this);
+        UpdateWatch.schedule(this);
         showLastCrash();
+        handleUpdateIntent(getIntent());
         if (s == null && learn.handleShare(getIntent())) setIntent(new Intent());
     }
 
@@ -600,11 +602,36 @@ public class MainActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         if (learn.handleShare(i)) setIntent(new Intent());
+        handleUpdateIntent(i);
+    }
+
+    /** The update notification was tapped: download and install that version at once. */
+    void handleUpdateIntent(Intent i) {
+        if (i == null || i.getStringExtra(UpdateWatch.EXTRA) == null) return;
+        i.removeExtra(UpdateWatch.EXTRA);
+        Updater.check(this, (n, err) -> {
+            if (n == null) { if (err != null) Toast.makeText(this, err, Toast.LENGTH_LONG).show(); return; }
+            startUpdate(n, null, null);
+        });
+    }
+
+    /** About every 6 hours while the app is open: look for a new version and say so once per version. */
+    void autoUpdateCheck() {
+        long now = System.currentTimeMillis();
+        android.content.SharedPreferences sp = Store.sp(this);
+        if (now - sp.getLong("updCheckAt", 0) < 6 * 3600 * 1000L || Updater.dlRunning) return;
+        sp.edit().putLong("updCheckAt", now).apply();
+        Updater.check(this, (n, err) -> {
+            if (n == null || err != null || isFinishing() || n.version.equals(sp.getString("updAlerted", ""))) return;
+            sp.edit().putString("updAlerted", n.version).apply();
+            confirmUpdate(n, null, new boolean[]{false});
+        });
     }
 
     @Override protected void onResume() {
         super.onResume();
         if (root != null) root.requestApplyInsets();
+        autoUpdateCheck();
         h.postDelayed(refresher, 30000);
         for (Cd d : Store.load(this)) if (d.active) { sync(); break; }
         if (screen == 0 && listBox != null) renderList();
@@ -1955,20 +1982,23 @@ public class MainActivity extends Activity {
         String msg = "Version " + n.version + " (" + (n.size / 1048576 + 1) + " MB)" + (n.notes.isEmpty() ? "" : "\n\n" + n.notes);
         new android.app.AlertDialog.Builder(this).setTitle("Update available").setMessage(msg)
                 .setNegativeButton("Later", null)
-                .setPositiveButton("Update now", (d, w) -> {
-                    if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
-                        Toast.makeText(this, "Allow installs from Days Left, then tap Update again", Toast.LENGTH_LONG).show();
-                        startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
-                        return;
-                    }
-                    // the download runs in the background service (notification with Pause / Cancel): you can leave this screen and use the phone
-                    Updater.pending = n;
-                    Updater.dlRunning = true; Updater.dlPct = 0; Updater.dlError = "";
-                    busy[0] = false;
-                    DownloadService.enqueue(this, "update:" + n.version);
-                    Toast.makeText(this, "Downloading in the background. Pause or cancel it in the notification.", Toast.LENGTH_SHORT).show();
-                    watchUpdate(sub);
-                }).show();
+                .setPositiveButton("Update now", (d, w) -> startUpdate(n, sub, busy)).show();
+    }
+
+    /** Starts the background download (then the installer); asks for the install permission first if Android needs it. */
+    void startUpdate(Updater.Info n, TextView sub, boolean[] busy) {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            Toast.makeText(this, "Allow installs from Days Left, then tap Update again", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        // the download runs in the background service (notification with Pause / Cancel): you can leave this screen and use the phone
+        Updater.pending = n;
+        Updater.dlRunning = true; Updater.dlPct = 0; Updater.dlError = "";
+        if (busy != null) busy[0] = false;
+        DownloadService.enqueue(this, "update:" + n.version);
+        Toast.makeText(this, "Downloading in the background. Pause or cancel it in the notification.", Toast.LENGTH_SHORT).show();
+        if (sub != null) watchUpdate(sub);
     }
 
     // ====================== debug log ======================

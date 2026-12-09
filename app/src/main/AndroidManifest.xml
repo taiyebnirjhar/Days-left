@@ -35,6 +35,7 @@
         <service android:name=".PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".SyncService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".UpdateWatch" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".Updater$Receiver" android:exported="false" />
         <receiver android:name=".NudgeReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">
