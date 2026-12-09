@@ -96,7 +96,6 @@ header{position:sticky;top:0;z-index:50;padding:12px 0;backdrop-filter:blur(14px
 .slides video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s;background:#efe6cf}.slides video.on{opacity:1}
 .tapplay{position:absolute;left:50%;top:82%;transform:translate(-50%,-50%);z-index:3;border:0;background:none;cursor:pointer;display:grid;justify-items:center;gap:8px;font:600 13px/1 inherit;color:#fff}.tapplay .pb{width:58px;height:58px;border-radius:50%;background:var(--or);display:grid;place-items:center;box-shadow:0 0 0 0 rgba(245,83,19,.5);animation:pp 1.8s infinite}.tapplay .pb svg{margin-left:3px}.tapplay .ph{background:rgba(40,35,35,.85);padding:7px 12px;border-radius:99px}.tapplay.off{display:none}
 @keyframes pp{70%{box-shadow:0 0 0 16px rgba(245,83,19,0)}100%{box-shadow:0 0 0 0 rgba(245,83,19,0)}}
-.curious{position:absolute;left:12px;right:12px;bottom:14px;z-index:4;background:rgba(40,35,35,.94);color:#fff;border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.35;text-align:center;opacity:0;transform:translateY(8px);pointer-events:none;transition:.25s}.curious.show{opacity:1;transform:none;pointer-events:auto}.curious a{color:var(--peach,#ffb08a);font-weight:700;text-decoration:underline}
 
 @media(max-width:900px){.exp-grid{grid-template-columns:1fr}.exp-phone{order:-1}}
 /* how */
@@ -205,7 +204,7 @@ footer{padding:44px 0 60px;color:var(--sub);font-size:14px}
     </div>
   </div>
   <div class="exp-phone rv" style="--d:.15s">
-    <div class="phone"><div class="screen slides" id="slides"><video class="on" id="demoV" playsinline preload="metadata" poster="video/poster.webp" aria-label="Lockin reading along with an audiobook"><source src="video/demo.webm" type="video/webm"><source src="video/demo.mp4" type="video/mp4"></video><img src="img/r_scroll.webp" alt="Scrolling mode with the marker moving across the pages"><img src="img/r_pin.webp" alt="Pins, Play page and Find page"><button class="tapplay" id="tapPlay" type="button" aria-label="Play the demo"><span class="pb"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span><span class="ph">Tap to play</span></button><div class="curious" id="curious" role="status">Hmm! Curious? Why not <a href="https://github.com/taiyebnirjhar/Days-left/releases/latest" data-dl>download the app?</a></div></div></div>
+    <div class="phone"><div class="screen slides" id="slides"><video class="on" id="demoV" playsinline preload="metadata" poster="video/poster.webp" aria-label="Lockin reading along with an audiobook"><source src="video/demo.webm" type="video/webm"><source src="video/demo.mp4" type="video/mp4"></video><img src="img/r_scroll.webp" alt="Scrolling mode with the marker moving across the pages"><img src="img/r_pin.webp" alt="Pins, Play page and Find page"><button class="tapplay" id="tapPlay" type="button" aria-label="Play the demo"><span class="pb"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span><span class="ph">Tap to play</span></button></div></div>
   </div>
 </div></section>
 
@@ -308,11 +307,13 @@ fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{headers:{Accept:'
 }).catch(function(){});
 })();
 </script>
-<script>(function(){var v=document.getElementById('demoV'),b=document.getElementById('tapPlay'),c=document.getElementById('curious'),sc=document.getElementById('slides');if(!v||!b)return;var started=false,tm;
-function hint(){c.classList.add('show');clearTimeout(tm);tm=setTimeout(function(){c.classList.remove('show')},4200)}
-b.addEventListener('click',function(e){e.stopPropagation();started=true;b.classList.add('off');window.__lockinDemo=true;v.muted=false;v.currentTime=0;v.play().catch(function(){v.muted=true;v.play()})});
-v.addEventListener('ended',function(){window.__lockinDemo=false;started=false;b.classList.remove('off');v.currentTime=0});
-sc.addEventListener('click',function(e){if(!started||e.target.closest('a'))return;hint()});
+<script>(function(){var v=document.getElementById('demoV'),b=document.getElementById('tapPlay'),sc=document.getElementById('slides');if(!v||!b)return;
+function play(){window.__lockinDemo=true;b.classList.add('off');v.muted=false;v.play().catch(function(){v.muted=true;v.play()})}
+function pause(){v.pause();b.classList.remove('off')}
+b.addEventListener('click',function(e){e.stopPropagation();play()});
+sc.addEventListener('click',function(){if(!v.classList.contains('on'))return;v.paused?play():pause()});
+v.addEventListener('ended',function(){window.__lockinDemo=false;b.classList.remove('off');v.currentTime=0});
+v.addEventListener('pause',function(){if(v.ended)return;window.__lockinDemo=true});
 })();</script>
 </body>
 </html>
