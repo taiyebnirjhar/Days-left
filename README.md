@@ -1,4 +1,4 @@
-# Days Left
+# Lockin (formerly Days Left)
 
 ### A short book about time, attention, and a phone that does the waiting for you
 

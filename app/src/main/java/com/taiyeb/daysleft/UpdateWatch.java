@@ -49,7 +49,7 @@ public class UpdateWatch extends JobService {
             nm.createNotificationChannel(new NotificationChannel("update", "App update", NotificationManager.IMPORTANCE_DEFAULT));
             Intent i = new Intent(c, MainActivity.class).putExtra(EXTRA, n.version).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             Notification no = new Notification.Builder(c, "update").setColor(Ds.ORANGE).setSmallIcon(R.drawable.ic_fg)
-                    .setContentTitle("Days Left " + n.version + " is available").setContentText("Tap to download and install")
+                    .setContentTitle("Lockin " + n.version + " is available").setContentText("Tap to download and install")
                     .setAutoCancel(true).setContentIntent(PendingIntent.getActivity(c, 7, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build();
             nm.notify(NOTE, no);
         } catch (Throwable e) { Dbg.e("Update", "notification failed", e); }

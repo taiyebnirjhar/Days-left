@@ -235,7 +235,7 @@ public class DownloadService extends Service {
         } else if (job.startsWith("update:")) {
             final Updater.Info n = Updater.pending;
             if (n == null) return;
-            title = "Downloading the update (" + n.version + ")"; text = "Days Left"; pct = 0;
+            title = "Downloading the update (" + n.version + ")"; text = "Lockin"; pct = 0;
             Updater.dlRunning = true; Updater.dlPct = 0; Updater.dlError = "";
             h.post(new Runnable() { @Override public void run() { if (!Updater.dlRunning) return; pct = Math.max(0, Updater.dlPct); text = pct + "%"; h.postDelayed(this, 500); } });
             try {

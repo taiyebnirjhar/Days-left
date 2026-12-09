@@ -516,7 +516,7 @@ final class LearnUi {
         if (p == null) {
             int open = 0;
             for (Item i : its) if (!i.done) open++;
-            TextView t = a.tv(its.isEmpty() ? "Nothing saved yet. In Spotify, YouTube or your browser, tap Share and choose Days Left."
+            TextView t = a.tv(its.isEmpty() ? "Nothing saved yet. In Spotify, YouTube or your browser, tap Share and choose Lockin."
                     : open + " waiting. Tap an item to move it into a plan.", 14, MainActivity.SUB, false);
             t.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(14));
             box.addView(t);

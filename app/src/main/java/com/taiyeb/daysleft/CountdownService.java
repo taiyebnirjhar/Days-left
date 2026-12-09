@@ -63,7 +63,7 @@ public class CountdownService extends Service {
         // (nothing active, or just a repost). Missing it kills the app a few seconds later. tests/host/check_services.py guards this.
         try {
             Notification first = act.isEmpty()
-                    ? new Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_fg).setContentTitle("Days Left").build()
+                    ? new Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_fg).setContentTitle("Lockin").build()
                     : build(act.get(0));
             int fid = act.isEmpty() ? 5998 : nid(act.get(0));
             if (Build.VERSION.SDK_INT >= 29) startForeground(fid, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(fid, first);

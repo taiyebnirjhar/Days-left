@@ -60,11 +60,11 @@ jobs:
           echo "key in secret: $want"; echo "key in APK:    $got"
           [ "$want" = "$got" ] || { echo "::error::APK is not signed with the key from SIGNING_PASSPHRASE"; exit 1; }
       - if: steps.v.outputs.skip == 'false'
-        run: cp app/build/outputs/apk/debug/app-debug.apk DaysLeft-${{ steps.v.outputs.tag }}.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk Lockin-${{ steps.v.outputs.tag }}.apk
       - if: steps.v.outputs.skip == 'false'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.v.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          files: DaysLeft-*.apk
+          files: Lockin-*.apk
           generate_release_notes: true

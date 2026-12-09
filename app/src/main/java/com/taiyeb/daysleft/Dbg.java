@@ -113,7 +113,7 @@ final class Dbg {
         StringBuilder b = new StringBuilder();
         try {
             android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
-            b.append("Days Left ").append(pi.versionName).append(" (").append(pi.versionCode).append(")\n");
+            b.append("Lockin ").append(pi.versionName).append(" (").append(pi.versionCode).append(")\n");
         } catch (Throwable ignored) {}
         b.append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(", Android ").append(Build.VERSION.RELEASE)
                 .append(" (API ").append(Build.VERSION.SDK_INT).append("), ").append(Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "?")

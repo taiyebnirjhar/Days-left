@@ -104,7 +104,7 @@ public class PlaybackService extends Service {
         long pos = (long) (Player.pos() * 1000), dur = (long) (Player.dur() * 1000);
         session.setMetadata(new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, it != null ? it.title : Player.title)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Days Left")
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Lockin")
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, dur).build());
         session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SEEK_TO

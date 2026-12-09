@@ -260,7 +260,7 @@ public class Updater {
                     try {   // from the background Android may not open the screen by itself: a tap on this notification does
                         android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
                         nm.createNotificationChannel(new android.app.NotificationChannel("update", "App update", android.app.NotificationManager.IMPORTANCE_DEFAULT));
-                        nm.notify(7302, new android.app.Notification.Builder(c, "update").setColor(Ds.ORANGE).setSmallIcon(R.drawable.ic_fg).setContentTitle("Days Left update is ready")
+                        nm.notify(7302, new android.app.Notification.Builder(c, "update").setColor(Ds.ORANGE).setSmallIcon(R.drawable.ic_fg).setContentTitle("Lockin update is ready")
                                 .setContentText("Tap to install").setAutoCancel(true)
                                 .setContentIntent(PendingIntent.getActivity(c, 7, confirm, PendingIntent.FLAG_IMMUTABLE)).build());
                     } catch (Exception ignored) {}

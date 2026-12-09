@@ -407,7 +407,7 @@ public final class EpubToPdf {
             offs.add(c.n); c.put("2 0 obj\n<< /Type /Pages /Kids [" + kids + "] /Count " + np + " >>\nendobj\n");
             offs.add(c.n); c.put("3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>\nendobj\n");
             offs.add(c.n); c.put("4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>\nendobj\n");
-            offs.add(c.n); c.put("5 0 obj\n<< /Title (" + encode(title.isEmpty() ? "Book" : title, null) + ") /Producer (Days Left) >>\nendobj\n");
+            offs.add(c.n); c.put("5 0 obj\n<< /Title (" + encode(title.isEmpty() ? "Book" : title, null) + ") /Producer (Lockin) >>\nendobj\n");
             for (int p = 0; p < np; p++) {
                 int po = 6 + 2 * p, co = po + 1;
                 offs.add(c.n);

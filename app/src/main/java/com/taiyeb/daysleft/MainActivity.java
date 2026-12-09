@@ -746,7 +746,7 @@ public class MainActivity extends Activity {
         left.setOnClickListener(v -> { Store.setNum(this, "tab", 0); renderList(); });
         bar.addView(left, new FrameLayout.LayoutParams(-2, dp(44), Gravity.START | Gravity.CENTER_VERTICAL));
 
-        PixelText wm = new PixelText(this, "DAYS LEFT", dp(3), TXT);
+        PixelText wm = new PixelText(this, "LOCKIN", dp(3), TXT);
         bar.addView(wm, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
         LinearLayout right = hrow();
@@ -1363,7 +1363,7 @@ public class MainActivity extends Activity {
         c.addView(label("Experimental"));
         c.addView(switchRow("Android 16 status-bar chip", "Only some phones show it. Samsung usually doesn't", Store.flag(this, "chip", false), v -> { Store.setFlag(this, "chip", v); sync(); }), lp(-1, -2, 0, 0, 0, 10));
 
-        TextView ver = tv("Days Left " + Updater.installedVersion(this), 12, SUB, false);
+        TextView ver = tv("Lockin " + Updater.installedVersion(this), 12, SUB, false);
         ver.setGravity(Gravity.CENTER);
         c.addView(ver, lp(-1, -2, 0, 20, 0, 0));
         sv.addView(c);
@@ -1657,7 +1657,7 @@ public class MainActivity extends Activity {
             tick[0].run();
         });
         copy.setOnClickListener(x -> {
-            String all = "=== Days Left voice speed test ===\n" + VoiceBench.report;
+            String all = "=== Lockin voice speed test ===\n" + VoiceBench.report;
             ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Voice speed test", all));
             Toast.makeText(this, "Copied. Paste it into the chat", Toast.LENGTH_SHORT).show();
         });
@@ -1988,7 +1988,7 @@ public class MainActivity extends Activity {
     /** Starts the background download (then the installer); asks for the install permission first if Android needs it. */
     void startUpdate(Updater.Info n, TextView sub, boolean[] busy) {
         if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
-            Toast.makeText(this, "Allow installs from Days Left, then tap Update again", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Allow installs from Lockin, then tap Update again", Toast.LENGTH_LONG).show();
             startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
             return;
         }
@@ -2070,13 +2070,13 @@ public class MainActivity extends Activity {
         btns.setPadding(dp(20), dp(8), dp(20), dp(16));
         TextView clear = button("Clear", CARD2, TXT), share = button("Share", CARD2, TXT), copy = button("Copy", Ds.ORANGE, DARK);
         copy.setOnClickListener(v -> {
-            String all = "=== Days Left log ===\n" + Dbg.header(this) + "\n" + logText(logFilter, 200000);
-            ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Days Left log", all));
+            String all = "=== Lockin log ===\n" + Dbg.header(this) + "\n" + logText(logFilter, 200000);
+            ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Lockin log", all));
             Toast.makeText(this, "Copied " + (all.length() / 1024 + 1) + " KB. Paste it into the chat", Toast.LENGTH_SHORT).show();
         });
         share.setOnClickListener(v -> {
-            String all = "=== Days Left log ===\n" + Dbg.header(this) + "\n" + logText(logFilter, 100000);
-            startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, all).putExtra(Intent.EXTRA_SUBJECT, "Days Left log"), "Share log"));
+            String all = "=== Lockin log ===\n" + Dbg.header(this) + "\n" + logText(logFilter, 100000);
+            startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, all).putExtra(Intent.EXTRA_SUBJECT, "Lockin log"), "Share log"));
         });
         clear.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("Clear the whole log?").setNegativeButton("Cancel", null)
                 .setPositiveButton("Clear", (d, w) -> { Dbg.clear(); refresh.run(); }).show());
