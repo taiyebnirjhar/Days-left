@@ -299,8 +299,8 @@ var REPO='taiyebnirjhar/Days-left';
 fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{headers:{Accept:'application/vnd.github+json'}}).then(function(r){return r.ok?r.json():Promise.reject()}).then(function(j){
  var a=(j.assets||[]).filter(function(x){return /\.apk$/i.test(x.name)})[0];if(!a)return;
  $$('a[data-dl]').forEach(function(l){l.href=a.browser_download_url;l.setAttribute('download',a.name)});
- var mb=Math.round(a.size/1048576)+' MB',v=j.tag_name||'';
- $('#dlmeta').textContent='Free · no account · no ads · works offline · Android 8+ · '+v+' · '+mb;$('#dlmeta2').textContent=v+' · '+mb;document.title='Lockin '+v+' — download for Android';
+ var mb=Math.round(a.size/1048576)+' MB';
+ $('#dlmeta').textContent='Free · no account · no ads · works offline · Android 8+ · '+mb;$('#dlmeta2').textContent='Free · '+mb;
 }).catch(function(){});
 })();
 </script>
