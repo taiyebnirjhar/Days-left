@@ -53,7 +53,6 @@ header{position:sticky;top:0;z-index:50;padding:12px 0;backdrop-filter:blur(14px
 @media(max-width:900px){.hero-grid{grid-template-columns:1fr}.hero-phone{order:-1;margin:0 auto 8px}}
 /* phone */
 .phone{position:relative;width:min(300px,76vw);aspect-ratio:9/19.4;background:#1d1a1a;border-radius:42px;padding:9px;box-shadow:0 40px 80px -30px rgba(40,30,30,.55),0 0 0 2px #3a3535 inset}
-.phone:before{content:"";position:absolute;top:16px;left:50%;transform:translateX(-50%);width:62px;height:16px;background:#0e0c0c;border-radius:99px;z-index:3}
 .screen{position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;background:#fff}
 .screen img{width:100%;height:100%;object-fit:cover;object-position:top}
 .float{position:absolute;background:var(--card);border-radius:18px;padding:11px 15px;font-size:13px;font-weight:600;box-shadow:0 16px 40px -14px rgba(40,30,30,.4);display:flex;align-items:center;gap:9px;white-space:nowrap;animation:bob 5s ease-in-out infinite}
@@ -95,8 +94,6 @@ header{position:sticky;top:0;z-index:50;padding:12px 0;backdrop-filter:blur(14px
 .exp-phone{display:flex;justify-content:center;position:relative}
 .slides img{position:absolute;inset:0;opacity:0;transition:opacity .6s}
 .slides img.on{opacity:1}
-.bar{position:absolute;left:12px;right:12px;bottom:14px;height:4px;background:rgba(255,255,255,.3);border-radius:4px;z-index:4;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:var(--or)}
 @media(max-width:900px){.exp-grid{grid-template-columns:1fr}.exp-phone{order:-1}}
 /* how */
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
@@ -204,7 +201,7 @@ footer{padding:44px 0 60px;color:var(--sub);font-size:14px}
     </div>
   </div>
   <div class="exp-phone rv" style="--d:.15s">
-    <div class="phone"><div class="screen slides" id="slides"><img class="on" src="img/r_mark.webp" alt="The sentence being read is underlined"><img src="img/r_scroll.webp" alt="Scrolling mode with the marker moving across the pages"><img src="img/r_pin.webp" alt="Pins, Play page and Find page"><div class="bar"><i id="prog"></i></div></div></div>
+    <div class="phone"><div class="screen slides" id="slides"><img class="on" src="img/r_mark.webp" alt="The sentence being read is underlined"><img src="img/r_scroll.webp" alt="Scrolling mode with the marker moving across the pages"><img src="img/r_pin.webp" alt="Pins, Play page and Find page"></div></div>
   </div>
 </div></section>
 
@@ -298,11 +295,11 @@ var start=new Date();start.setHours(0,0,0,0);
 function upd(){var t=new Date(gi.value+'T00:00:00'),n=new Date();n.setHours(0,0,0,0);var days=Math.max(0,Math.round((t-n)/864e5));$('#pixnum').innerHTML=pix(String(days),'#F55313',64);$('#daysword').textContent=days===1?'day left':'days left';var total=Math.max(1,Math.round((t-start)/864e5)),done=Math.min(30,Math.round(30*(1-days/Math.max(total,1))));$$('i',bl).forEach(function(b,i){b.className=i<done?'f':''})}
 gi.addEventListener('input',upd);upd();
 /* experience slider */
-var tabs=$$('.tab'),imgs=$$('#slides img'),cur=0,prog=$('#prog'),T=5000,t0=Date.now(),paused=false;
+var tabs=$$('.tab'),imgs=$$('#slides img'),cur=0,T=5000,t0=Date.now(),paused=false;
 function go(i){cur=i;tabs.forEach(function(t,k){t.classList.toggle('on',k===i)});imgs.forEach(function(m,k){m.classList.toggle('on',k===i)});t0=Date.now()}
 tabs.forEach(function(t,i){t.addEventListener('click',function(){go(i)})});
 $('#experience').addEventListener('pointerenter',function(){paused=true});$('#experience').addEventListener('pointerleave',function(){paused=false;t0=Date.now()});
-(function tick(){if(!paused){var p=(Date.now()-t0)/T;prog.style.width=Math.min(100,p*100)+'%';if(p>=1)go((cur+1)%tabs.length)}requestAnimationFrame(tick)})();
+(function tick(){if(!paused){var p=(Date.now()-t0)/T;if(p>=1)go((cur+1)%tabs.length)}requestAnimationFrame(tick)})();
 /* screens carousel */
 var car=$('#car'),step=function(){return car.firstElementChild.getBoundingClientRect().width+24};
 $('#next').onclick=function(){car.scrollBy({left:step(),behavior:'smooth'})};$('#prev').onclick=function(){car.scrollBy({left:-step(),behavior:'smooth'})};
