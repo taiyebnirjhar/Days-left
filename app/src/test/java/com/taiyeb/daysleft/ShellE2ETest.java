@@ -174,7 +174,7 @@ public class ShellE2ETest {
             try (java.io.FileOutputStream o = new java.io.FileOutputStream(System.getenv("SHOTS") + "/studio.png")) { sb.compress(Bitmap.CompressFormat.PNG, 100, o); }
             Bitmap ib = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888);
             Canvas ic = new Canvas(ib);
-            ic.drawColor(0xFFFF6A1F);
+            ic.drawColor(0xFFF55313);
             android.graphics.drawable.Drawable fg = a.getDrawable(R.drawable.ic_launcher_fg);
             fg.setBounds(0, 0, 432, 432); fg.draw(ic);
             try (java.io.FileOutputStream o = new java.io.FileOutputStream(System.getenv("SHOTS") + "/icon.png")) { ib.compress(Bitmap.CompressFormat.PNG, 100, o); }
