@@ -189,10 +189,13 @@ public class MainActivity extends Activity {
 
     int alpha(int c, int a) { return (c & 0x00FFFFFF) | (a << 24); }
 
+    /** One knob for the size of all text built with tv(): 1 = as designed. */
+    static final float TEXT_SCALE = 0.93f;
+
     TextView tv(String s, float sp, int col, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(sp);
+        t.setTextSize(sp * TEXT_SCALE);
         t.setTextColor(col);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         return t;
@@ -790,8 +793,8 @@ public class MainActivity extends Activity {
             final int idx = i;
             boolean on = tab() == i;
             FrameLayout item = new FrameLayout(this);
-            item.setBackground(rr(on ? Ds.PILL_ON : 0, 23));
-            item.addView(ico(icons[i], on ? 0xFFFFFFFF : 0xFF8C8C96, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+            item.setBackground(rr(on ? Ds.PILL_ON : 0, 24));
+            item.addView(ico(icons[i], on ? 0xFFFFFFFF : 0xFF8C8C96, 28), new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
             if ((i == 0 && dueToday() > 0 && !on) || (i == 1 && Learn.pending(this) > 0 && !on)) {
                 View dot = new View(this);
                 dot.setBackground(rr(Ds.ORANGE, 4));
@@ -801,22 +804,22 @@ public class MainActivity extends Activity {
             }
             item.setContentDescription(names[i]);
             item.setOnClickListener(v -> { if (tab() != idx) { Store.setNum(this, "tab", idx); renderList(); listBox.setAlpha(0f); listBox.setTranslationY(dp(10)); listBox.animate().alpha(1f).translationY(0).setDuration(180).start(); } });
-            navBar.addView(item, lp(dp(46), dp(46), i == 0 ? 0 : 2, 0, 0, 0));
+            navBar.addView(item, lp(dp(48), dp(48), i == 0 ? 0 : 2, 0, 0, 0));
         }
         FrameLayout gear = new FrameLayout(this);
-        gear.addView(ico(0, 0xFF8C8C96, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        gear.addView(ico(0, 0xFF8C8C96, 28), new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
         gear.setContentDescription("Settings");
         gear.setOnClickListener(v -> showSettings());
-        navBar.addView(gear, lp(dp(46), dp(46), 2, 0, 0, 0));
+        navBar.addView(gear, lp(dp(48), dp(48), 2, 0, 0, 0));
         FrameLayout plus = new FrameLayout(this);
-        plus.setBackground(rr(Ds.ORANGE, 23));
-        plus.addView(ico(2, DARK, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        plus.setBackground(rr(Ds.ORANGE, 24));
+        plus.addView(ico(2, DARK, 28), new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
         plus.setContentDescription("Add");
         plus.setOnClickListener(v -> {
             int t = tab();
             showAdd(t == 1 || t == 2 ? 1 : 0, t == 2);
         });
-        navBar.addView(plus, lp(dp(46), dp(46), 8, 0, 0, 0));
+        navBar.addView(plus, lp(dp(48), dp(48), 8, 0, 0, 0));
         return navBar;
     }
 
@@ -907,7 +910,7 @@ public class MainActivity extends Activity {
             return Long.compare(x.rest.toMinutes(), y.rest.toMinutes());
         });
         boolean first = true;
-        for (Cd d : l) { listBox.addView(card(d, first && !Calc.of(d, now).passed), lp(-1, -2, 0, 0, 0, 14)); first = false; }
+        for (Cd d : l) { listBox.addView(card(d, false), lp(-1, -2, 0, 0, 0, 14)); first = false; }
     }
 
     void part(SpannableStringBuilder b, String num, float scale, int numCol, String unit) {

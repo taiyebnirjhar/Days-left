@@ -6,7 +6,7 @@ Plain Java, no androidx, all views built in code. Keep it that way. Package `com
 ## Build
 - `gradle assembleDebug --no-daemon -q` (AGP 8.10.1, compileSdk 36, minSdk 26, NDK 27.2.12479018, cmake 3.22.1, abi arm64-v8a only)
 - Set `ANDROID_HOME` first. APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.9 (122).
+- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.10 (123).
 - Dependency: `com.tom-roush:pdfbox-android:2.0.27.0`. whisper.cpp is vendored in `app/src/main/cpp/whisper` (CPU only), wrapped by `cpp/jni.cpp`.
 
 ## Features
@@ -154,6 +154,8 @@ Countdowns (status bar, notification, overlay) + Library: eye-friendly PDF reade
 - v4.8 UPDATE WATCH PERMISSION (from the user's 4.6 log): `UpdateWatch.schedule` threw `SecurityException: ACCESS_NETWORK_STATE required for jobs with a connectivity constraint` on every app start, so the background 'update available' alert (v4.1) never ran; the permission is now in the manifest. Same log: `INSTALL_FAILED_VERIFICATION_FAILURE` on the 4.1 and 4.7 installs (the system's package verification, e.g. Play Protect; the app cannot influence it: retry, or turn off 'Scan apps' / allow the install in Play Protect), 4.6 installed fine. The 4.6 log still showed the edge probes because 4.7 (settled-state memory) was not installed yet; a gap at 17305-17414 s ('pace far from this narrator's', outro) was re-listened twice per run only because 4.6 had no memory: since 4.7 a gap given up on twice (`badGaps` + void) is saved in `syncSettled_<id>`; `tests/host/SyncSim.java` check 5 proves the round trip. NOT verified on device.
 
 - v4.9 SMALLER LAUNCHER ICON (user screenshot of the home screen: the hourglass still looked bigger than the neighbours at the v3.95 scale 0.8): `ic_launcher_fg` and `ic_launcher_mono` are scaled to 0.62 inside the adaptive icon (the glyph spans about 35% of the visible icon); the notification icon `ic_fg` is unchanged. NOT verified on the phone.
+
+- v4.10 EQUAL CARDS, TEXT SCALE, BIGGER NAV ICONS (user screenshot: 'make the cards the same size, no first card bigger; adjust the overall text size; nav icons look smaller than the top icons; update the website screenshots'): every countdown card is the same size (`card(d, false)`; the hero variant is unused); `MainActivity.TEXT_SCALE` 0.93 scales all text built with `tv()` (one knob, 1 = as designed); the nav icons and the gear/plus are 28 dp in 48 dp items (were 24 in 46). Site screenshots in docs/img (s_home, s_plans, s_stats, s_dark, s_edit, s_add, s_voice) are regenerated from `ShellE2ETest.screenshots` (SHOTS=dir, 1080x2340, scaled to 540). NOT verified on the phone.
 
 ## Open problems (as of v3.17)
 1. NATIVE CRASH in `Whisper.nRun` (no_timestamps + single_segment, 12 s clip) ~1.7 s after model load on the device. Removing `audio_ctx` did not fix it. v3.17 routes `Whisper.transcribe` through `nRunSegs` instead (the path the sync used successfully). UNVERIFIED on device. Real fix needs a repro: build the JNI/whisper for x86_64 on the host, run both paths with the real model (ggml-base.en-q5_1.bin from huggingface) on a 12 s clip, use gdb/ASan.
