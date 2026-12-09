@@ -142,16 +142,16 @@ public class ShellE2ETest {
     @Test public void screenshots() throws Exception {
         long today = java.time.LocalDate.now().toEpochDay();
         java.util.List<Cd> cds = new java.util.ArrayList<>();
-        String[][] d = {{"Final exam", "📝", "43", "90", "0"}, {"Trip to Cox's Bazar", "✈️", "9", "30", "1"}, {"Anniversary", "💍", "212", "365", "4"}, {"Launch day", "🎯", "0", "20", "2"}};
+        String[][] d = {{"AI engineer interview", "💼", "47", "120", "0"}, {"IELTS exam", "🎓", "63", "150", "1"}, {"Finish Deep Work", "📖", "21", "45", "2"}, {"First job offer", "🎯", "180", "365", "4"}};
         for (int i = 0; i < d.length; i++) {
             Cd c = new Cd(); c.id = i + 1; c.label = d[i][0]; c.emoji = d[i][1]; c.target = today + Long.parseLong(d[i][2]);
             c.start = today + Long.parseLong(d[i][2]) - Long.parseLong(d[i][3]); c.color = Integer.parseInt(d[i][4]); cds.add(c);
         }
         Store.save(a, cds);
-        Plan p = new Plan(); p.id = 1; p.name = "Summer reading"; p.emoji = "📚"; p.start = today - 20; p.deadline = today + 40; p.color = 0;
+        Plan p = new Plan(); p.id = 1; p.name = "Become an AI engineer"; p.emoji = "📚"; p.start = today - 20; p.deadline = today + 40; p.color = 0;
         Learn.savePlans(a, java.util.Collections.singletonList(p));
         java.util.List<Item> its = new java.util.ArrayList<>();
-        for (int i = 0; i < 5; i++) { Item it = new Item(); it.id = i + 1; it.planId = 1; it.title = "Book " + (i + 1); it.mins = 360; it.done = i < 3; it.doneAt = System.currentTimeMillis() - i * 26L * 3600 * 1000; its.add(it); }
+        for (int i = 0; i < 5; i++) { Item it = new Item(); it.id = i + 1; it.planId = 1; it.title = new String[]{"Deep Work","Atomic Habits","AI Engineering","Mastery","Essentialism"}[i]; it.mins = 360; it.done = i < 3; it.doneAt = System.currentTimeMillis() - i * 26L * 3600 * 1000; its.add(it); }
         Learn.saveItems(a, its);
         for (int i = 0; i < 4; i++) {
             Store.setNum(a, "tab", i);
