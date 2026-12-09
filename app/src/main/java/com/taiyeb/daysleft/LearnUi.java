@@ -366,7 +366,7 @@ final class LearnUi {
         s.setGravity(Gravity.CENTER);
         s.setPadding(a.dp(16), 0, a.dp(16), 0);
         e.addView(s, new LinearLayout.LayoutParams(-1, -2));
-        e.addView(actionRow("📖", "Read a book", "Open a PDF, add its audiobook link", this::newBook, true), a.lp(-1, -2, 0, 26, 0, 10));
+        e.addView(actionRow("📖", "Read a book", "Open a PDF or EPUB, add its audiobook link", this::newBook, true), a.lp(-1, -2, 0, 26, 0, 10));
         e.addView(actionRow("📚", "Learning plan", "Many items with one deadline", () -> showPlanEditor(newPlan(), true), true), a.lp(-1, -2, 0, 0, 0, 10));
         e.addView(actionRow("📥", "Save for later", "A link or title to get to soon", this::saveOne, true), a.lp(-1, -2, 0, 0, 0, 10));
         box.addView(e, new LinearLayout.LayoutParams(-1, -2));
@@ -383,7 +383,7 @@ final class LearnUi {
     void addSheet() { a.showAdd(1, false); }
 
     void addRows(LinearLayout box, Dialog[] d, boolean planFirst) {
-        View book = actionRow("📖", "Read a book", "Open a PDF, add its audiobook link", () -> { d[0].dismiss(); newBook(); }, false);
+        View book = actionRow("📖", "Read a book", "Open a PDF or EPUB, add its audiobook link", () -> { d[0].dismiss(); newBook(); }, false);
         View plan = actionRow("📚", "Learning plan", "Many items with one deadline", () -> { d[0].dismiss(); showPlanEditor(newPlan(), true); }, false);
         if (planFirst) { box.addView(plan); box.addView(book); } else { box.addView(book); box.addView(plan); }
         box.addView(actionRow("📥", "Save for later", "A link or title to get to soon", () -> { d[0].dismiss(); saveOne(); }, false));
@@ -646,7 +646,7 @@ final class LearnUi {
             pbox.removeAllViews();
             boolean has = !pdf[0].isEmpty();
             TextView val = a.tv(has ? "Change" : "Attach", 14, Ds.ORANGE, true);
-            LinearLayout row = a.row("PDF to read here", has ? pdfName[0] : "Read it in the paper-style reader", val, v -> a.pickPdf((uri, name) -> {
+            LinearLayout row = a.row("Book to read here (PDF or EPUB)", has ? pdfName[0] : "Read it in the paper-style reader", val, v -> a.pickPdf((uri, name) -> {
                 pdf[0] = uri;
                 pdfName[0] = name;
                 if (title.getText().toString().trim().isEmpty()) title.setText(name.replaceFirst("(?i)\\.pdf$", "").replace('_', ' '));

@@ -641,14 +641,17 @@ public class MainActivity extends Activity {
     int tab() { return Store.num(this, "tab", 0); }
     java.util.function.BiConsumer<String, String> pickCb;
 
-    void pickPdf(java.util.function.BiConsumer<String, String> cb) { pickFile("application/pdf", cb); }
+    /** A book: a PDF, or an EPUB (turned into a PDF with a real text layer when it is added, see EpubToPdf). */
+    void pickPdf(java.util.function.BiConsumer<String, String> cb) { pickFile("book", cb); }
 
     void pickAudio(java.util.function.BiConsumer<String, String> cb) { pickFile("audio/*", cb); }
 
     void pickFile(String mime, java.util.function.BiConsumer<String, String> cb) {
         pickCb = cb;
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
+        boolean book = mime.equals("book");
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(book ? "*/*" : mime)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        if (book) i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "application/epub+zip"});
         try { startActivityForResult(i, 77); } catch (Exception e) { Toast.makeText(this, "No file picker found", Toast.LENGTH_SHORT).show(); }
     }
 
@@ -661,7 +664,32 @@ public class MainActivity extends Activity {
         try (android.database.Cursor c = getContentResolver().query(u, null, null, null, null)) {
             if (c != null && c.moveToFirst()) { int ix = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME); if (ix >= 0) name = c.getString(ix); }
         } catch (Exception ignored) {}
+        String type = null;
+        try { type = getContentResolver().getType(u); } catch (Exception ignored) {}
+        if (name.toLowerCase(java.util.Locale.ROOT).endsWith(".epub") || "application/epub+zip".equals(type)) { importEpub(u, name, pickCb); return; }
         pickCb.accept(u.toString(), name);
+    }
+
+    /** EPUB -> PDF in the app's own folder (a few seconds, off the screen thread), then the book carries on as a normal PDF. */
+    void importEpub(Uri u, String name, java.util.function.BiConsumer<String, String> cb) {
+        Toast.makeText(this, "Preparing the EPUB…", Toast.LENGTH_SHORT).show();
+        final String fallback = name.replaceFirst("(?i)\\.epub$", "");
+        new Thread(() -> {
+            try {
+                java.io.File dir = new java.io.File(getFilesDir(), "epub");
+                dir.mkdirs();
+                java.io.File f = new java.io.File(dir, Integer.toHexString(u.toString().hashCode()) + "_" + System.currentTimeMillis() % 100000 + ".pdf");
+                EpubToPdf.Result r;
+                try (java.io.InputStream in = getContentResolver().openInputStream(u); java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+                    r = EpubToPdf.convert(in, out);
+                } catch (Exception e) { f.delete(); throw e; }
+                String title = (r.title.isEmpty() ? fallback : r.title).replaceAll("[\\\\/:*?\"<>|]", " ").trim();
+                runOnUiThread(() -> cb.accept(Uri.fromFile(f).toString(), title + ".pdf"));
+            } catch (Exception e) {
+                Dbg.e("epub", "import failed", e);
+                runOnUiThread(() -> Toast.makeText(this, "Couldn't read this EPUB: " + (e.getMessage() == null ? "unknown error" : e.getMessage()), Toast.LENGTH_LONG).show());
+            }
+        }, "epub-import").start();
     }
     LearnUi learn;
 

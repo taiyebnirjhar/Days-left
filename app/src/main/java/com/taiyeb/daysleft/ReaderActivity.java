@@ -261,6 +261,44 @@ public class ReaderActivity extends Activity {
         return t;
     }
 
+    // ---- text size: the page is a picture, so "text size" scales the page (swipe: the page zoom kept on every page, scroll: the width zoom)
+    TextView tsLabel, tsMinus, tsPlus;
+    float tsSwipe = 1f;   // swipe mode: the zoom every page starts at (1 = fits the screen), remembered per book
+    static final float TS_MAX = 3f;
+
+    float currentTextScale() { return scrollMode && sp != null ? sp.z : pv != null ? pv.zoom : 1f; }
+
+    void refreshTextSize() {
+        if (tsLabel == null) return;
+        float s = currentTextScale();
+        int ink = INK[theme];
+        tsLabel.setText(Math.round(s * 100) + "%");
+        tsLabel.setTextColor(ink);
+        float lo = scrollMode ? ScrollPages.MIN_Z : 1f;
+        tsMinus.setTextColor(ink); tsPlus.setTextColor(ink);
+        tsMinus.setAlpha(s <= lo + 0.01f ? 0.35f : 1f);
+        tsPlus.setAlpha(s >= (scrollMode ? ScrollPages.MAX_Z : TS_MAX) - 0.01f ? 0.35f : 1f);
+    }
+
+    /** One step bigger (dir 1) or smaller (-1), about 10% of the current size; heard at once, remembered per book. */
+    void stepTextSize(int dir) {
+        float f = dir > 0 ? 1.1f : 1f / 1.1f;
+        if (scrollMode && sp != null) {
+            sp.setZoomAround(sp.z * f, sp.getWidth() / 2f);
+            sp.saveZoom();
+        } else if (pv != null) {
+            float nz = Math.max(1f, Math.min(TS_MAX, pv.zoom * f));
+            if (Math.abs(nz - 1f) < 0.06f) nz = 1f;
+            pv.px *= nz / pv.zoom; pv.py *= nz / pv.zoom;
+            pv.zoom = nz;
+            pv.clampPan();
+            tsSwipe = nz;
+            Store.setNum(this, "rdTS_" + item.id, Math.round(nz * 100));
+            pv.invalidate();
+        }
+        refreshTextSize();
+    }
+
     int lastLand = -1;
 
     void updateMode() {
@@ -607,7 +645,7 @@ public class ReaderActivity extends Activity {
             if (scrollMode && sp != null) {
                 // on its side the marker is followed by scrolling (the page changes inside the scroll), not by page turns
                 if (followOn && st == 1 && now - lastManual > 5000 && hlFrom >= 0 && settings.getVisibility() != View.VISIBLE) sp.follow(hlFrom);
-            } else if (fw >= 0 && followOn && st == 1 && now - lastManual > 5000 && pv != null && !pv.dragging && pv.zoom <= 1.01f && settings.getVisibility() != View.VISIBLE) {
+            } else if (fw >= 0 && followOn && st == 1 && now - lastManual > 5000 && pv != null && !pv.dragging && pv.zoom <= tsSwipe + 0.01f && settings.getVisibility() != View.VISIBLE) {
                 int pg = bi.pageOf(fw);
                 if (pg != cur) goTo(pg, false);
             }
@@ -1688,6 +1726,36 @@ public class ReaderActivity extends Activity {
         settings.addView(pc, lpm(-1, -2, 0, 14, 0, 0));
         refreshPageChangeSeg();
 
+        // text size: A- / 100% / A+
+        tsSwipe = Math.max(1f, Math.min(TS_MAX, Store.num(this, "rdTS_" + item.id, 100) / 100f));
+        LinearLayout tsr = new LinearLayout(this);
+        tsr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView tst = new TextView(this);
+        tst.setText("Text size");
+        tst.setTextSize(15);
+        tst.setTag("txt");
+        tsr.addView(tst, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout tsb = new LinearLayout(this);
+        tsb.setTag("segbox");
+        tsb.setGravity(Gravity.CENTER_VERTICAL);
+        tsb.setBackground(rr((INK[theme] & 0x00FFFFFF) | 0x1F000000, 12));
+        tsMinus = new TextView(this); tsMinus.setText("A\u2212"); tsMinus.setTextSize(14); tsMinus.setTypeface(null, android.graphics.Typeface.BOLD);
+        tsLabel = new TextView(this); tsLabel.setTextSize(14); tsLabel.setGravity(Gravity.CENTER); tsLabel.setMinWidth(dp(56));
+        tsPlus = new TextView(this); tsPlus.setText("A+"); tsPlus.setTextSize(18); tsPlus.setTypeface(null, android.graphics.Typeface.BOLD);
+        for (TextView t : new TextView[]{tsMinus, tsLabel, tsPlus}) { t.setTag("pill"); t.setGravity(Gravity.CENTER); t.setPadding(dp(14), dp(7), dp(14), dp(7)); tsb.addView(t); }
+        tsMinus.setContentDescription("Smaller text");
+        tsPlus.setContentDescription("Bigger text");
+        tsMinus.setOnClickListener(v -> stepTextSize(-1));
+        tsPlus.setOnClickListener(v -> stepTextSize(1));
+        tsLabel.setOnClickListener(v -> {   // tap the number: back to 100%
+            if (scrollMode && sp != null) { sp.setZoomAround(1f, sp.getWidth() / 2f); sp.saveZoom(); }
+            else if (pv != null) { pv.zoom = 1; pv.px = pv.py = 0; tsSwipe = 1; Store.setNum(this, "rdTS_" + item.id, 100); pv.invalidate(); }
+            refreshTextSize();
+        });
+        tsr.addView(tsb);
+        settings.addView(tsr, lpm(-1, -2, 0, 14, 0, 0));
+        refreshTextSize();
+
         LinearLayout tr = new LinearLayout(this);
         tr.setGravity(Gravity.CENTER_VERTICAL);
         TextView tt = new TextView(this);
@@ -1774,6 +1842,7 @@ public class ReaderActivity extends Activity {
         View sb = settings.findViewWithTag("segbox");
         if (sb != null) sb.setBackground(rr((INK[theme] & 0x00FFFFFF) | 0x1F000000, 12));
         refreshPageChangeSeg();
+        refreshTextSize();
     }
 
     void skin() {
@@ -2191,7 +2260,7 @@ public class ReaderActivity extends Activity {
                     invalidate();
                     return true;
                 }
-                @Override public void onScaleEnd(ScaleGestureDetector d) { scaling = false; if (zoom < 1.05f) resetZoom(); }
+                @Override public void onScaleEnd(ScaleGestureDetector d) { scaling = false; if (zoom < tsSwipe + 0.05f) resetZoom(); refreshTextSize(); }
             });
             gd = new GestureDetector(ReaderActivity.this, new GestureDetector.SimpleOnGestureListener() {
                 @Override public boolean onDown(MotionEvent e) { flung = false; dragging = false; cancelAnim(); return true; }
@@ -2205,7 +2274,7 @@ public class ReaderActivity extends Activity {
                 }
                 @Override public boolean onDoubleTap(MotionEvent e) {
                     if (locked) return true;   // no zoom by accident while locked
-                    if (zoom > 1.05f) resetZoom();
+                    if (zoom > tsSwipe + 0.05f) resetZoom();
                     else {
                         zoom = 2.4f;
                         px = (e.getX() - getWidth() / 2f) * (1 - zoom);
@@ -2231,7 +2300,15 @@ public class ReaderActivity extends Activity {
                     return false;
                 }
                 @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
-                    if (zoom > 1.01f || !dragging) return false;
+                    if (zoom > 1.01f) {   // enlarged text: a quick flick past the edge of the page turns it
+                        float mx = (zoom - 1) * getWidth() / 2f, my = (zoom - 1) * getHeight() / 2f;
+                        if (Math.abs(vx) > Math.abs(vy) && vx < -1200 && px <= -mx + 2 && cur < n - 1) { settle(1); return true; }
+                        if (Math.abs(vx) > Math.abs(vy) && vx > 1200 && px >= mx - 2 && cur > 0) { settle(-1); return true; }
+                        if (Math.abs(vy) >= Math.abs(vx) && vy < -1200 && py <= -my + 2 && cur < n - 1) { settle(1); return true; }
+                        if (Math.abs(vy) >= Math.abs(vx) && vy > 1200 && py >= my - 2 && cur > 0) { settle(-1); return true; }
+                        return false;
+                    }
+                    if (!dragging) return false;
                     flung = true;
                     if (vx < -900) settle(cur < n - 1 ? 1 : 0);
                     else if (vx > 900) settle(cur > 0 ? -1 : 0);
@@ -2256,12 +2333,13 @@ public class ReaderActivity extends Activity {
 
         void cancelAnim() { if (anim != null) { anim.cancel(); anim = null; } }
 
-        void resetZoom() { zoom = 1; px = py = 0; }
+        /** The page's start at the reader's text size: when it is bigger than the screen, the top-left corner is shown. */
+        void resetZoom() { zoom = tsSwipe; px = (zoom - 1) * getWidth() / 2f; py = (zoom - 1) * getHeight() / 2f; }
 
         /** Turning the phone: a zoom/pan from the other shape would leave the page off screen. */
         @Override protected void onSizeChanged(int w, int h2, int ow, int oh) {
             super.onSizeChanged(w, h2, ow, oh);
-            if (ow != 0 || oh != 0) { zoom = 1; px = py = 0; dragX = 0; }
+            resetZoom(); if (ow != 0 || oh != 0) dragX = 0;
             post(ReaderActivity.this::updateMode);   // also the first time: a book opened with the phone already on its side
         }
 
