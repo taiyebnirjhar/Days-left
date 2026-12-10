@@ -158,6 +158,10 @@ footer{padding:44px 0 60px;color:var(--sub);font-size:14px}
 .rv.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.track,.float{animation:none}.rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
 </style>
+<link rel="preload" as="image" href="img/covers/id_6424160.webp">
+<link rel="preload" as="image" href="img/covers/id_8479576.webp">
+<link rel="preload" as="image" href="img/covers/id_10170095.webp">
+<link rel="preload" as="image" href="img/covers/id_10449931.webp">
 </head>
 <body>
 <header><div class="wrap nav">
@@ -278,7 +282,7 @@ for(var k=0;k<2;k++)SP.forEach(function(b,i){var w=b[3]==='Bebas Neue'?.5:b[3]==
 sp.innerHTML=h;
 /* covers */
 var C=['id/6424160','id/8479576','id/10170095','id/10449931','id/8270423','id/7988607','id/12539702','isbn/9781439167342','id/15091156','id/288439','id/10389354','id/14428293','id/9173899','id/13290711','id/7285986','id/8305903'];
-function row(el,list){var s='';for(var k=0;k<2;k++)list.forEach(function(c){s+='<div class="cov"><img loading="lazy" referrerpolicy="no-referrer" alt="" src="https://covers.openlibrary.org/b/'+c+'-L.jpg"></div>'});el.innerHTML=s}
+function row(el,list){var s='';for(var k=0;k<2;k++)list.forEach(function(c){s+='<div class="cov"><img decoding="async" width="340" height="510" alt="" src="img/covers/'+c.replace('/','_')+'.webp"></div>'});el.innerHTML=s}
 row($('#cov1'),C.slice(0,8));row($('#cov2'),C.slice(8).concat(C.slice(0,2)));
 /* reveal */
 var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.12});
