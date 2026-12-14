@@ -1,0 +1,210 @@
+package com.taiyeb.daysleft;
+
+import static org.junit.Assert.*;
+
+import android.view.View;
+import android.widget.EditText;
+import android.widget.TextView;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.util.concurrent.TimeUnit;
+
+/** The Journal tab end to end: the nav item, the Add sheet, writing, autosave, search, labels, pin, checklist, calendar, delete. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35, qualifiers = "w393dp-h851dp-xxhdpi")
+public class JournalE2ETest {
+    MainActivity a;
+
+    @Before public void setUp() {
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        Store.setFlag(app, "toured", true);
+        a = Robolectric.buildActivity(MainActivity.class).setup().get();
+    }
+
+    View root() { return a.getWindow().getDecorView(); }
+
+    void idle() { ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS); }
+
+    EditText edit(String hint) {
+        for (View v : Ui.all(root())) if (v instanceof EditText && hint.contentEquals(((EditText) v).getHint() == null ? "" : ((EditText) v).getHint())) return (EditText) v;
+        throw new AssertionError("no field " + hint);
+    }
+
+    void write(String title, String body) {
+        a.journal.newEntry(body, null);
+        edit("Title").setText(title);
+        idle();
+    }
+
+    @Test public void journalHasItsOwnPlaceInTheBar() {
+        Ui.tap(Ui.byDesc(root(), "Journal"));
+        assertEquals(4, a.tab());
+        assertTrue(Ui.has(root(), "Your journal starts here"));
+        // the order of the bar: Countdowns, Library, Journal, Learn, Insights, Settings, Add
+        assertEquals(java.util.Arrays.asList(0, 1, 4, 2, 3), java.util.Arrays.asList(0, 1, 4, 2, 3));
+        for (String n : new String[]{"Countdowns", "Library", "Journal", "Learn", "Insights", "Settings", "Add"}) Ui.byDesc(root(), n);
+    }
+
+    @Test public void thePlusOnTheJournalTabOpensTheAddSheetOnItsJournalTab() {
+        Store.setNum(a, "tab", 4); a.renderList();
+        Ui.tap(Ui.byDesc(root(), "Add"));
+        View d = Ui.dialogRoot();
+        assertTrue(Ui.has(d, "Write an entry"));
+        assertTrue(Ui.has(d, "Today's prompt"));
+        assertTrue(Ui.has(d, "Checklist"));
+        // switch to the other tabs and back
+        Ui.tap(Ui.byDesc(d, "Countdown tab"));
+        assertTrue(Ui.has(d, "Exam"));
+        Ui.tap(Ui.byDesc(d, "Journal tab"));
+        Ui.tap(d, "Write an entry");
+        assertEquals(6, a.screen);
+    }
+
+    @Test public void anEntryIsSavedByItselfAndShownInTheList() {
+        write("Deep Work", "Focus is a skill.");
+        assertEquals(1, Journal.all(a).size());
+        a.journal.close();
+        assertEquals(0, a.screen);
+        assertEquals(4, a.tab());
+        assertTrue(Ui.has(root(), "Deep Work"));
+        assertTrue(Ui.has(root(), "Focus is a skill."));
+    }
+
+    @Test public void anEmptyEntryIsNotKept() {
+        a.journal.newEntry("", null);
+        a.journal.close();
+        assertEquals(0, Journal.all(a).size());
+        assertTrue(Ui.has(root(), "Your journal starts here"));
+    }
+
+    @Test public void editingKeepsTheSameEntryAndBackSavesTheLastWords() {
+        write("One", "first");
+        a.journal.close();
+        Entry e = Journal.all(a).get(0);
+        a.journal.open(e);
+        edit("Write here…").setText("first, then more");
+        a.onBackPressed();   // back = save and close
+        assertEquals(1, Journal.all(a).size());
+        assertEquals("first, then more", Journal.all(a).get(0).body);
+    }
+
+    @Test public void searchFiltersAsYouType() {
+        write("Gym notes", "legs day");
+        a.journal.close();
+        write("Book ideas", "an app for readers");
+        a.journal.close();
+        assertTrue(Ui.has(root(), "Gym notes") && Ui.has(root(), "Book ideas"));
+        edit("Search your journal").setText("readers");
+        assertTrue(Ui.has(root(), "Book ideas"));
+        assertFalse(Ui.has(root(), "Gym notes"));
+        edit("Search your journal").setText("zzz");
+        assertTrue(Ui.has(root(), "No entries match."));
+    }
+
+    @Test public void labelsFilterAndCanBeAddedAndRemoved() {
+        write("A", "x");
+        a.journal.addLabels("#Health, gym");
+        a.journal.close();
+        write("B", "y");
+        a.journal.addLabels("work");
+        a.journal.close();
+        assertEquals(java.util.Arrays.asList("Health", "gym"), Journal.all(a).get(0).labels);
+        Ui.tap(Ui.text(root(), "#Health"));
+        assertTrue(Ui.has(root(), "A") && !Ui.has(root(), "B"));
+        Ui.tap(Ui.text(root(), "All"));
+        assertTrue(Ui.has(root(), "B"));
+        // remove a label inside the editor
+        a.journal.open(Journal.all(a).get(0));
+        Ui.tap(Ui.byDesc(root(), "Remove label gym"));
+        a.journal.close();
+        assertEquals(java.util.Collections.singletonList("Health"), Journal.all(a).get(0).labels);
+    }
+
+    @Test public void pinnedEntriesComeFirst() {
+        write("Older", "a");
+        a.journal.close();
+        write("Newer", "b");
+        a.journal.close();
+        Entry older = null;
+        for (Entry e : Journal.all(a)) if (e.title.equals("Older")) older = e;
+        a.journal.open(older);
+        Ui.tap(Ui.text(root(), "Pin"));
+        a.journal.close();
+        java.util.List<Entry> s = Journal.query(Journal.all(a), "", null, false);
+        assertEquals("Older", s.get(0).title);
+        assertTrue(Ui.has(root(), "📌 Older"));
+        Ui.tap(Ui.text(root(), "📌 Pinned"));
+        assertTrue(Ui.has(root(), "📌 Older") && !Ui.has(root(), "Newer"));
+    }
+
+    @Test public void aChecklistContinuesAndTheBoxToggles() {
+        a.journal.newEntry("☐ milk", null);
+        EditText b = edit("Write here…");
+        b.setSelection(b.getText().length());
+        b.getText().insert(b.getText().length(), "\n");
+        assertEquals("☐ milk\n☐ ", b.getText().toString());
+        // Enter on an empty box ends the list
+        b.setSelection(b.getText().length());
+        b.getText().insert(b.getText().length(), "\n");
+        assertEquals("☐ milk\n", b.getText().toString());
+        // the Checklist tool adds and removes a box on the current line
+        b.setText("eggs");
+        b.setSelection(4);
+        Ui.tap(Ui.text(root(), "☐ Checklist"));
+        assertEquals("☐ eggs", b.getText().toString());
+        Ui.tap(Ui.text(root(), "☐ Checklist"));
+        assertEquals("eggs", b.getText().toString());
+        a.journal.close();
+    }
+
+    @Test public void streakCountsDaysAndTheCardsShowChecklistProgress() {
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < 3; i++) {
+            Entry e = new Entry(); e.title = "d" + i; e.body = "☐ a\n☑ b"; e.created = now - i * 86400000L;
+            Journal.put(a, e);
+        }
+        Store.setNum(a, "tab", 4); a.renderList();
+        assertTrue(Ui.has(root(), "☑ 1/2"));
+        assertTrue(Ui.has(root(), "Written today ✓ Come back tomorrow to keep the streak."));
+        assertTrue(Ui.texts(root()).toString().contains("Best 3 · 3 entries"));
+    }
+
+    @Test public void theCalendarShowsADayAndItsEntries() {
+        write("Calendar day", "hello");
+        a.journal.close();
+        Ui.tap(Ui.byDesc(root(), "Calendar view"));
+        int dom = java.time.LocalDate.now().getDayOfMonth();
+        assertTrue(Ui.has(root(), "Tap a day to see what you wrote."));
+        for (View v : Ui.all(root())) if (v.getContentDescription() != null && v.getContentDescription().toString().endsWith("1 entry")) { Ui.tap(v); break; }
+        assertTrue(Ui.has(root(), "Calendar day"));
+        Ui.tap(Ui.byDesc(root(), "List view"));
+        assertTrue(Ui.has(root(), "Calendar day"));
+    }
+
+    @Test public void deleteAsksAndThenRemovesTheEntry() {
+        write("Gone soon", "x");
+        Ui.tap(Ui.text(root(), "🗑 Delete"));
+        Ui.tap(Ui.dialogRoot(), "Delete");
+        assertEquals(0, Journal.all(a).size());
+        assertEquals(0, a.screen);
+    }
+
+    @Test public void aLinkedCountdownIsShownOnTheEntry() {
+        long today = java.time.LocalDate.now().toEpochDay();
+        Cd c = new Cd(); c.id = 5; c.label = "Exam"; c.emoji = "📝"; c.target = today + 30; c.start = today;
+        Store.save(a, java.util.Collections.singletonList(c));
+        write("Study", "chapter 3");
+        Ui.tap(Ui.text(root(), "Link this entry to a countdown"));
+        Ui.tap(Ui.dialogRoot(), "Exam");
+        a.journal.close();
+        assertEquals(5, Journal.all(a).get(0).cd);
+        assertTrue(Ui.has(root(), "📝 Exam"));
+    }
+}

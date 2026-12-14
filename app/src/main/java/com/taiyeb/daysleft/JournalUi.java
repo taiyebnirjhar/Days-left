@@ -1,0 +1,669 @@
+package com.taiyeb.daysleft;
+
+import android.app.Dialog;
+import android.content.Intent;
+import android.graphics.Color;
+import android.text.*;
+import android.view.*;
+import android.view.inputmethod.EditorInfo;
+import android.widget.*;
+import java.time.*;
+import java.time.format.TextStyle;
+import java.util.*;
+
+/** The Journal tab (search, labels, streak, calendar, on this day), the entry editor and the Add-sheet rows. */
+final class JournalUi {
+    final MainActivity a;
+
+    // state of the tab (kept while the app runs)
+    String q = "", label = "";
+    boolean pinnedOnly;
+    int mode;                  // 0 list, 1 calendar
+    YearMonth month = YearMonth.now();
+    LocalDate dayFilter;
+
+    // state of the editor
+    Entry cur;
+    boolean editing;
+    EditText titleF, bodyF;
+    LinearLayout labelBox, quoteBox, linkBox;
+    TextView countF;
+    TextView pinBtn;
+    final Runnable saver = this::saveNow;
+
+    JournalUi(MainActivity a) { this.a = a; }
+
+    LocalDate today() { return LocalDate.now(); }
+
+    // ====================== the tab ======================
+    void tab(LinearLayout box) {
+        List<Entry> all = Journal.all(a);
+        EditText search = new EditText(a);
+        search.setHint("Search your journal");
+        search.setSingleLine(true);
+        search.setText(q);
+        search.setTextColor(MainActivity.TXT);
+        search.setHintTextColor(MainActivity.SUB);
+        search.setTextSize(15);
+        search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        search.setBackground(a.rr(MainActivity.CARD, 20));
+        search.setPadding(a.dp(18), 0, a.dp(18), 0);
+        box.addView(search, a.lp(-1, a.dp(48), 0, 0, 0, 12));
+        box.addView(header(all), a.lp(-1, -2, 0, 0, 0, 12));
+
+        LinearLayout results = a.col();
+        Runnable[] fill = new Runnable[1];
+        fill[0] = () -> fillResults(results, Journal.all(a));
+
+        HorizontalScrollView hs = new HorizontalScrollView(a);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = a.hrow();
+        hs.addView(chips);
+        Runnable[] chipsFill = new Runnable[1];
+        chipsFill[0] = () -> {
+            chips.removeAllViews();
+            List<Entry> now = Journal.all(a);
+            boolean none = label.isEmpty() && !pinnedOnly;
+            chips.addView(chip("All", none, () -> { label = ""; pinnedOnly = false; chipsFill[0].run(); fill[0].run(); }), a.lp(-2, -2, 0, 0, 8, 0));
+            chips.addView(chip("📌 Pinned", pinnedOnly, () -> { pinnedOnly = !pinnedOnly; if (pinnedOnly) label = ""; chipsFill[0].run(); fill[0].run(); }), a.lp(-2, -2, 0, 0, 8, 0));
+            for (String l : Journal.labelsOf(now))
+                chips.addView(chip("#" + l, l.equalsIgnoreCase(label), () -> { label = l.equalsIgnoreCase(label) ? "" : l; pinnedOnly = false; chipsFill[0].run(); fill[0].run(); }), a.lp(-2, -2, 0, 0, 8, 0));
+        };
+        chipsFill[0].run();
+        box.addView(hs, a.lp(-1, -2, 0, 0, 0, 10));
+
+        LinearLayout seg = a.hrow();
+        seg.setBackground(a.rr(MainActivity.CARD2, 16));
+        seg.setPadding(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
+        TextView[] ms = {a.tv("List", 14, MainActivity.TXT, true), a.tv("Calendar", 14, MainActivity.TXT, true)};
+        Runnable[] paint = new Runnable[1];
+        paint[0] = () -> {
+            for (int i = 0; i < 2; i++) {
+                ms[i].setBackground(i == mode ? a.rr(Ds.PILL, 13) : null);
+                ms[i].setTextColor(i == mode ? Color.WHITE : MainActivity.SUB);
+            }
+        };
+        for (int i = 0; i < 2; i++) {
+            final int idx = i;
+            ms[i].setGravity(Gravity.CENTER);
+            ms[i].setPadding(0, a.dp(9), 0, a.dp(9));
+            ms[i].setContentDescription(i == 0 ? "List view" : "Calendar view");
+            ms[i].setOnClickListener(v -> { if (mode != idx) { mode = idx; if (mode == 0) dayFilter = null; paint[0].run(); fill[0].run(); } });
+            seg.addView(ms[i], a.wt(0, 0, 0, 0));
+        }
+        paint[0].run();
+        box.addView(seg, a.lp(-1, -2, 0, 0, 0, 12));
+        box.addView(results);
+        fill[0].run();
+
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int st, int c, int af) {}
+            @Override public void onTextChanged(CharSequence s, int st, int b, int c) {}
+            @Override public void afterTextChanged(Editable s) { q = s.toString(); fill[0].run(); }
+        });
+    }
+
+    TextView chip(String text, boolean on, Runnable go) {
+        TextView t = a.tv(text, 13, on ? Color.WHITE : MainActivity.TXT, true);
+        t.setBackground(a.rr(on ? Ds.PILL : MainActivity.CARD, 16));
+        t.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8));
+        t.setSingleLine(true);
+        t.setOnClickListener(v -> go.run());
+        return t;
+    }
+
+    /** Streak, totals and today's prompt. */
+    View header(List<Entry> all) {
+        LocalDate today = today();
+        int streak = Journal.streak(all, today), best = Journal.bestStreak(all);
+        boolean wroteToday = Journal.countOnDay(all, today) > 0;
+        LinearLayout card = a.col();
+        card.setBackground(a.rr(MainActivity.CARD, 24));
+        card.setPadding(a.dp(16), a.dp(14), a.dp(16), a.dp(14));
+
+        LinearLayout top = a.hrow();
+        top.addView(new PixelText(a, String.valueOf(Math.min(streak, 999)), a.dp(streak > 99 ? 3 : 4.5f), streak > 0 ? Ds.ORANGE : MainActivity.SUB), new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout t = a.col();
+        t.addView(a.tv(streak == 1 ? "day streak" : "day streak", 15, MainActivity.TXT, true));
+        int words = 0;
+        for (Entry e : all) words += Journal.wordCount(e.body) + Journal.wordCount(e.title);
+        t.addView(a.tv("Best " + best + " · " + all.size() + (all.size() == 1 ? " entry" : " entries") + " · " + words + " words", 12, MainActivity.SUB, false));
+        top.addView(t, a.wt(14, 0, 0, 0));
+        card.addView(top);
+
+        if (!wroteToday) {
+            View div = new View(a);
+            div.setBackgroundColor(Ds.LINE);
+            card.addView(div, a.lp(-1, 1, 0, 12, 0, 10));
+            card.addView(a.tv("TODAY'S PROMPT", 11, MainActivity.SUB, true));
+            TextView p = a.tv(Journal.prompt(today), 15, MainActivity.TXT, false);
+            p.setPadding(0, a.dp(4), 0, a.dp(10));
+            card.addView(p);
+            TextView w = a.tv("Write", 14, Ds.INK, true);
+            w.setGravity(Gravity.CENTER);
+            w.setBackground(a.rr(Ds.ORANGE, 16));
+            w.setPadding(a.dp(20), a.dp(9), a.dp(20), a.dp(9));
+            w.setOnClickListener(v -> newEntry(Journal.prompt(today) + "\n\n", null));
+            card.addView(w, new LinearLayout.LayoutParams(-2, -2));
+        } else if (streak > 0) {
+            View div = new View(a);
+            div.setBackgroundColor(Ds.LINE);
+            card.addView(div, a.lp(-1, 1, 0, 12, 0, 8));
+            card.addView(a.tv("Written today ✓ Come back tomorrow to keep the streak.", 13, MainActivity.SUB, false));
+        }
+        return card;
+    }
+
+    void fillResults(LinearLayout out, List<Entry> all) {
+        out.removeAllViews();
+        if (all.isEmpty()) { empty(out); return; }
+        LocalDate today = today();
+        if (mode == 1) calendar(out, all);
+        List<Entry> list;
+        if (mode == 1 && dayFilter != null) list = Journal.ofDay(Journal.query(all, q, label, pinnedOnly), dayFilter);
+        else if (mode == 1) list = new ArrayList<>();
+        else list = Journal.query(all, q, label, pinnedOnly);
+        if (mode == 1 && dayFilter == null) {
+            if (!q.trim().isEmpty() || !label.isEmpty() || pinnedOnly) {
+                list = Journal.query(all, q, label, pinnedOnly);   // searching in the calendar shows matches too
+            } else {
+                TextView hint = a.tv("Tap a day to see what you wrote.", 13, MainActivity.SUB, false);
+                hint.setPadding(a.dp(4), a.dp(6), a.dp(4), a.dp(4));
+                out.addView(hint);
+                return;
+            }
+        }
+        boolean plain = q.trim().isEmpty() && label.isEmpty() && !pinnedOnly && dayFilter == null && mode == 0;
+        if (plain) {
+            List<Entry> otd = Journal.onThisDay(all, today);
+            if (!otd.isEmpty()) {
+                out.addView(a.label("On this day"));
+                for (Entry e : otd) out.addView(card(e, true), a.lp(-1, -2, 0, 0, 0, 10));
+                out.addView(a.label("Entries"));
+            }
+        }
+        if (dayFilter != null) {
+            TextView dl = a.label(dayName(dayFilter));
+            out.addView(dl);
+        }
+        if (list.isEmpty()) {
+            TextView t = a.tv(dayFilter != null ? "Nothing written this day." : "No entries match.", 14, MainActivity.SUB, false);
+            t.setPadding(a.dp(4), a.dp(8), a.dp(4), a.dp(8));
+            out.addView(t);
+            return;
+        }
+        for (Entry e : list) out.addView(card(e, false), a.lp(-1, -2, 0, 0, 0, 10));
+    }
+
+    String dayName(LocalDate d) {
+        return d.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH) + " " + d.getDayOfMonth() + " " + d.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH) + (d.getYear() != today().getYear() ? " " + d.getYear() : "");
+    }
+
+    void empty(LinearLayout out) {
+        LinearLayout e = a.col();
+        e.setGravity(Gravity.CENTER_HORIZONTAL);
+        e.addView(a.emptyMark());
+        TextView t = a.tv("Your journal starts here", 22, MainActivity.TXT, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, a.dp(18), 0, a.dp(6));
+        e.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        TextView s = a.tv("Write what you learned, what you did, what you want to remember. Add labels, pin, search, and save quotes from your books.", 15, MainActivity.SUB, false);
+        s.setGravity(Gravity.CENTER);
+        s.setPadding(a.dp(16), 0, a.dp(16), a.dp(18));
+        e.addView(s, new LinearLayout.LayoutParams(-1, -2));
+        TextView w = a.button("Write your first entry", Ds.ORANGE, Ds.INK);
+        w.setOnClickListener(v -> newEntry("", null));
+        e.addView(w, new LinearLayout.LayoutParams(-2, -2));
+        out.addView(e, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** One entry as a card. */
+    View card(Entry e, boolean otd) {
+        LinearLayout c = a.col();
+        c.setBackground(a.rr(MainActivity.CARD, 22));
+        c.setPadding(a.dp(16), a.dp(14), a.dp(16), a.dp(14));
+        LinearLayout top = a.hrow();
+        String t = e.title.isEmpty() ? (e.body.isEmpty() ? (e.quote.isEmpty() ? "Untitled" : "Quote") : Journal.preview(e.body.split("\n")[0], 40)) : e.title;
+        TextView tt = a.tv((e.pinned ? "📌 " : "") + t, 16, MainActivity.TXT, true);
+        tt.setSingleLine(true);
+        tt.setEllipsize(TextUtils.TruncateAt.END);
+        top.addView(tt, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView st = a.tv(otd ? String.valueOf(e.day().getYear()) : Journal.stamp(e.created, today()), 12, MainActivity.SUB, false);
+        st.setPadding(a.dp(8), 0, 0, 0);
+        top.addView(st);
+        c.addView(top);
+        if (!e.quote.isEmpty()) {
+            TextView qt = a.tv("“" + Journal.preview(e.quote, 120) + "”", 13, MainActivity.SUB, false);
+            qt.setTypeface(qt.getTypeface(), android.graphics.Typeface.ITALIC);
+            qt.setPadding(a.dp(10), a.dp(8), 0, 0);
+            c.addView(qt);
+        }
+        String body = e.title.isEmpty() && !e.body.isEmpty() ? restAfterFirstLine(e.body) : e.body;
+        if (!body.trim().isEmpty()) {
+            TextView b = a.tv(Journal.preview(body, 150), 14, MainActivity.TXT, false);
+            b.setMaxLines(3);
+            b.setEllipsize(TextUtils.TruncateAt.END);
+            b.setPadding(0, a.dp(6), 0, 0);
+            c.addView(b);
+        }
+        LinearLayout meta = a.hrow();
+        int tot = Journal.checkTotal(e.body);
+        if (tot > 0) meta.addView(a.tv("☑ " + Journal.checkDone(e.body) + "/" + tot, 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
+        if (e.book != 0) {
+            Item it = Learn.item(a, e.book);
+            if (it != null) meta.addView(a.tv("📖 " + shortTitle(it.title) + (e.page >= 0 ? " · p." + (e.page + 1) : ""), 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
+        }
+        if (e.cd != 0) {
+            for (Cd d : Store.load(a)) if (d.id == e.cd) { meta.addView(a.tv(d.emoji + " " + shortTitle(d.label), 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0)); break; }
+        }
+        for (String l : e.labels) {
+            TextView lt = a.tv("#" + l, 12, Ds.ORANGE, true);
+            meta.addView(lt, a.lp(-2, -2, 0, 0, 10, 0));
+        }
+        if (meta.getChildCount() > 0) {
+            HorizontalScrollView hs = new HorizontalScrollView(a);
+            hs.setHorizontalScrollBarEnabled(false);
+            hs.setEnabled(false);
+            hs.addView(meta);
+            c.addView(hs, a.lp(-1, -2, 0, 8, 0, 0));
+        }
+        c.setOnClickListener(v -> open(e));
+        return c;
+    }
+
+    static String shortTitle(String s) { return s.length() > 22 ? s.substring(0, 21).trim() + "…" : s; }
+
+    static String restAfterFirstLine(String s) {
+        int i = s.indexOf('\n');
+        return i < 0 ? "" : s.substring(i + 1);
+    }
+
+    // ====================== calendar ======================
+    void calendar(LinearLayout out, List<Entry> all) {
+        LinearLayout card = a.col();
+        card.setBackground(a.rr(MainActivity.CARD, 24));
+        card.setPadding(a.dp(12), a.dp(12), a.dp(12), a.dp(12));
+        LinearLayout nav = a.hrow();
+        TextView prev = a.tv("‹", 24, MainActivity.TXT, true), next = a.tv("›", 24, MainActivity.TXT, true);
+        prev.setGravity(Gravity.CENTER); next.setGravity(Gravity.CENTER);
+        prev.setContentDescription("Previous month"); next.setContentDescription("Next month");
+        TextView title = a.tv(month.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + month.getYear(), 16, MainActivity.TXT, true);
+        title.setGravity(Gravity.CENTER);
+        nav.addView(prev, new LinearLayout.LayoutParams(a.dp(44), a.dp(40)));
+        nav.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        nav.addView(next, new LinearLayout.LayoutParams(a.dp(44), a.dp(40)));
+        card.addView(nav);
+        prev.setOnClickListener(v -> { month = month.minusMonths(1); dayFilter = null; a.renderList(); });
+        next.setOnClickListener(v -> { month = month.plusMonths(1); dayFilter = null; a.renderList(); });
+
+        LinearLayout wk = a.hrow();
+        String[] dn = {"M", "T", "W", "T", "F", "S", "S"};
+        for (String d : dn) {
+            TextView t = a.tv(d, 11, MainActivity.SUB, true);
+            t.setGravity(Gravity.CENTER);
+            wk.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        card.addView(wk, a.lp(-1, -2, 0, 4, 0, 4));
+
+        Map<LocalDate, Integer> n = new HashMap<>();
+        for (Entry e : all) n.merge(e.day(), 1, Integer::sum);
+        LocalDate first = month.atDay(1), today = today();
+        int lead = first.getDayOfWeek().getValue() - 1;
+        int cells = ((lead + month.lengthOfMonth() + 6) / 7) * 7;
+        LinearLayout row = null;
+        for (int i = 0; i < cells; i++) {
+            if (i % 7 == 0) { row = a.hrow(); card.addView(row, new LinearLayout.LayoutParams(-1, a.dp(42))); }
+            int dom = i - lead + 1;
+            FrameLayout cell = new FrameLayout(a);
+            if (dom >= 1 && dom <= month.lengthOfMonth()) {
+                LocalDate d = month.atDay(dom);
+                int k = n.getOrDefault(d, 0);
+                boolean sel = d.equals(dayFilter);
+                TextView t = a.tv(String.valueOf(dom), 13, k > 0 || sel ? Color.WHITE : MainActivity.TXT, k > 0 || d.equals(today));
+                t.setGravity(Gravity.CENTER);
+                int bg = sel ? Ds.PILL : k > 0 ? a.alpha(Ds.ORANGE, k >= 3 ? 0xFF : k == 2 ? 0xCC : 0x99) : 0;
+                t.setBackground(a.rr(bg, 12));
+                if (k == 0 && d.equals(today) && !sel) {
+                    android.graphics.drawable.GradientDrawable g = a.rr(0, 12);
+                    g.setStroke(a.dp(1.5f), Ds.ORANGE);
+                    t.setBackground(g);
+                }
+                FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(a.dp(34), a.dp(34), Gravity.CENTER);
+                cell.addView(t, fl);
+                cell.setContentDescription(dayName(d) + (k > 0 ? ", " + k + (k == 1 ? " entry" : " entries") : ""));
+                cell.setOnClickListener(v -> { dayFilter = d.equals(dayFilter) ? null : d; a.renderList(); });
+            }
+            row.addView(cell, new LinearLayout.LayoutParams(0, -1, 1f));
+        }
+        out.addView(card, a.lp(-1, -2, 0, 0, 0, 6));
+    }
+
+    // ====================== add sheet ======================
+    void addRows(LinearLayout box, Dialog[] d) {
+        LearnUi lu = a.learn;
+        box.addView(lu.actionRow("✍️", "Write an entry", "A blank page", () -> { d[0].dismiss(); newEntry("", null); }, false));
+        box.addView(lu.actionRow("💡", "Today's prompt", Journal.prompt(today()), () -> { d[0].dismiss(); newEntry(Journal.prompt(today()) + "\n\n", null); }, false));
+        box.addView(lu.actionRow("☑️", "Checklist", "A to-do list for the day", () -> { d[0].dismiss(); newEntry("☐ ", null); }, false));
+    }
+
+    // ====================== the editor ======================
+    void newEntry(String body, String quoteLabel) {
+        Entry e = new Entry();
+        e.body = body;
+        if (quoteLabel != null) e.labels.add(quoteLabel);
+        open(e);
+    }
+
+    void open(Entry e) {
+        cur = e;
+        editing = true;
+        a.screen = 6;
+        a.root.removeAllViews();
+        LinearLayout page = a.col();
+        LinearLayout bar = a.hrow();
+        bar.setPadding(a.dp(14), a.dp(10), a.dp(20), a.dp(6));
+        FrameLayout back = new FrameLayout(a);
+        back.addView(a.ico(1, MainActivity.TXT, 30), new FrameLayout.LayoutParams(a.dp(30), a.dp(30), Gravity.CENTER));
+        back.setContentDescription("Back");
+        back.setOnClickListener(v -> close());
+        bar.addView(back, new LinearLayout.LayoutParams(a.dp(44), a.dp(44)));
+        TextView when = a.tv(e.id == 0 ? "New entry" : Journal.stamp(e.created, today()), 16, MainActivity.TXT, true);
+        bar.addView(when, a.lp(0, -2, 4, 0, 0, 0));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, 1, 1f);
+        bar.addView(new View(a), sp);   // a spacer: a wrap-content View would take the whole screen height
+        pinBtn = a.tv("", 13, Ds.ORANGE, true);
+        pinBtn.setPadding(a.dp(14), a.dp(9), a.dp(14), a.dp(9));
+        pinBtn.setOnClickListener(v -> { cur.pinned = !cur.pinned; paintPin(); changed(); });
+        bar.addView(pinBtn);
+        page.addView(bar);
+
+        ScrollView sv = new ScrollView(a);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setFillViewport(true);
+        LinearLayout c = a.col();
+        c.setPadding(a.dp(20), a.dp(4), a.dp(20), a.dp(40));
+
+        titleF = new EditText(a);
+        titleF.setHint("Title");
+        titleF.setText(e.title);
+        titleF.setTextSize(22);
+        titleF.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        titleF.setTextColor(MainActivity.TXT);
+        titleF.setHintTextColor(MainActivity.SUB);
+        titleF.setBackground(null);
+        titleF.setPadding(0, a.dp(6), 0, a.dp(6));
+        titleF.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        titleF.setSingleLine(false);
+        c.addView(titleF, new LinearLayout.LayoutParams(-1, -2));
+
+        quoteBox = a.col();
+        c.addView(quoteBox, a.lp(-1, -2, 0, 4, 0, 8));
+        paintQuote();
+
+        bodyF = new EditText(a);
+        bodyF.setHint("Write here…");
+        bodyF.setText(e.body);
+        bodyF.setTextSize(16);
+        bodyF.setLineSpacing(a.dp(3), 1f);
+        bodyF.setTextColor(MainActivity.TXT);
+        bodyF.setHintTextColor(MainActivity.SUB);
+        bodyF.setBackground(null);
+        bodyF.setGravity(Gravity.TOP);
+        bodyF.setMinLines(8);
+        bodyF.setPadding(0, a.dp(6), 0, a.dp(6));
+        bodyF.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        c.addView(bodyF, new LinearLayout.LayoutParams(-1, -2));
+        bodyF.setSelection(bodyF.getText().length());
+
+        // tools
+        LinearLayout tools = a.hrow();
+        tools.addView(tool("☐ Checklist", this::addCheckbox), a.lp(-2, -2, 0, 0, 8, 0));
+        tools.addView(tool("⤴ Share", this::share), a.lp(-2, -2, 0, 0, 8, 0));
+        tools.addView(tool("🗑 Delete", this::delete), a.lp(-2, -2, 0, 0, 0, 0));
+        HorizontalScrollView th = new HorizontalScrollView(a);
+        th.setHorizontalScrollBarEnabled(false);
+        th.addView(tools);
+        c.addView(th, a.lp(-1, -2, 0, 8, 0, 4));
+
+        c.addView(a.label("Labels"));
+        labelBox = a.col();
+        c.addView(labelBox);
+        paintLabels();
+
+        c.addView(a.label("Countdown"));
+        linkBox = a.col();
+        c.addView(linkBox);
+        paintLink();
+
+        countF = a.tv("", 12, MainActivity.SUB, false);
+        countF.setPadding(a.dp(4), a.dp(18), 0, 0);
+        c.addView(countF);
+        paintCount();
+
+        sv.addView(c, new ViewGroup.LayoutParams(-1, -2));
+        page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        a.root.addView(page, new FrameLayout.LayoutParams(-1, -1));
+        paintPin();
+
+        TextWatcher tw = new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int st, int cn, int af) {}
+            @Override public void onTextChanged(CharSequence s, int st, int b, int cn) {}
+            @Override public void afterTextChanged(Editable s) { changed(); }
+        };
+        titleF.addTextChangedListener(tw);
+        bodyF.addTextChangedListener(new TextWatcher() {
+            boolean busy;
+            @Override public void beforeTextChanged(CharSequence s, int st, int cn, int af) {}
+            @Override public void onTextChanged(CharSequence s, int st, int b, int cn) {}
+            @Override public void afterTextChanged(Editable s) {
+                if (!busy) { busy = true; continueList(s); busy = false; }
+                changed();
+            }
+        });
+        bodyF.setOnTouchListener(new View.OnTouchListener() {
+            float dx, dy;
+            @Override public boolean onTouch(View v, MotionEvent ev) {
+                if (ev.getAction() == MotionEvent.ACTION_DOWN) { dx = ev.getX(); dy = ev.getY(); }
+                if (ev.getAction() == MotionEvent.ACTION_UP && Math.abs(ev.getX() - dx) < a.dp(8) && Math.abs(ev.getY() - dy) < a.dp(8)) {
+                    int off = bodyF.getOffsetForPosition(ev.getX(), ev.getY());
+                    Editable t = bodyF.getText();
+                    int ls = off > 0 ? t.toString().lastIndexOf('\n', off - 1) + 1 : 0;
+                    if (off <= ls + 1 && ls < t.length() && Journal.isCheckLine(t.subSequence(ls, Math.min(ls + 1, t.length())).toString())) {
+                        char ch = t.charAt(ls);
+                        t.replace(ls, ls + 1, String.valueOf(ch == Journal.OPEN ? Journal.DONE : Journal.OPEN));
+                        return true;
+                    }
+                }
+                return false;
+            }
+        });
+        if (e.id == 0 && e.body.isEmpty()) titleF.requestFocus();
+    }
+
+    TextView tool(String text, Runnable go) {
+        TextView t = a.tv(text, 13, MainActivity.TXT, true);
+        t.setBackground(a.rr(MainActivity.CARD, 16));
+        t.setPadding(a.dp(14), a.dp(9), a.dp(14), a.dp(9));
+        t.setSingleLine(true);
+        t.setOnClickListener(v -> go.run());
+        return t;
+    }
+
+    void paintPin() { pinBtn.setText(cur.pinned ? "📌 Pinned" : "Pin"); pinBtn.setBackground(a.rr(a.alpha(Ds.ORANGE, 0x22), 14)); }
+
+    void paintCount() {
+        if (countF == null) return;
+        int w = Journal.wordCount(titleF.getText().toString()) + Journal.wordCount(bodyF.getText().toString());
+        countF.setText(w + (w == 1 ? " word" : " words"));
+    }
+
+    /** Pressing Enter after a checklist line starts the next box; Enter on an empty box ends the list. */
+    void continueList(Editable s) {
+        int p = bodyF.getSelectionStart();
+        if (p < 1 || p > s.length() || s.charAt(p - 1) != '\n') return;
+        int prevStart = p - 1 > 0 ? s.toString().lastIndexOf('\n', p - 2) + 1 : 0;
+        String prev = s.subSequence(prevStart, p - 1).toString();
+        if (!Journal.isCheckLine(prev)) return;
+        if (prev.trim().length() <= 1) { s.delete(prevStart, p); return; }   // an empty box: end the list
+        s.insert(p, String.valueOf(Journal.OPEN) + " ");
+    }
+
+    void addCheckbox() {
+        Editable t = bodyF.getText();
+        int p = Math.max(0, bodyF.getSelectionStart());
+        int ls = p > 0 ? t.toString().lastIndexOf('\n', p - 1) + 1 : 0;
+        if (ls < t.length() && Journal.isCheckLine(t.subSequence(ls, ls + 1).toString())) {
+            int end = ls + 1;
+            if (end < t.length() && t.charAt(end) == ' ') end++;
+            t.delete(ls, end);   // a second tap takes the box away
+        } else {
+            t.insert(ls, String.valueOf(Journal.OPEN) + " ");
+        }
+        bodyF.requestFocus();
+    }
+
+    void paintQuote() {
+        quoteBox.removeAllViews();
+        if (cur.quote.isEmpty()) return;
+        LinearLayout q = a.col();
+        q.setBackground(a.rr(MainActivity.CARD, 18));
+        q.setPadding(a.dp(14), a.dp(12), a.dp(14), a.dp(12));
+        TextView t = a.tv("“" + cur.quote + "”", 15, MainActivity.TXT, false);
+        t.setTypeface(t.getTypeface(), android.graphics.Typeface.ITALIC);
+        q.addView(t);
+        Item it = cur.book != 0 ? Learn.item(a, cur.book) : null;
+        if (it != null) {
+            TextView src = a.tv("📖 " + it.title + (cur.page >= 0 ? " · page " + (cur.page + 1) : "") + "  ·  Open in book", 13, Ds.ORANGE, true);
+            src.setPadding(0, a.dp(8), 0, 0);
+            src.setOnClickListener(v -> {
+                saveNow();
+                a.startActivity(new Intent(a, ReaderActivity.class).putExtra("id", it.id).putExtra("goPage", cur.page).putExtra("goMs", cur.audioMs));
+            });
+            q.addView(src);
+        }
+        quoteBox.addView(q);
+    }
+
+    void paintLabels() {
+        labelBox.removeAllViews();
+        // the entry's labels as removable chips
+        LinearLayout wrap = new LinearLayout(a);
+        wrap.setOrientation(LinearLayout.HORIZONTAL);
+        HorizontalScrollView hs = new HorizontalScrollView(a);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.addView(wrap);
+        for (String l : cur.labels) {
+            TextView t = a.tv("#" + l + "  ✕", 13, Color.WHITE, true);
+            t.setBackground(a.rr(Ds.PILL, 16));
+            t.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8));
+            t.setContentDescription("Remove label " + l);
+            t.setOnClickListener(v -> { cur.labels.remove(l); paintLabels(); changed(); });
+            wrap.addView(t, a.lp(-2, -2, 0, 0, 8, 0));
+        }
+        if (!cur.labels.isEmpty()) labelBox.addView(hs, a.lp(-1, -2, 0, 0, 0, 8));
+        EditText in = new EditText(a);
+        in.setHint("Add a label, then Done");
+        in.setSingleLine(true);
+        in.setTextSize(14);
+        in.setTextColor(MainActivity.TXT);
+        in.setHintTextColor(MainActivity.SUB);
+        in.setBackground(a.rr(MainActivity.CARD, 16));
+        in.setPadding(a.dp(14), 0, a.dp(14), 0);
+        in.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        in.setOnEditorActionListener((v, id, ev) -> { addLabels(in.getText().toString()); return true; });
+        labelBox.addView(in, new LinearLayout.LayoutParams(-1, a.dp(44)));
+        // suggestions: labels used before and not on this entry yet
+        List<String> sug = new ArrayList<>();
+        for (String l : Journal.labelsOf(Journal.all(a))) if (!Journal.hasLabel(cur, l)) sug.add(l);
+        if (!sug.isEmpty()) {
+            LinearLayout sw = new LinearLayout(a);
+            HorizontalScrollView sh = new HorizontalScrollView(a);
+            sh.setHorizontalScrollBarEnabled(false);
+            sh.addView(sw);
+            for (String l : sug) sw.addView(chip("#" + l, false, () -> { cur.labels.add(l); paintLabels(); changed(); }), a.lp(-2, -2, 0, 0, 8, 0));
+            labelBox.addView(sh, a.lp(-1, -2, 0, 8, 0, 0));
+        }
+    }
+
+    void addLabels(String s) {
+        for (String l : Journal.parseLabels(s)) if (!Journal.hasLabel(cur, l)) cur.labels.add(l);
+        paintLabels();
+        changed();
+    }
+
+    void paintLink() {
+        linkBox.removeAllViews();
+        String name = null;
+        for (Cd d : Store.load(a)) if (d.id == cur.cd) name = d.emoji + " " + d.label;
+        TextView t = a.tv(name == null ? "Link this entry to a countdown" : name + "  ·  change", 14, name == null ? MainActivity.SUB : MainActivity.TXT, name != null);
+        t.setBackground(a.rr(MainActivity.CARD, 16));
+        t.setPadding(a.dp(16), a.dp(13), a.dp(16), a.dp(13));
+        t.setOnClickListener(v -> pickCountdown());
+        linkBox.addView(t, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    void pickCountdown() {
+        List<Cd> cds = Store.load(a);
+        if (cds.isEmpty()) { Toast.makeText(a, "No countdowns yet", Toast.LENGTH_SHORT).show(); return; }
+        LinearLayout b = a.col();
+        Dialog[] d = new Dialog[1];
+        ScrollView sv = new ScrollView(a);
+        LinearLayout rows = a.col();
+        sv.addView(rows);
+        if (cur.cd != 0) rows.addView(a.learn.actionRow("✖️", "No countdown", "Remove the link", () -> { d[0].dismiss(); cur.cd = 0; paintLink(); changed(); }, false));
+        for (Cd cd : cds) rows.addView(a.learn.actionRow(cd.emoji, cd.label, cd.id == cur.cd ? "Linked" : "", () -> { d[0].dismiss(); cur.cd = cd.id; paintLink(); changed(); }, false));
+        b.addView(sv, new LinearLayout.LayoutParams(-1, Math.min(a.dp(380), (int) (a.getResources().getDisplayMetrics().heightPixels * 0.5f))));
+        d[0] = a.sheet("Link to a countdown", b);
+        d[0].show();
+    }
+
+    void share() {
+        Entry e = snapshot();
+        Item it = e.book != 0 ? Learn.item(a, e.book) : null;
+        String md = Journal.toMarkdown(e, it == null ? null : it.title);
+        Intent s = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, md).putExtra(Intent.EXTRA_SUBJECT, e.title.isEmpty() ? "Journal entry" : e.title);
+        try { a.startActivity(Intent.createChooser(s, "Share entry")); } catch (Exception ex) { Toast.makeText(a, "Nothing to share with", Toast.LENGTH_SHORT).show(); }
+    }
+
+    void delete() {
+        a.confirm("Delete this entry?", "It will be gone for good.", "Delete", () -> {
+            a.h.removeCallbacks(saver);
+            if (cur.id != 0) Journal.delete(a, cur.id);
+            editing = false;
+            cur = null;
+            a.showHome();
+        });
+    }
+
+    // ---------- saving ----------
+    void changed() {
+        paintCount();
+        a.h.removeCallbacks(saver);
+        a.h.postDelayed(saver, 600);
+    }
+
+    Entry snapshot() {
+        cur.title = titleF.getText().toString().trim();
+        cur.body = bodyF.getText().toString().replaceAll("\\s+$", "");
+        return cur;
+    }
+
+    boolean blank(Entry e) { return e.title.isEmpty() && e.body.trim().isEmpty() && e.quote.isEmpty(); }
+
+    void saveNow() {
+        a.h.removeCallbacks(saver);
+        if (!editing || cur == null || titleF == null) return;
+        snapshot();
+        if (blank(cur)) { if (cur.id != 0) { Journal.delete(a, cur.id); cur.id = 0; } return; }
+        Journal.put(a, cur);
+    }
+
+    /** Back: save (an empty entry is dropped) and return to the Journal tab. */
+    void close() {
+        saveNow();
+        editing = false;
+        cur = null;
+        Store.setNum(a, "tab", 4);
+        a.showHome();
+    }
+}

@@ -92,6 +92,13 @@ public class MainActivity extends Activity {
                     cv.drawLine(w * 0.5f, hh * 0.78f, w * 0.5f, hh * 0.24f, p);
                     cv.drawLine(w * 0.74f, hh * 0.78f, w * 0.74f, hh * 0.38f, p);
                     break;
+                case 11: // journal: notebook with lines
+                    cv.drawRoundRect(w * 0.24f, hh * 0.16f, w * 0.78f, hh * 0.84f, w * 0.09f, w * 0.09f, p);
+                    cv.drawLine(w * 0.38f, hh * 0.16f, w * 0.38f, hh * 0.84f, p);
+                    cv.drawLine(w * 0.5f, hh * 0.38f, w * 0.66f, hh * 0.38f, p);
+                    cv.drawLine(w * 0.5f, hh * 0.54f, w * 0.66f, hh * 0.54f, p);
+                    cv.drawLine(w * 0.5f, hh * 0.7f, w * 0.6f, hh * 0.7f, p);
+                    break;
                 case 10: // person
                     p.setStyle(Paint.Style.FILL);
                     cv.drawCircle(w * 0.5f, hh * 0.36f, w * 0.17f, p);
@@ -564,6 +571,7 @@ public class MainActivity extends Activity {
         }
         NaturalVoice.migrateFx(this);   // once, at the first start of a new version: before the user can touch any voice control
         learn = new LearnUi(this);
+        journal = new JournalUi(this);
         showHome();
         if (!Store.flag(this, "toured", false)) showTour();
         NudgeReceiver.schedule(this);
@@ -644,11 +652,12 @@ public class MainActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         h.removeCallbacks(refresher);
+        if (journal != null) journal.saveNow();
     }
 
     @Override public void onBackPressed() {
         if (tour != null) return;
-        if (screen == 5) showSettings(); else if (screen != 0) showHome(); else super.onBackPressed();
+        if (screen == 6) journal.close(); else if (screen == 5) showSettings(); else if (screen != 0) showHome(); else super.onBackPressed();
     }
 
     View topBar(String title) {
@@ -721,6 +730,7 @@ public class MainActivity extends Activity {
         }, "epub-import").start();
     }
     LearnUi learn;
+    JournalUi journal;
 
     /** Countdowns that have not passed yet (what the hourglass pill counts). */
     int activeCountdowns() {
@@ -774,7 +784,19 @@ public class MainActivity extends Activity {
         return bar;
     }
 
-    /** Floating dark pill with the four places. */
+    /** Tabs in the order the bar shows them. Ids stay as they were (0 Countdowns, 1 Library, 2 Learn, 3 Insights), 4 = Journal. */
+    static final int[] NAV_TABS = {0, 1, 4, 2, 3};
+    static final int[] NAV_ICONS = {6, 7, 11, 8, 9};
+    static final String[] NAV_NAMES = {"Countdowns", "Library", "Journal", "Learn", "Insights"};
+
+    /** Size of one bar item in dp: the bar always fits the screen (7 items), never bigger than 46 dp, never smaller than 34. */
+    int navItemDp() {
+        float wdp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
+        float room = wdp - 24 /* screen margins */ - 14 /* bar padding */ - 6 * 2 /* gaps */;
+        return (int) Math.max(34, Math.min(46, Math.floor(room / 7f)));
+    }
+
+    /** Floating dark pill with the places, settings and the add button. Item size follows the screen width. */
     View buildNav() {
         navBar = hrow();
         navBar.setBackground(rr(Ds.PILL, 34));
@@ -782,41 +804,39 @@ public class MainActivity extends Activity {
         navBar.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getHeight() / 2f); }
         });
-        navBar.setPadding(dp(8), dp(8), dp(8), dp(8));
-        int[] icons = {6, 7, 8, 9};
-        String[] names = {"Countdowns", "Library", "Learn", "Insights"};
+        int sz = navItemDp(), ic = Math.round(sz * 0.52f);
         navBar.setPadding(dp(7), dp(7), dp(7), dp(7));
-        for (int i = 0; i < 4; i++) {
-            final int idx = i;
-            boolean on = tab() == i;
+        for (int i = 0; i < NAV_TABS.length; i++) {
+            final int idx = NAV_TABS[i];
+            boolean on = tab() == idx;
             FrameLayout item = new FrameLayout(this);
-            item.setBackground(rr(on ? Ds.PILL_ON : 0, 23));
-            item.addView(ico(icons[i], on ? 0xFFFFFFFF : 0xFF8C8C96, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
-            if ((i == 0 && dueToday() > 0 && !on) || (i == 1 && Learn.pending(this) > 0 && !on)) {
+            item.setBackground(rr(on ? Ds.PILL_ON : 0, sz / 2f));
+            item.addView(ico(NAV_ICONS[i], on ? 0xFFFFFFFF : 0xFF8C8C96, ic), new FrameLayout.LayoutParams(dp(ic), dp(ic), Gravity.CENTER));
+            if (!on && ((idx == 0 && dueToday() > 0) || (idx == 1 && Learn.pending(this) > 0))) {
                 View dot = new View(this);
                 dot.setBackground(rr(Ds.ORANGE, 4));
                 FrameLayout.LayoutParams dp2 = new FrameLayout.LayoutParams(dp(8), dp(8), Gravity.TOP | Gravity.END);
-                dp2.setMargins(0, dp(9), dp(9), 0);
+                dp2.setMargins(0, dp(sz * 9 / 46), dp(sz * 9 / 46), 0);
                 item.addView(dot, dp2);
             }
-            item.setContentDescription(names[i]);
+            item.setContentDescription(NAV_NAMES[i]);
             item.setOnClickListener(v -> { if (tab() != idx) { Store.setNum(this, "tab", idx); renderList(); listBox.setAlpha(0f); listBox.setTranslationY(dp(10)); listBox.animate().alpha(1f).translationY(0).setDuration(180).start(); } });
-            navBar.addView(item, lp(dp(46), dp(46), i == 0 ? 0 : 2, 0, 0, 0));
+            navBar.addView(item, lp(dp(sz), dp(sz), i == 0 ? 0 : 2, 0, 0, 0));
         }
         FrameLayout gear = new FrameLayout(this);
-        gear.addView(ico(0, 0xFF8C8C96, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        gear.addView(ico(0, 0xFF8C8C96, ic), new FrameLayout.LayoutParams(dp(ic), dp(ic), Gravity.CENTER));
         gear.setContentDescription("Settings");
         gear.setOnClickListener(v -> showSettings());
-        navBar.addView(gear, lp(dp(46), dp(46), 2, 0, 0, 0));
+        navBar.addView(gear, lp(dp(sz), dp(sz), 2, 0, 0, 0));
         FrameLayout plus = new FrameLayout(this);
-        plus.setBackground(rr(Ds.ORANGE, 23));
-        plus.addView(ico(2, DARK, 24), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        plus.setBackground(rr(Ds.ORANGE, sz / 2f));
+        plus.addView(ico(2, DARK, ic), new FrameLayout.LayoutParams(dp(ic), dp(ic), Gravity.CENTER));
         plus.setContentDescription("Add");
         plus.setOnClickListener(v -> {
             int t = tab();
-            showAdd(t == 1 || t == 2 ? 1 : 0, t == 2);
+            showAdd(t == 4 ? 2 : t == 1 || t == 2 ? 1 : 0, t == 2);
         });
-        navBar.addView(plus, lp(dp(46), dp(46), 8, 0, 0, 0));
+        navBar.addView(plus, lp(dp(sz), dp(sz), 8, 0, 0, 0));
         return navBar;
     }
 
@@ -861,6 +881,7 @@ public class MainActivity extends Activity {
         if (tb == 1) { learn.library(listBox); return; }
         if (tb == 2) { learn.plans(listBox); return; }
         if (tb == 3) { learn.insights(listBox); return; }
+        if (tb == 4) { journal.tab(listBox); return; }
         if (l.isEmpty()) {
             LinearLayout e = col();
             e.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1012,32 +1033,33 @@ public class MainActivity extends Activity {
         LinearLayout seg = hrow();
         seg.setBackground(rr(CARD2, 18));
         seg.setPadding(dp(4), dp(4), dp(4), dp(4));
-        TextView[] tabs = {tv("Countdown", 15, TXT, true), tv("Library", 15, TXT, true)};
+        TextView[] tabs = {tv("Countdown", 15, TXT, true), tv("Library", 15, TXT, true), tv("Journal", 15, TXT, true)};
         FrameLayout holder = new FrameLayout(this);
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         holder.addView(sv);
         Runnable[] show = new Runnable[1];
         show[0] = () -> {
-            for (int i = 0; i < 2; i++) {
+            for (int i = 0; i < 3; i++) {
                 boolean on = i == cur[0];
                 tabs[i].setBackground(on ? rr(Ds.PILL, 14) : null);
                 tabs[i].setTextColor(on ? Color.WHITE : SUB);
             }
             LinearLayout box = col();
             if (cur[0] == 0) countdownRows(box, d);
-            else learn.addRows(box, d, planFirst);
+            else if (cur[0] == 1) learn.addRows(box, d, planFirst);
+            else journal.addRows(box, d);
             sv.removeAllViews();
             sv.addView(box);
             sv.scrollTo(0, 0);
         };
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 3; i++) {
             final int idx = i;
             tabs[i].setGravity(Gravity.CENTER);
             tabs[i].setPadding(0, dp(11), 0, dp(11));
-            tabs[i].setContentDescription(i == 0 ? "Countdown tab" : "Library tab");
+            tabs[i].setContentDescription(i == 0 ? "Countdown tab" : i == 1 ? "Library tab" : "Journal tab");
             tabs[i].setOnClickListener(v -> { if (cur[0] != idx) { cur[0] = idx; show[0].run(); } });
-            seg.addView(tabs[i], wt(i == 0 ? 0 : 2, 0, i == 0 ? 2 : 0, 0));
+            seg.addView(tabs[i], wt(i == 0 ? 0 : 2, 0, i == 2 ? 0 : 2, 0));
         }
         body.addView(seg, lp(-1, -2, 0, 14, 0, 8));
         body.addView(holder, new LinearLayout.LayoutParams(-1, Math.min(dp(440), (int) (getResources().getDisplayMetrics().heightPixels * 0.58f))));
