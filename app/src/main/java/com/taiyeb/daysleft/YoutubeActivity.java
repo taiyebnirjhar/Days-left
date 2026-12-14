@@ -151,7 +151,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         return "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style></head><body><div id='p'></div>"
                 + "<script src='https://www.youtube.com/iframe_api'></script><script>var pl;"
-                + "function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{videoId:'" + id + "',width:'100%',height:'100%'," + (nocookie ? "host:'https://www.youtube-nocookie.com'," : "") + "playerVars:{playsinline:1,fs:0,rel:0,enablejsapi:1,origin:'" + BASE + "',start:" + start + "},"
+                + "function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{videoId:'" + id + "',width:'100%',height:'100%'," + (nocookie ? "host:'https://www.youtube-nocookie.com'," : "") + "playerVars:{playsinline:1,fs:0,modestbranding:1,iv_load_policy:3,rel:0,enablejsapi:1,origin:'" + BASE + "',start:" + start + "},"
                 + "events:{onStateChange:function(e){Android.state(e.data)},onError:function(e){Android.error(e.data)}}});}"
                 + "setInterval(function(){if(pl&&pl.getCurrentTime){Android.pos(pl.getCurrentTime(),pl.getDuration());}},250);</script></body></html>";
     }
@@ -490,7 +490,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             Media m = item.media.get(i);
             boolean now = idx == mi;
             String name = m.n.isEmpty() ? Learn.hostOf(m.u) : m.n;
-            r.add(new MoreSheet.Row(!m.k.equals("l") || YoutubeCaptions.idOf(m.u) != null ? "monitor_play" : "link", name, now ? "Playing" : m.pos > 5 ? JournalUi.fmtMs(m.pos * 1000L) : "", now, () -> openMedia(idx)));
+            r.add(new MoreSheet.Row(m.k.equals("a") ? "headphones" : !m.k.equals("l") || YoutubeCaptions.idOf(m.u) != null ? "monitor_play" : "link", name, now ? "Playing" : m.pos > 5 ? JournalUi.fmtMs(m.pos * 1000L) : "", now, () -> openMedia(idx)));
         }
         MoreSheet.show(this, dark, "In this item", r);
     }
