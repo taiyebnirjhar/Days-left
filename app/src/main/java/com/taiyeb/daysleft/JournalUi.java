@@ -873,7 +873,7 @@ final class JournalUi {
             e.body = body == null ? "" : body;
             Item it = Learn.item(a, itemId);
             if (it != null && it.planId != 0) e.plan = it.planId;
-            e.labels.add(Learn.catOf(it == null ? 0 : it.type) == 1 ? "Podcast" : "Tutorial");
+            e.labels.add("Tutorial");
         }
         backTo = () -> { a.startActivity(new Intent(a, MediaActivity.class).putExtra("id", itemId)); a.showHome(); };
         open(e);

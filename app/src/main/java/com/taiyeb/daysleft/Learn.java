@@ -85,13 +85,14 @@ final class Item {
 }
 
 final class Learn {
-    static final String[] TYPES = {"Book", "Audiobook", "Podcast", "Tutorial", "Article", "Other"};
-    static final String[] EMO = {"📖", "🎧", "🎙️", "▶️", "📰", "📌"};
+    static final String[] TYPES = {"Book", "Audiobook", "Tutorial", "Tutorial", "Article", "Other"};
+    static final String[] EMO = {"📖", "🎧", "▶️", "▶️", "📰", "📌"};
     /** The three kinds the user picks from: Book (PDF/EPUB, audiobook, read aloud), Podcast (audio, video, link), Tutorial (video, link).
      *  Stored type values: 0 Book, 2 Podcast, 3 Tutorial (older items may hold 1 Audiobook, 4 Article, 5 Other: shown as Book / Tutorial). */
-    static final int[] CAT_TYPE = {0, 2, 3};
-    static final String[] CATS = {"Book", "Podcast", "Tutorial"};
-    static int catOf(int type) { return type <= 1 ? 0 : type == 2 ? 1 : 2; }
+    static final int[] CAT_TYPE = {0, 2};
+    static final String[] CATS = {"Book", "Tutorial"};
+    /** 0 = Book, 1 = Tutorial (podcasts were folded into tutorials in v4.33). */
+    static int catOf(int type) { return type <= 1 ? 0 : 1; }
     static final int[] MINS = {360, 540, 45, 20, 10, 30};
     static final Pattern URL = Pattern.compile("https?://\\S+");
 

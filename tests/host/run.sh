@@ -25,6 +25,8 @@ javac -cp "$OUT:$AJ" -d "$OUT" $SRC/AmbientTexture.java tests/host/TextureCheck.
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.TextureCheck
 javac -cp "$OUT:$AJ" -d "$OUT" $SRC/Journal.java $SRC/Learn.java $SRC/Store.java tests/host/JournalCheck.java
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.JournalCheck
+javac -d "$OUT" $SRC/Transcript.java tests/host/TranscriptCheck.java
+java -cp "$OUT" com.taiyeb.daysleft.TranscriptCheck
 javac -d "$OUT" $SRC/EpubToPdf.java tests/host/EpubCheck.java
 java -cp "$OUT" com.taiyeb.daysleft.EpubCheck
 python3 tests/host/check_services.py

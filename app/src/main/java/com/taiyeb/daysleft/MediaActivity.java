@@ -66,6 +66,7 @@ public class MediaActivity extends Activity {
                 if (audioMode) timeL.setText(fmt(p) + " / " + fmt(d));
                 else { timeL.setText(fmt(p)); durL.setText(fmt(d)); }
             }
+            tickTranscript();
             if (playBtn != null) playBtn.setText(label(Player.isPlaying()));
             if (playIcon != null) playIcon.setImageDrawable(Ic.d(MediaActivity.this, Player.isPlaying() ? "pause" : "play", Ds.INK));
             if (!audioMode && ctl != null && ctl.getVisibility() == View.VISIBLE && Player.isPlaying() && !dragging && System.currentTimeMillis() > hideAt) ctl.setVisibility(View.GONE);
@@ -199,6 +200,8 @@ public class MediaActivity extends Activity {
         item.audio = m.u;
         if (fresh) { item.apos = m.pos; Learn.setAudio(this, item.id, m.pos, null); }
         remember(i);
+        trKey = "";
+        if (!m.k.equals("l") && trOn()) TranscribeService.start(this, item.id, m.u, 0);
     }
 
     /** Which file was last played (so the item opens on it again) is part of the saved item. */
@@ -218,7 +221,7 @@ public class MediaActivity extends Activity {
 
     // ------------------------------------------------------------------ the screen
     private void build() {
-        bar = null; playBtn = null; playIcon = null; fsIcon = null; lockBtn = null; timeL = null; durL = null; ctl = null; stage = null; surf = null; notes = null; flash = null;
+        tbox = null; ttext = null; tscroll = null; tfind = null; tstat = null; tver = -1; tcur = -1; bar = null; playBtn = null; playIcon = null; fsIcon = null; lockBtn = null; timeL = null; durL = null; ctl = null; stage = null; surf = null; notes = null; flash = null;
         boolean video = !audioMode;
         boolean full = video && (landscape() || fs || inPip);
         getWindow().getDecorView().setSystemUiVisibility(full ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -268,6 +271,7 @@ public class MediaActivity extends Activity {
         else body.addView(new View(this), new LinearLayout.LayoutParams(-1, dp(12)));
 
         playlist(body);
+        if (!curKind.isEmpty() && !curKind.equals("l")) transcriptPanel(body);
 
         notes = new LinearLayout(this);
         notes.setOrientation(LinearLayout.VERTICAL);
@@ -752,7 +756,7 @@ public class MediaActivity extends Activity {
         e.media = item.mcur + 1;
         e.audioMs = ms;
         if (bookmark) { e.title = "Bookmark" + (ms >= 0 ? " at " + JournalUi.fmtMs(ms) : ""); e.labels.add("Bookmark"); }
-        else { e.body = text.trim(); e.labels.add(Learn.catOf(item.type) == 1 ? "Podcast" : "Tutorial"); }
+        else { e.body = text.trim(); e.labels.add(Learn.catOf(item.type) == 1 ? "Tutorial" : "Tutorial"); }
         if (item.planId != 0) e.plan = item.planId;
         Journal.put(this, e);
         refreshMarks();
@@ -974,6 +978,180 @@ public class MediaActivity extends Activity {
         if (f != null) { android.view.inputmethod.InputMethodManager m = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE); if (m != null) m.hideSoftInputFromWindow(f.getWindowToken(), 0); f.clearFocus(); }
         if (pausedForNote && !isFinishing()) Player.play(this);
         pausedForNote = false;
+    }
+
+
+    // ------------------------------------------------------------------ the transcript under the player
+    double testPos = -1;   // tests only: a fake playhead
+    private LinearLayout tbox;
+    private TextView tstat, ttext, tonoff;
+    private ScrollView tscroll;
+    private android.widget.EditText tfind;
+    private Transcript tr;
+    private String trKey = "";
+    private int tver = -1, tcur = -1;
+    private long tmanual;
+    private int[] tStart = new int[0], tEnd = new int[0];
+    private Object tSpanColor, tSpanLine, tSpanBold;
+
+    private boolean trOn() { return Store.flag(this, "trOn_" + item.id, true); }
+
+    private Transcript trNow() {
+        if (curUri.equals(TranscribeService.liveKey) && TranscribeService.live != null) return TranscribeService.live;
+        if (tr == null || !curUri.equals(trKey)) { tr = TranscribeService.load(this, item.id, curUri); trKey = curUri; tver = -1; }
+        return tr;
+    }
+
+    private void transcriptPanel(LinearLayout body) {
+        tbox = new LinearLayout(this);
+        tbox.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView h = text("TRANSCRIPT", 12, MainActivity.SUB, true);
+        h.setLetterSpacing(0.08f);
+        head.addView(h, new LinearLayout.LayoutParams(0, -2, 1f));
+        tstat = text("", 12, Ds.ORANGE, true);
+        head.addView(tstat, lp(-2, -2, 0, 0, 10, 0));
+        tonoff = text(trOn() ? "On" : "Off", 13, trOn() ? Ds.ORANGE : MainActivity.SUB, true);
+        tonoff.setPadding(dp(10), dp(4), dp(4), dp(4));
+        tonoff.setContentDescription("Transcript on or off");
+        tonoff.setOnClickListener(v -> {
+            boolean on = !trOn();
+            Store.setFlag(this, "trOn_" + item.id, on);
+            if (on) TranscribeService.start(this, item.id, curUri, Player.dur()); else TranscribeService.stop(this);
+            tonoff.setText(on ? "On" : "Off");
+            tonoff.setTextColor(on ? Ds.ORANGE : MainActivity.SUB);
+            tver = -1; tickTranscript();
+        });
+        head.addView(tonoff);
+        tbox.addView(head, lp(-1, -2, 4, 22, 0, 8));
+        tfind = new android.widget.EditText(this);
+        tfind.setHint("Find in the transcript");
+        tfind.setHintTextColor(MainActivity.SUB);
+        tfind.setTextColor(MainActivity.TXT);
+        tfind.setTextSize(15);
+        tfind.setSingleLine(true);
+        tfind.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        tfind.setBackground(round(MainActivity.CARD, 18));
+        tfind.setPadding(dp(16), dp(10), dp(16), dp(10));
+        tfind.setOnEditorActionListener((v, a, e) -> { findNext(); return true; });
+        tbox.addView(tfind, lp(-1, -2, 0, 0, 0, 8));
+        tscroll = new ScrollView(this);
+        tscroll.setBackground(round(MainActivity.CARD, 18));
+        ttext = text("", 16, MainActivity.TXT, false);
+        ttext.setLineSpacing(dp(4), 1f);
+        ttext.setPadding(dp(16), dp(14), dp(16), dp(14));
+        ttext.setHint("The words appear here as they are written, around where you are.");
+        ttext.setHintTextColor(MainActivity.SUB);
+        tscroll.addView(ttext, new ViewGroup.LayoutParams(-1, -2));
+        GestureDetector gd = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(MotionEvent e) { return true; }
+            @Override public boolean onSingleTapUp(MotionEvent e) { int i = lineAt(e); if (i >= 0) playFromLine(i); return true; }
+            @Override public void onLongPress(MotionEvent e) { int i = lineAt(e); if (i >= 0) lineMenu(i); }
+        });
+        ttext.setOnTouchListener((v, ev) -> {
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) v.getParent().requestDisallowInterceptTouchEvent(true);
+            if (ev.getActionMasked() == MotionEvent.ACTION_MOVE) tmanual = System.currentTimeMillis();
+            if (ev.getActionMasked() == MotionEvent.ACTION_UP || ev.getActionMasked() == MotionEvent.ACTION_CANCEL) v.getParent().requestDisallowInterceptTouchEvent(false);
+            return gd.onTouchEvent(ev);
+        });
+        tbox.addView(tscroll, new LinearLayout.LayoutParams(-1, dp(300)));
+        body.addView(tbox, lp(-1, -2, 0, 0, 0, 0));
+        tver = -1; tcur = -1;
+        tickTranscript();
+    }
+
+    private int lineAt(MotionEvent e) {
+        if (ttext == null || ttext.getLayout() == null || tStart.length == 0) return -1;
+        int off = ttext.getOffsetForPosition(e.getX(), e.getY());
+        int lo = 0, hi = tStart.length - 1, r = -1;
+        while (lo <= hi) { int m = (lo + hi) >>> 1; if (tStart[m] <= off) { r = m; lo = m + 1; } else hi = m - 1; }
+        return r;
+    }
+
+    private void playFromLine(int i) {
+        java.util.List<Transcript.Line> ls = trNow().snapshot();
+        if (i < 0 || i >= ls.size()) return;
+        tmanual = 0;
+        Player.seekMs((int) (ls.get(i).s * 1000));
+        if (!Player.isPlaying()) Player.play(this);
+    }
+
+    private void lineMenu(int i) {
+        java.util.List<Transcript.Line> ls = trNow().snapshot();
+        if (i < 0 || i >= ls.size()) return;
+        Transcript.Line l = ls.get(i);
+        String[] opts = {"Play from here", "Bookmark here", "Use in a note", "Copy"};
+        new android.app.AlertDialog.Builder(this, dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle(JournalUi.fmtMs((long) (l.s * 1000))).setItems(opts, (d, w) -> {
+                    if (w == 0) playFromLine(i);
+                    else if (w == 1) saveQuickNote("", (long) (l.s * 1000), true);
+                    else if (w == 2) { editId = 0; stampMs = (long) (l.s * 1000); draft = l.t; paintNotes(); Toast.makeText(this, "Added to the note box below", Toast.LENGTH_SHORT).show(); }
+                    else { android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class); if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("transcript", l.t)); Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show(); }
+                }).show();
+    }
+
+    int lastFound = -1;
+
+    void findNext() {
+        String q = tfind.getText().toString();
+        int j = trNow().find(q, tcur);
+        lastFound = j;
+        if (j < 0) { Toast.makeText(this, q.trim().isEmpty() ? "Type a word to find" : "Not in what is transcribed so far", Toast.LENGTH_SHORT).show(); return; }
+        playFromLine(j);
+    }
+
+    void renderTranscript(Transcript t) {
+        java.util.List<Transcript.Line> ls = t.snapshot();
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+        tStart = new int[ls.size()]; tEnd = new int[ls.size()];
+        for (int i = 0; i < ls.size(); i++) {
+            Transcript.Line l = ls.get(i);
+            if (i > 0) {
+                Transcript.Line p = ls.get(i - 1);
+                sb.append(l.s - p.e > 3 || Transcript.windowOf(l.s) - Transcript.windowOf(p.e) > 1 ? "\n\n" : " ");
+            }
+            tStart[i] = sb.length();
+            sb.append(l.t);
+            tEnd[i] = sb.length();
+        }
+        ttext.setText(sb, TextView.BufferType.SPANNABLE);
+        tcur = -1;
+        tSpanColor = tSpanLine = tSpanBold = null;
+    }
+
+    private void markLine(int idx) {
+        if (!(ttext.getText() instanceof android.text.Spannable)) return;
+        android.text.Spannable sp = (android.text.Spannable) ttext.getText();
+        if (tSpanColor != null) { sp.removeSpan(tSpanColor); sp.removeSpan(tSpanLine); sp.removeSpan(tSpanBold); tSpanColor = null; }
+        tcur = idx;
+        if (idx < 0 || idx >= tStart.length) return;
+        tSpanColor = new android.text.style.ForegroundColorSpan(Ds.ORANGE);
+        tSpanLine = new android.text.style.UnderlineSpan();
+        tSpanBold = new android.text.style.StyleSpan(android.graphics.Typeface.BOLD);
+        sp.setSpan(tSpanColor, tStart[idx], tEnd[idx], android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sp.setSpan(tSpanLine, tStart[idx], tEnd[idx], android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sp.setSpan(tSpanBold, tStart[idx], tEnd[idx], android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
+    /** Every tick: tell the service where we are, redraw when it wrote something, underline the line being spoken, follow it. */
+    void tickTranscript() {
+        if (item == null || curUri.isEmpty() || curKind.equals("l") || (testPos < 0 && !Player.has(item))) return;
+        double pos = testPos >= 0 ? testPos : Player.pos();
+        if (trOn()) TranscribeService.poke(pos, Player.dur());
+        if (tbox == null || ttext == null) return;
+        Transcript t = trNow();
+        if (!trOn()) { tstat.setText(""); if (tver != -2) { ttext.setText(""); tver = -2; } return; }
+        if (t.version != tver) { tver = t.version; renderTranscript(t); }
+        tstat.setText(TranscribeService.statusText(pos));
+        int idx = t.indexAt(pos);
+        if (idx != tcur && idx < tStart.length) {
+            markLine(idx);
+            if (idx >= 0 && System.currentTimeMillis() - tmanual > 5000 && ttext.getLayout() != null) {
+                int ln = ttext.getLayout().getLineForOffset(tStart[idx]);
+                tscroll.smoothScrollTo(0, Math.max(0, ttext.getLayout().getLineTop(ln) - tscroll.getHeight() / 3));
+            }
+        }
     }
 
     /** Journal-style notes about this item: the entries written from here (Entry.book = item), each stamped with the time it was taken. */

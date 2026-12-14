@@ -3,6 +3,8 @@ package com.taiyeb.daysleft;
 import static org.junit.Assert.*;
 
 import android.content.Intent;
+import android.view.View;
+import android.widget.TextView;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -56,5 +58,34 @@ public class MediaNotesTest {
         Item back = Learn.item(app, 4);
         assertTrue(back.pinned);
         assertEquals(754, back.media.get(0).pos);
+    }
+
+    @Test public void theTranscriptFollowsThePlayheadWithAnUnderlineAndFindsWords() {
+        tutorial();
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        MediaActivity m = Robolectric.buildActivity(MediaActivity.class, new Intent(app, MediaActivity.class).putExtra("id", 4)).setup().get();
+        Transcript t = new Transcript();
+        t.addWindow(0, "0\t5\tWelcome to the course.\n5\t11\tToday we build retrieval augmented generation.\n12\t20\tFirst, chunking.");
+        TranscribeService.live = t;
+        TranscribeService.liveKey = "content://v/1";
+        m.testPos = 7;
+        m.tickTranscript();
+        TextView tv = null;
+        for (View v : Ui.all(m.getWindow().getDecorView())) if (v instanceof TextView && ((TextView) v).getText().toString().startsWith("Welcome")) tv = (TextView) v;
+        assertNotNull("the transcript text is on screen", tv);
+        assertTrue(tv.getText().toString().contains("retrieval augmented generation"));
+        android.text.Spanned sp = (android.text.Spanned) tv.getText();
+        android.text.style.UnderlineSpan[] u = sp.getSpans(0, sp.length(), android.text.style.UnderlineSpan.class);
+        assertEquals(1, u.length);
+        assertEquals("the line being spoken at 7 s is underlined", "Today we build retrieval augmented generation.", sp.subSequence(sp.getSpanStart(u[0]), sp.getSpanEnd(u[0])).toString());
+        m.testPos = 14;
+        m.tickTranscript();
+        sp = (android.text.Spanned) tv.getText();
+        u = sp.getSpans(0, sp.length(), android.text.style.UnderlineSpan.class);
+        assertEquals("the underline moved on", "First, chunking.", sp.subSequence(sp.getSpanStart(u[0]), sp.getSpanEnd(u[0])).toString());
+        for (View v : Ui.all(m.getWindow().getDecorView())) if (v instanceof android.widget.EditText && "Find in the transcript".contentEquals(((android.widget.EditText) v).getHint())) ((android.widget.EditText) v).setText("welcome");
+        m.findNext();
+        assertEquals("found the first line", 0, m.lastFound);
+        TranscribeService.live = null; TranscribeService.liveKey = "";
     }
 }
