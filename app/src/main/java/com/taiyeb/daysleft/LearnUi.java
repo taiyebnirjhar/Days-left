@@ -472,9 +472,9 @@ final class LearnUi {
         s.setGravity(Gravity.CENTER);
         s.setPadding(a.dp(16), 0, a.dp(16), 0);
         e.addView(s, new LinearLayout.LayoutParams(-1, -2));
-        e.addView(actionRow("📖", "Read a book", "Open a PDF or EPUB, add its audiobook link", this::newBook, true), a.lp(-1, -2, 0, 26, 0, 10));
-        e.addView(actionRow("🎧", "Book with its audiobook", "Sync the audio to the pages", this::newBook, true), a.lp(-1, -2, 0, 0, 0, 10));
-        e.addView(actionRow("🔊", "Read it aloud for me", "No audiobook? The app reads it to you", this::newBook, true), a.lp(-1, -2, 0, 0, 0, 10));
+        e.addView(actionRow("📖", "Read a book", "Open a PDF or EPUB, add its audiobook link", () -> newBook(0), true), a.lp(-1, -2, 0, 26, 0, 10));
+        e.addView(actionRow("🎧", "Book with its audiobook", "Sync the audio to the pages", () -> newBook(1), true), a.lp(-1, -2, 0, 0, 0, 10));
+        e.addView(actionRow("🔊", "Read it aloud for me", "No audiobook? The app reads it to you", () -> newBook(2), true), a.lp(-1, -2, 0, 0, 0, 10));
         box.addView(e, new LinearLayout.LayoutParams(-1, -2));
     }
 
@@ -489,7 +489,7 @@ final class LearnUi {
     void addSheet() { a.showAdd(1, false); }
 
     void addRows(LinearLayout box, Dialog[] d, boolean planFirst) {
-        View book = actionRow("📖", "Read a book", "Open a PDF or EPUB, add its audiobook link", () -> { d[0].dismiss(); newBook(); }, false);
+        View book = actionRow("📖", "Read a book", "Open a PDF or EPUB, add its audiobook link", () -> { d[0].dismiss(); newBook(0); }, false);
         View plan = actionRow("📚", "Learning plan", "Many items with one deadline", () -> { d[0].dismiss(); showPlanEditor(newPlan(), true); }, false);
         if (planFirst) { box.addView(plan); box.addView(book); } else { box.addView(book); box.addView(plan); }
         box.addView(actionRow("📥", "Save for later", "A link or title to get to soon", () -> { d[0].dismiss(); saveOne(); }, false));
@@ -497,7 +497,11 @@ final class LearnUi {
     }
 
     /** Pick a PDF first, then confirm the title and audio link, then open the reader. */
-    void newBook() {
+    int bookMode;   // 0 plain, 1 pick the audiobook next, 2 read aloud: consumed by the next itemSheet
+
+    void newBook() { newBook(0); }
+
+    void newBook(int mode) {
         a.pickPdf((uri, name) -> {
             Item it = new Item();
             it.type = 0;
@@ -505,6 +509,7 @@ final class LearnUi {
             it.pdf = uri;
             it.pdfName = name;
             it.title = name.replaceFirst("(?i)\\.pdf$", "").replace('_', ' ').trim();
+            bookMode = mode;
             itemSheet(it, true, () -> {
                 Store.setNum(a, "tab", 1);
                 a.showHome();
@@ -899,6 +904,10 @@ final class LearnUi {
             drawAud[0].run();
         };
         drawAud[0].run();
+        int mode = bookMode;
+        bookMode = 0;
+        if (mode == 2 && speakSw[0] != null) speakSw[0].setChecked(true);
+        if (mode == 1) a.h.post(() -> a.pickAudio((uri, name) -> { aud[0] = uri; audName[0] = name; drawAud[0].run(); }));
         b.addView(abox, a.lp(-1, -2, 0, 10, 0, 0));
 
         List<Plan> ps = Learn.plans(a);
