@@ -128,7 +128,11 @@ public class MediaNotesTest {
         java.util.List<Entry> all = Journal.all(app);
         assertEquals(2, all.size());
         for (Entry e : all) { assertEquals(9, e.book); assertEquals(1, e.media); }
-        assertTrue(Ui.has(y.getWindow().getDecorView(), "Chunking is the key step"));
-        assertTrue(Ui.has(y.getWindow().getDecorView(), "Bookmark at 0:07"));
+        // the notes live in one slim bar (a count on its button) and a sheet, not in a long list under the transcript
+        boolean bar = false;
+        for (View v : Ui.all(y.getWindow().getDecorView())) if (v instanceof android.widget.EditText && "Write a note".contentEquals(((android.widget.EditText) v).getHint())) bar = true;
+        assertTrue("the slim note bar is there", bar);
+        assertTrue(Ui.has(y.getWindow().getDecorView(), "2"));
+        assertFalse("no list of notes under the transcript", Ui.has(y.getWindow().getDecorView(), "Chunking is the key step"));
     }
 }

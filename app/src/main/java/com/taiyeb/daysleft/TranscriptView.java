@@ -52,8 +52,12 @@ final class TranscriptView extends LinearLayout {
         head.addView(t, new LayoutParams(0, -2, 1f));
         stat = tv("", 12, Ds.ORANGE, true);
         head.addView(stat);
+        android.widget.ImageView sIc = Ic.view(c, "search", 18, MainActivity.SUB);
+        sIc.setPadding(dp(11), dp(7), dp(11), dp(7));
+        sIc.setContentDescription("Find in the transcript");
+        head.addView(sIc, new LayoutParams(dp(40), dp(34)));
         LayoutParams hp = new LayoutParams(-1, -2);
-        hp.setMargins(dp(4), dp(22), 0, dp(8));
+        hp.setMargins(dp(4), dp(4), 0, dp(6));
         addView(head, hp);
         find = new EditText(c);
         find.setHint("Find in the transcript");
@@ -67,6 +71,12 @@ final class TranscriptView extends LinearLayout {
         find.setOnEditorActionListener((v, a, e) -> { findNext(); return true; });
         LayoutParams fp = new LayoutParams(-1, -2);
         fp.bottomMargin = dp(8);
+        find.setVisibility(GONE);   // behind the search icon: it takes room only when wanted
+        sIc.setOnClickListener(v -> {
+            boolean show = find.getVisibility() != VISIBLE;
+            find.setVisibility(show ? VISIBLE : GONE);
+            if (show) find.requestFocus();
+        });
         addView(find, fp);
         scroll = new ScrollView(c);
         scroll.setBackground(round(MainActivity.CARD, 18));
@@ -88,7 +98,7 @@ final class TranscriptView extends LinearLayout {
             if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) v.getParent().requestDisallowInterceptTouchEvent(false);
             return gd.onTouchEvent(ev);
         });
-        addView(scroll, new LayoutParams(-1, dp(300)));
+        addView(scroll, new LayoutParams(-1, 0, 1f));   // takes all the room that is left
     }
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
