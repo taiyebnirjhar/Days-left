@@ -26,7 +26,7 @@ final class JournalUi {
     Entry cur;
     boolean editing;
     EditText titleF, bodyF;
-    LinearLayout labelBox, quoteBox, linkBox;
+    LinearLayout labelBox, quoteBox;
     TextView countF;
     TextView pinBtn;
     final Runnable saver = this::saveNow;
@@ -125,6 +125,7 @@ final class JournalUi {
     void tab(LinearLayout box) {
         if (locked()) { lockScreen(box); return; }
         List<Entry> all = Journal.all(a);
+        LinearLayout srow = a.hrow();
         EditText search = new EditText(a);
         search.setHint("Search your journal");
         search.setSingleLine(true);
@@ -133,10 +134,14 @@ final class JournalUi {
         search.setHintTextColor(MainActivity.SUB);
         search.setTextSize(15);
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        search.setBackground(a.rr(MainActivity.CARD, 20));
+        search.setBackground(a.rr(MainActivity.CARD, 24));
         search.setPadding(a.dp(18), 0, a.dp(18), 0);
-        box.addView(search, a.lp(-1, a.dp(48), 0, 0, 0, 12));
-        box.addView(header(all), a.lp(-1, -2, 0, 0, 0, 12));
+        srow.addView(search, new LinearLayout.LayoutParams(0, a.dp(48), 1f));
+        TextView viewBtn = a.tv("", 18, MainActivity.TXT, true);
+        viewBtn.setGravity(Gravity.CENTER);
+        viewBtn.setBackground(a.rr(MainActivity.CARD, 24));
+        srow.addView(viewBtn, a.lp(a.dp(48), a.dp(48), 8, 0, 0, 0));
+        box.addView(srow, a.lp(-1, -2, 0, 0, 0, 10));
 
         LinearLayout results = a.col();
         Runnable[] fill = new Runnable[1];
@@ -157,29 +162,16 @@ final class JournalUi {
                 chips.addView(chip("#" + l, l.equalsIgnoreCase(label), () -> { label = l.equalsIgnoreCase(label) ? "" : l; pinnedOnly = false; chipsFill[0].run(); fill[0].run(); }), a.lp(-2, -2, 0, 0, 8, 0));
         };
         chipsFill[0].run();
-        box.addView(hs, a.lp(-1, -2, 0, 0, 0, 10));
+        box.addView(hs, a.lp(-1, -2, 0, 0, 0, 12));
+        box.addView(header(all), a.lp(-1, -2, 0, 0, 0, 4));
 
-        LinearLayout seg = a.hrow();
-        seg.setBackground(a.rr(MainActivity.CARD2, 16));
-        seg.setPadding(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
-        TextView[] ms = {a.tv("List", 14, MainActivity.TXT, true), a.tv("Calendar", 14, MainActivity.TXT, true)};
         Runnable[] paint = new Runnable[1];
         paint[0] = () -> {
-            for (int i = 0; i < 2; i++) {
-                ms[i].setBackground(i == mode ? a.rr(Ds.PILL, 13) : null);
-                ms[i].setTextColor(i == mode ? Color.WHITE : MainActivity.SUB);
-            }
+            viewBtn.setText(mode == 0 ? "📅" : "☰");
+            viewBtn.setContentDescription(mode == 0 ? "Calendar view" : "List view");
         };
-        for (int i = 0; i < 2; i++) {
-            final int idx = i;
-            ms[i].setGravity(Gravity.CENTER);
-            ms[i].setPadding(0, a.dp(9), 0, a.dp(9));
-            ms[i].setContentDescription(i == 0 ? "List view" : "Calendar view");
-            ms[i].setOnClickListener(v -> { if (mode != idx) { mode = idx; if (mode == 0) dayFilter = null; paint[0].run(); fill[0].run(); } });
-            seg.addView(ms[i], a.wt(0, 0, 0, 0));
-        }
+        viewBtn.setOnClickListener(v -> { mode = 1 - mode; if (mode == 0) dayFilter = null; paint[0].run(); fill[0].run(); });
         paint[0].run();
-        box.addView(seg, a.lp(-1, -2, 0, 0, 0, 12));
         box.addView(results);
         fill[0].run();
 
@@ -199,44 +191,33 @@ final class JournalUi {
         return t;
     }
 
-    /** Streak, totals and today's prompt. */
+    /** One slim card: the streak, and (until you have written today) the prompt with a Write button. */
     View header(List<Entry> all) {
         LocalDate today = today();
         int streak = Journal.streak(all, today), best = Journal.bestStreak(all);
         boolean wroteToday = Journal.countOnDay(all, today) > 0;
         LinearLayout card = a.col();
-        card.setBackground(a.rr(MainActivity.CARD, 24));
-        card.setPadding(a.dp(16), a.dp(14), a.dp(16), a.dp(14));
-
+        card.setBackground(a.rr(MainActivity.CARD, 22));
+        card.setPadding(a.dp(14), a.dp(12), a.dp(14), a.dp(12));
         LinearLayout top = a.hrow();
-        top.addView(new PixelText(a, String.valueOf(Math.min(streak, 999)), a.dp(streak > 99 ? 3 : 4.5f), streak > 0 ? Ds.ORANGE : MainActivity.SUB), new LinearLayout.LayoutParams(-2, -2));
+        top.addView(new PixelText(a, String.valueOf(Math.min(streak, 999)), a.dp(streak > 99 ? 2.5f : 3.5f), streak > 0 ? Ds.ORANGE : MainActivity.SUB), new LinearLayout.LayoutParams(-2, -2));
         LinearLayout t = a.col();
-        t.addView(a.tv(streak == 1 ? "day streak" : "day streak", 15, MainActivity.TXT, true));
-        int words = 0;
-        for (Entry e : all) words += Journal.wordCount(e.body) + Journal.wordCount(e.title);
-        t.addView(a.tv("Best " + best + " · " + all.size() + (all.size() == 1 ? " entry" : " entries") + " · " + words + " words", 12, MainActivity.SUB, false));
-        top.addView(t, a.wt(14, 0, 0, 0));
-        card.addView(top);
-
+        t.addView(a.tv("day streak", 14, MainActivity.TXT, true));
+        t.addView(a.tv("Best " + best + " · " + all.size() + (all.size() == 1 ? " entry" : " entries"), 12, MainActivity.SUB, false));
+        top.addView(t, a.wt(12, 0, 0, 0));
         if (!wroteToday) {
-            View div = new View(a);
-            div.setBackgroundColor(Ds.LINE);
-            card.addView(div, a.lp(-1, 1, 0, 12, 0, 10));
-            card.addView(a.tv("TODAY'S PROMPT", 11, MainActivity.SUB, true));
-            TextView p = a.tv(Journal.prompt(today), 15, MainActivity.TXT, false);
-            p.setPadding(0, a.dp(4), 0, a.dp(10));
-            card.addView(p);
             TextView w = a.tv("Write", 14, Ds.INK, true);
             w.setGravity(Gravity.CENTER);
             w.setBackground(a.rr(Ds.ORANGE, 16));
-            w.setPadding(a.dp(20), a.dp(9), a.dp(20), a.dp(9));
+            w.setPadding(a.dp(18), a.dp(9), a.dp(18), a.dp(9));
             w.setOnClickListener(v -> newEntry(Journal.prompt(today) + "\n\n", null));
-            card.addView(w, new LinearLayout.LayoutParams(-2, -2));
-        } else if (streak > 0) {
-            View div = new View(a);
-            div.setBackgroundColor(Ds.LINE);
-            card.addView(div, a.lp(-1, 1, 0, 12, 0, 8));
-            card.addView(a.tv("Written today ✓ Come back tomorrow to keep the streak.", 13, MainActivity.SUB, false));
+            top.addView(w);
+        }
+        card.addView(top);
+        if (!wroteToday) {
+            TextView p = a.tv(Journal.prompt(today), 13, MainActivity.SUB, false);
+            p.setPadding(0, a.dp(8), 0, 0);
+            card.addView(p);
         }
         return card;
     }
@@ -496,31 +477,16 @@ final class JournalUi {
         bodyF.setHintTextColor(MainActivity.SUB);
         bodyF.setBackground(null);
         bodyF.setGravity(Gravity.TOP);
-        bodyF.setMinLines(8);
+        bodyF.setMinLines(4);
+        bodyF.setMinHeight(a.dp(130));   // the empty space under the text is part of the field: tap anywhere to write
         bodyF.setPadding(0, a.dp(6), 0, a.dp(6));
         bodyF.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         c.addView(bodyF, new LinearLayout.LayoutParams(-1, -2));
         bodyF.setSelection(bodyF.getText().length());
 
-        // tools
-        LinearLayout tools = a.hrow();
-        tools.addView(tool("☐ Checklist", this::addCheckbox), a.lp(-2, -2, 0, 0, 8, 0));
-        tools.addView(tool("⤴ Share", this::share), a.lp(-2, -2, 0, 0, 8, 0));
-        tools.addView(tool("🗑 Delete", this::delete), a.lp(-2, -2, 0, 0, 0, 0));
-        HorizontalScrollView th = new HorizontalScrollView(a);
-        th.setHorizontalScrollBarEnabled(false);
-        th.addView(tools);
-        c.addView(th, a.lp(-1, -2, 0, 8, 0, 4));
-
-        c.addView(a.label("Labels"));
         labelBox = a.col();
-        c.addView(labelBox);
+        c.addView(labelBox, a.lp(-1, -2, 0, 14, 0, 0));
         paintLabels();
-
-        c.addView(a.label("Countdown"));
-        linkBox = a.col();
-        c.addView(linkBox);
-        paintLink();
 
         countF = a.tv("", 12, MainActivity.SUB, false);
         countF.setPadding(a.dp(4), a.dp(18), 0, 0);
@@ -529,6 +495,21 @@ final class JournalUi {
 
         sv.addView(c, new ViewGroup.LayoutParams(-1, -2));
         page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        // tools: a fixed bar at the bottom, so Checklist is always under the thumb (and rides above the keyboard)
+        LinearLayout tools = a.hrow();
+        tools.setBackground(a.rr(MainActivity.CARD, 24));
+        tools.setPadding(a.dp(6), a.dp(6), a.dp(6), a.dp(6));
+        String[] tn = {"☐ Checklist", "⤴ Share", "🗑 Delete"};
+        Runnable[] tr = {this::addCheckbox, this::share, this::delete};
+        for (int i = 0; i < 3; i++) {
+            final Runnable go = tr[i];
+            TextView t = a.tv(tn[i], 14, i == 2 ? Ds.DANGER : MainActivity.TXT, true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, a.dp(12), 0, a.dp(12));
+            t.setOnClickListener(v -> go.run());
+            tools.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        page.addView(tools, a.lp(-1, -2, 16, 6, 16, 12));
         a.root.addView(page, new FrameLayout.LayoutParams(-1, -1));
         paintPin();
 
@@ -565,15 +546,6 @@ final class JournalUi {
             }
         });
         if (e.id == 0 && e.body.isEmpty()) titleF.requestFocus();
-    }
-
-    TextView tool(String text, Runnable go) {
-        TextView t = a.tv(text, 13, MainActivity.TXT, true);
-        t.setBackground(a.rr(MainActivity.CARD, 16));
-        t.setPadding(a.dp(14), a.dp(9), a.dp(14), a.dp(9));
-        t.setSingleLine(true);
-        t.setOnClickListener(v -> go.run());
-        return t;
     }
 
     void paintPin() { pinBtn.setText(cur.pinned ? "📌 Pinned" : "Pin"); pinBtn.setBackground(a.rr(a.alpha(Ds.ORANGE, 0x22), 14)); }
@@ -631,62 +603,67 @@ final class JournalUi {
         quoteBox.addView(q);
     }
 
+    /** One quiet row under the text: the labels, "+ Label" and the countdown link. */
     void paintLabels() {
         labelBox.removeAllViews();
-        // the entry's labels as removable chips
         LinearLayout wrap = new LinearLayout(a);
-        wrap.setOrientation(LinearLayout.HORIZONTAL);
+        wrap.setGravity(Gravity.CENTER_VERTICAL);
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
         hs.addView(wrap);
         for (String l : cur.labels) {
             TextView t = a.tv("#" + l + "  ✕", 13, Color.WHITE, true);
             t.setBackground(a.rr(Ds.PILL, 16));
-            t.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8));
+            t.setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8));
             t.setContentDescription("Remove label " + l);
             t.setOnClickListener(v -> { cur.labels.remove(l); paintLabels(); changed(); });
             wrap.addView(t, a.lp(-2, -2, 0, 0, 8, 0));
         }
-        if (!cur.labels.isEmpty()) labelBox.addView(hs, a.lp(-1, -2, 0, 0, 0, 8));
+        wrap.addView(chip("+ Label", false, this::labelSheet), a.lp(-2, -2, 0, 0, 8, 0));
+        String name = null;
+        for (Cd d : Store.load(a)) if (d.id == cur.cd) name = d.emoji + " " + d.label;
+        wrap.addView(chip(name == null ? "🎯 Countdown" : name, name != null, this::pickCountdown), a.lp(-2, -2, 0, 0, 0, 0));
+        labelBox.addView(hs, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** A small sheet: type a label, or tap one you used before. */
+    void labelSheet() {
+        Dialog[] d = new Dialog[1];
+        LinearLayout b = a.col();
         EditText in = new EditText(a);
-        in.setHint("Add a label, then Done");
+        in.setHint("New label");
         in.setSingleLine(true);
-        in.setTextSize(14);
+        in.setTextSize(16);
         in.setTextColor(MainActivity.TXT);
         in.setHintTextColor(MainActivity.SUB);
-        in.setBackground(a.rr(MainActivity.CARD, 16));
-        in.setPadding(a.dp(14), 0, a.dp(14), 0);
+        in.setBackground(a.rr(MainActivity.CARD2, 16));
+        in.setPadding(a.dp(16), 0, a.dp(16), 0);
         in.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        in.setOnEditorActionListener((v, id, ev) -> { addLabels(in.getText().toString()); return true; });
-        labelBox.addView(in, new LinearLayout.LayoutParams(-1, a.dp(44)));
-        // suggestions: labels used before and not on this entry yet
+        in.setOnEditorActionListener((v, id, ev) -> { addLabels(in.getText().toString()); d[0].dismiss(); return true; });
+        b.addView(in, new LinearLayout.LayoutParams(-1, a.dp(48)));
         List<String> sug = new ArrayList<>();
         for (String l : Journal.labelsOf(Journal.all(a))) if (!Journal.hasLabel(cur, l)) sug.add(l);
         if (!sug.isEmpty()) {
-            LinearLayout sw = new LinearLayout(a);
+            b.addView(a.tv("USED BEFORE", 11, MainActivity.SUB, true), a.lp(-2, -2, 4, 16, 0, 8));
             HorizontalScrollView sh = new HorizontalScrollView(a);
             sh.setHorizontalScrollBarEnabled(false);
+            LinearLayout sw = new LinearLayout(a);
             sh.addView(sw);
-            for (String l : sug) sw.addView(chip("#" + l, false, () -> { cur.labels.add(l); paintLabels(); changed(); }), a.lp(-2, -2, 0, 0, 8, 0));
-            labelBox.addView(sh, a.lp(-1, -2, 0, 8, 0, 0));
+            for (String l : sug) sw.addView(chip("#" + l, false, () -> { cur.labels.add(l); paintLabels(); changed(); d[0].dismiss(); }), a.lp(-2, -2, 0, 0, 8, 0));
+            b.addView(sh, new LinearLayout.LayoutParams(-1, -2));
         }
+        TextView add = a.button("Add", Ds.ORANGE, Ds.INK);
+        add.setOnClickListener(v -> { addLabels(in.getText().toString()); d[0].dismiss(); });
+        b.addView(add, a.lp(-1, -2, 0, 16, 0, 0));
+        d[0] = a.sheet("Add a label", b);
+        d[0].show();
+        in.requestFocus();
     }
 
     void addLabels(String s) {
         for (String l : Journal.parseLabels(s)) if (!Journal.hasLabel(cur, l)) cur.labels.add(l);
         paintLabels();
         changed();
-    }
-
-    void paintLink() {
-        linkBox.removeAllViews();
-        String name = null;
-        for (Cd d : Store.load(a)) if (d.id == cur.cd) name = d.emoji + " " + d.label;
-        TextView t = a.tv(name == null ? "Link this entry to a countdown" : name + "  ·  change", 14, name == null ? MainActivity.SUB : MainActivity.TXT, name != null);
-        t.setBackground(a.rr(MainActivity.CARD, 16));
-        t.setPadding(a.dp(16), a.dp(13), a.dp(16), a.dp(13));
-        t.setOnClickListener(v -> pickCountdown());
-        linkBox.addView(t, new LinearLayout.LayoutParams(-1, -2));
     }
 
     void pickCountdown() {
@@ -697,8 +674,8 @@ final class JournalUi {
         ScrollView sv = new ScrollView(a);
         LinearLayout rows = a.col();
         sv.addView(rows);
-        if (cur.cd != 0) rows.addView(a.learn.actionRow("✖️", "No countdown", "Remove the link", () -> { d[0].dismiss(); cur.cd = 0; paintLink(); changed(); }, false));
-        for (Cd cd : cds) rows.addView(a.learn.actionRow(cd.emoji, cd.label, cd.id == cur.cd ? "Linked" : "", () -> { d[0].dismiss(); cur.cd = cd.id; paintLink(); changed(); }, false));
+        if (cur.cd != 0) rows.addView(a.learn.actionRow("✖️", "No countdown", "Remove the link", () -> { d[0].dismiss(); cur.cd = 0; paintLabels(); changed(); }, false));
+        for (Cd cd : cds) rows.addView(a.learn.actionRow(cd.emoji, cd.label, cd.id == cur.cd ? "Linked" : "", () -> { d[0].dismiss(); cur.cd = cd.id; paintLabels(); changed(); }, false));
         b.addView(sv, new LinearLayout.LayoutParams(-1, Math.min(a.dp(380), (int) (a.getResources().getDisplayMetrics().heightPixels * 0.5f))));
         d[0] = a.sheet("Link to a countdown", b);
         d[0].show();

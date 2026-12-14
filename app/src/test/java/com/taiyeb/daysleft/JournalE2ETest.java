@@ -172,7 +172,6 @@ public class JournalE2ETest {
         }
         Store.setNum(a, "tab", 4); a.renderList();
         assertTrue(Ui.has(root(), "☑ 1/2"));
-        assertTrue(Ui.has(root(), "Written today ✓ Come back tomorrow to keep the streak."));
         assertTrue(Ui.texts(root()).toString().contains("Best 3 · 3 entries"));
     }
 
@@ -201,7 +200,7 @@ public class JournalE2ETest {
         Cd c = new Cd(); c.id = 5; c.label = "Exam"; c.emoji = "📝"; c.target = today + 30; c.start = today;
         Store.save(a, java.util.Collections.singletonList(c));
         write("Study", "chapter 3");
-        Ui.tap(Ui.text(root(), "Link this entry to a countdown"));
+        Ui.tap(Ui.text(root(), "🎯 Countdown"));
         Ui.tap(Ui.dialogRoot(), "Exam");
         a.journal.close();
         assertEquals(5, Journal.all(a).get(0).cd);
