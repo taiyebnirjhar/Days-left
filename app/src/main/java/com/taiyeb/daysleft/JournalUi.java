@@ -30,6 +30,7 @@ final class JournalUi {
     LinearLayout labelBox, quoteBox;
     TextView countF;
     TextView pinBtn;
+    Runnable backTo;   // where Back / Delete return to when the editor was opened from a plan
     LinearLayout imgBox;
     final Runnable saver = this::saveNow;
 
@@ -81,7 +82,7 @@ final class JournalUi {
     void onStart() {
         if (authing || !lockOn()) return;
         if (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > GRACE_MS) unlocked = false;
-        if (locked() && a.screen == 6) { saveNow(); editing = false; cur = null; Store.setNum(a, "tab", 4); a.showHome(); }
+        if (locked() && a.screen == 6) { saveNow(); editing = false; cur = null; backTo = null; Store.setNum(a, "tab", 4); a.showHome(); }
         else if (locked() && a.screen == 0 && a.tab() == 4) a.renderList();
     }
 
@@ -344,6 +345,10 @@ final class JournalUi {
         if (e.book != 0) {
             Item it = Learn.item(a, e.book);
             if (it != null) meta.addView(a.tv("📖 " + shortTitle(it.title) + (e.page >= 0 ? " · p." + (e.page + 1) : ""), 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
+        }
+        if (e.plan != 0) {
+            Plan pl = Learn.plan(a, e.plan);
+            if (pl != null) meta.addView(a.tv(pl.emoji + " " + shortTitle(pl.name), 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
         }
         if (e.cd != 0) {
             for (Cd d : Store.load(a)) if (d.id == e.cd) { meta.addView(a.tv(d.emoji + " " + shortTitle(d.label), 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0)); break; }
@@ -789,7 +794,7 @@ final class JournalUi {
             if (cur.id != 0) Journal.delete(a, cur.id);
             editing = false;
             cur = null;
-            a.showHome();
+            leave();
         });
     }
 
@@ -821,7 +826,35 @@ final class JournalUi {
         saveNow();
         editing = false;
         cur = null;
+        leave();
+    }
+
+    void leave() {
+        Runnable r = backTo;
+        backTo = null;
+        if (r != null) { r.run(); return; }
         Store.setNum(a, "tab", 4);
         a.showHome();
+    }
+
+    // ---------- notes on a learning plan ----------
+    /** The plan screen's notes: this plan's entries plus a 'Write a note' row. Entries open in the normal journal editor and Back returns to the plan. */
+    void planNotes(LinearLayout box, int planId) {
+        box.removeAllViews();
+        box.addView(a.label("Notes"), a.lp(-1, -2, 0, 18, 0, 0));
+        List<Entry> mine = new ArrayList<>();
+        for (Entry e : Journal.all(a)) if (e.plan == planId) mine.add(e);
+        mine.sort((x, y) -> Long.compare(y.created, x.created));
+        for (Entry e : mine) {
+            View c = card(e, false);
+            c.setOnClickListener(v -> { backTo = () -> a.learn.showPlan(planId); open(e); });
+            box.addView(c, a.lp(-1, -2, 0, 0, 0, 8));
+        }
+        box.addView(a.learn.actionRow("✍️", "Write a note", mine.isEmpty() ? "Thoughts, what you learned, labels, pictures" : "Add another", () -> {
+            Entry e = new Entry();
+            e.plan = planId;
+            backTo = () -> a.learn.showPlan(planId);
+            open(e);
+        }, false), a.lp(-1, -2, 0, 4, 0, 0));
     }
 }

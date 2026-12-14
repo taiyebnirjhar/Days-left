@@ -330,4 +330,20 @@ public class JournalE2ETest {
         Entry back = Journal.all(a).get(0);
         assertEquals(java.util.Arrays.asList("img_1.jpg", "img_2.jpg"), back.images);
     }
+
+    @Test public void aPlanKeepsNotesAndBackReturnsToThePlan() {
+        long today = java.time.LocalDate.now().toEpochDay();
+        Plan p = new Plan(); p.id = 3; p.name = "AI Engineering"; p.emoji = "📚"; p.start = today; p.deadline = today + 40;
+        Learn.savePlans(a, java.util.Collections.singletonList(p));
+        a.learn.showPlan(3);
+        assertTrue(Ui.has(root(), "Write a note"));
+        Ui.tap(Ui.text(root(), "Write a note"));
+        assertEquals(6, a.screen);
+        edit("Title").setText("Vector DBs");
+        idle();
+        a.journal.close();
+        assertEquals("back on the plan", 3, a.screen);
+        assertTrue(Ui.has(root(), "Vector DBs"));
+        assertEquals(3, Journal.all(a).get(0).plan);
+    }
 }

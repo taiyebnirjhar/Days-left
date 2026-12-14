@@ -586,9 +586,10 @@ final class LearnUi {
         sv.setVerticalScrollBarEnabled(false);
         LinearLayout c = a.col();
         c.setPadding(a.dp(20), a.dp(8), a.dp(20), a.dp(120));
-        LinearLayout summary = a.col(), list = a.col();
+        LinearLayout summary = a.col(), list = a.col(), notes = a.col();
         c.addView(summary);
         c.addView(list);
+        c.addView(notes);
         sv.addView(c);
         page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
         a.root.addView(page, new FrameLayout.LayoutParams(-1, -1));
@@ -601,6 +602,7 @@ final class LearnUi {
             List<Item> its = planId == 0 ? inbox(Learn.items(a)) : Learn.inPlan(Learn.items(a), planId);
             fillSummary(summary, pl, its);
             fillList(list, its, pl, fill[0]);
+            if (planId != 0) a.journal.planNotes(notes, planId);
         };
         fill[0].run();
 

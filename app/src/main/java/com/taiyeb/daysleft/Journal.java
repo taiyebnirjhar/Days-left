@@ -7,7 +7,7 @@ import java.util.*;
 
 /** One journal entry. A quote taken from a book keeps where it came from (book item, page, audio time). */
 final class Entry {
-    int id, book, page = -1, cd;           // book = library item id (0 none), page = 0-based page of the book (-1 none), cd = countdown id (0 none)
+    int id, book, page = -1, cd, plan;           // book = library item id (0 none), page = 0-based page of the book (-1 none), cd = countdown id (0 none)
     long created, updated, audioMs = -1;   // audioMs of the book's audio at the quote (-1 none)
     String title = "", body = "", quote = "";
     List<String> labels = new ArrayList<>();
@@ -17,7 +17,7 @@ final class Entry {
     JSONObject toJson() throws JSONException {
         return new JSONObject().put("id", id).put("created", created).put("updated", updated).put("title", title).put("body", body)
                 .put("quote", quote).put("labels", new JSONArray(labels)).put("pinned", pinned).put("book", book).put("page", page)
-                .put("audioMs", audioMs).put("cd", cd).put("images", new JSONArray(images));
+                .put("audioMs", audioMs).put("cd", cd).put("plan", plan).put("images", new JSONArray(images));
     }
 
     static Entry from(JSONObject o) {
@@ -25,7 +25,7 @@ final class Entry {
         e.id = o.optInt("id"); e.created = o.optLong("created"); e.updated = o.optLong("updated");
         e.title = o.optString("title"); e.body = o.optString("body"); e.quote = o.optString("quote");
         e.pinned = o.optBoolean("pinned"); e.book = o.optInt("book"); e.page = o.optInt("page", -1);
-        e.audioMs = o.optLong("audioMs", -1); e.cd = o.optInt("cd");
+        e.audioMs = o.optLong("audioMs", -1); e.cd = o.optInt("cd"); e.plan = o.optInt("plan");
         JSONArray a = o.optJSONArray("labels");
         if (a != null) for (int i = 0; i < a.length(); i++) { String s = a.optString(i); if (!s.isEmpty()) e.labels.add(s); }
         JSONArray im = o.optJSONArray("images");
