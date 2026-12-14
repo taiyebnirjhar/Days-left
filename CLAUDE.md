@@ -6,7 +6,7 @@ Plain Java, no androidx, all views built in code. Keep it that way. Package `com
 ## Build
 - `gradle assembleDebug --no-daemon -q` (AGP 8.10.1, compileSdk 36, minSdk 26, NDK 27.2.12479018, cmake 3.22.1, abi arm64-v8a only)
 - Set `ANDROID_HOME` first. APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.37 (150).
+- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.38 (151).
 - Dependency: `com.tom-roush:pdfbox-android:2.0.27.0`. whisper.cpp is vendored in `app/src/main/cpp/whisper` (CPU only), wrapped by `cpp/jni.cpp`.
 
 ## Features
@@ -201,6 +201,8 @@ Countdowns (status bar, notification, overlay) + Library: eye-friendly PDF reade
 - v4.36 SIDE-BY-SIDE WHEN THE PHONE IS ON ITS SIDE (user: 'video on top does not fit well: seeing the video I cannot see the transcript; the video is small for tutorials with text, visuals, whiteboards; find the sweet spot'). A 16:9 video upright is limited by the screen WIDTH (~26% of the height), so it cannot grow there. On its side (`MediaActivity.buildSplit`, `YoutubeActivity.build` split branch) the picture takes 62% of the width at full height and the transcript + slim note bar the other 38%; 'Picture only' (button on the picture, or in the '...' menu; `theater`) hides them, Back / 'Show the transcript' brings them back. The picture's full-screen button now turns a wide video onto its side (the split) instead of a picture-only mode; tall videos still fill the upright screen. Subtitle overlay only in picture-only mode (the transcript is beside it otherwise). Test `WatchSplitTest`. NOT verified on the phone.
 
 - v4.37 READABLE SCREEN RECORDINGS (user's phone screenshot of a Jupyter-notebook tutorial: 'cant see shit'; upright, a 16:9 picture is ~26% of the screen height, code text is tiny). (1) PINCH ZOOM 1x-5x with pan on the picture (`Zoomable`, both players): two fingers zoom around where they are, one finger drags the picture while zoomed (file player; on YouTube two fingers pan, one finger stays YouTube's own), double-tap = back to fit (file player), '...' -> 'Reset zoom'. (2) DRAG HANDLE under the picture (`Grabber`): drag to give the picture up to 66% of the screen height (transcript gets the rest), tap = natural size <-> half the screen; remembered (`mdStagePct`, shared by both players). Use both: make the picture tall, zoom into the code. NOT verified on the phone (SurfaceView / WebView scaling and clipping, touch conflicts with YouTube's controls).
+
+- v4.38 DEFAULT PICTURE = 40% OF THE SCREEN (user: 'make the default picture 40% of the screen'). Upright, both players start with the picture 40% of the screen height (`mdStagePct`, default 40; -1 / 0 = natural 16:9 size); the drag handle still resizes (remembered), a tap on it switches 40% <-> natural size. A 16:9 video is centred with black above and below, pinch zoom fills it. Transcript gets the rest. NOT verified on the phone.
 
 ## Open problems (as of v3.17)
 1. NATIVE CRASH in `Whisper.nRun` (no_timestamps + single_segment, 12 s clip) ~1.7 s after model load on the device. Removing `audio_ctx` did not fix it. v3.17 routes `Whisper.transcribe` through `nRunSegs` instead (the path the sync used successfully). UNVERIFIED on device. Real fix needs a repro: build the JNI/whisper for x86_64 on the host, run both paths with the real model (ggml-base.en-q5_1.bin from huggingface) on a 12 s clip, use gdb/ASan.

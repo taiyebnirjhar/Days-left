@@ -252,7 +252,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         outer.setFitsSystemWindows(true);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         int w = getResources().getDisplayMetrics().widthPixels;
-        int sh = getResources().getDisplayMetrics().heightPixels, pct = Store.num(this, "mdStagePct", 0);
+        int sh = getResources().getDisplayMetrics().heightPixels, pct = Store.num(this, "mdStagePct", 40);
         stageFixed = pct > 0 ? sh * pct / 100 : 0;
         outer.addView(stage, new LinearLayout.LayoutParams(-1, stageFixed > 0 ? stageFixed : w * 9 / 16));
         outer.addView(new Grabber(this, new Grabber.Host() {
@@ -263,8 +263,8 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
                 stage.requestLayout();
             }
             @Override public void done(int px, boolean tap) {
-                if (tap) { stageFixed = stageFixed > 0 ? 0 : (int) (sh * 0.5f); stage.getLayoutParams().height = stageFixed > 0 ? stageFixed : w * 9 / 16; stage.requestLayout(); }
-                Store.setNum(YoutubeActivity.this, "mdStagePct", stageFixed <= 0 ? 0 : Math.round(stageFixed * 100f / sh));
+                if (tap) { stageFixed = stageFixed > 0 ? 0 : (int) (sh * 0.4f); stage.getLayoutParams().height = stageFixed > 0 ? stageFixed : w * 9 / 16; stage.requestLayout(); }
+                Store.setNum(YoutubeActivity.this, "mdStagePct", stageFixed <= 0 ? -1 : Math.round(stageFixed * 100f / sh));
             }
         }), new LinearLayout.LayoutParams(-1, dp(18)));
         LinearLayout top = new LinearLayout(this);

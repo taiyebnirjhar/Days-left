@@ -327,9 +327,9 @@ public class MediaActivity extends Activity {
             }
             @Override public void done(int px, boolean tap) {
                 int sh = getResources().getDisplayMetrics().heightPixels;
-                if (tap) stage.fixedH = stage.fixedH > 0 ? 0 : (int) (sh * 0.5f);   // tap: natural size <-> big
+                if (tap) stage.fixedH = stage.fixedH > 0 ? 0 : (int) (sh * 0.4f);   // tap: natural size <-> big
                 stage.requestLayout();
-                Store.setNum(MediaActivity.this, "mdStagePct", stage.fixedH <= 0 ? 0 : Math.round(stage.fixedH * 100f / sh));
+                Store.setNum(MediaActivity.this, "mdStagePct", stage.fixedH <= 0 ? -1 : Math.round(stage.fixedH * 100f / sh));
             }
         }), new LinearLayout.LayoutParams(-1, dp(18)));
         pane(outer, true);
@@ -606,7 +606,7 @@ public class MediaActivity extends Activity {
         stage.addView(surf, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         zoom = new Zoomable(this, stage, surf);
         zoom.onChange(z -> say(z <= 1.001f ? "Fit" : String.format(java.util.Locale.US, "%.1fx", z)));
-        int pct = Store.num(this, "mdStagePct", 0);
+        int pct = Store.num(this, "mdStagePct", 40);
         if (!full && pct > 0) stage.fixedH = getResources().getDisplayMetrics().heightPixels * pct / 100;
         buildControls(full);
         stage.addView(ctl, new FrameLayout.LayoutParams(-1, -1));
