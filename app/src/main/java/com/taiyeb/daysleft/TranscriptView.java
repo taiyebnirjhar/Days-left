@@ -38,6 +38,8 @@ final class TranscriptView extends LinearLayout {
     private int ver = -1, cur = -1;
     private long manual;
     private int[] st = new int[0], en = new int[0];
+    private int base = 0, shownN = 0;   // only the lines [base, base+shownN) are in the TextView: a 2 h talk is ~20k words, laying that out in one go made every rotate / resize / new window stutter
+    private static final int BEFORE = 60, AFTER = 100, EDGE = 15;
     private Object spColor, spLine, spBold;
     int lastFound = -1;
 
@@ -98,6 +100,11 @@ final class TranscriptView extends LinearLayout {
             if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) v.getParent().requestDisallowInterceptTouchEvent(false);
             return gd.onTouchEvent(ev);
         });
+        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {   // the reader scrolled to the end of what is shown: bring the next stretch in
+            if (text.getLayout() == null || shownN == 0 || System.currentTimeMillis() - manual > 1500) return;
+            if (y < dp(60) && base > 0) render(base);
+            else if (y + scroll.getHeight() > text.getHeight() - dp(60) && base + shownN < tr.size()) render(base + shownN);
+        });
         addView(scroll, new LayoutParams(-1, 0, 1f));   // takes all the room that is left
     }
 
@@ -126,7 +133,7 @@ final class TranscriptView extends LinearLayout {
         int off = text.getOffsetForPosition(e.getX(), e.getY());
         int lo = 0, hi = st.length - 1, r = -1;
         while (lo <= hi) { int m = (lo + hi) >>> 1; if (st[m] <= off) { r = m; lo = m + 1; } else hi = m - 1; }
-        return r;
+        return r < 0 ? -1 : base + r;
     }
 
     void playFrom(int i) {
@@ -162,19 +169,39 @@ final class TranscriptView extends LinearLayout {
         playFrom(j);
     }
 
-    private void render() {
+    /** Puts the lines around `centre` into the TextView; keeps the reader's place when the window only moves a little. */
+    private void render(int centre) {
         List<Transcript.Line> ls = tr.snapshot();
-        SpannableStringBuilder sb = new SpannableStringBuilder();
-        st = new int[ls.size()]; en = new int[ls.size()];
-        for (int i = 0; i < ls.size(); i++) {
-            Transcript.Line l = ls.get(i);
-            if (i > 0) { Transcript.Line p = ls.get(i - 1); sb.append(l.s - p.e > 3 || Transcript.windowOf(l.s) - Transcript.windowOf(p.e) > 1 ? "\n\n" : " "); }
-            st[i] = sb.length();
-            sb.append(l.t);
-            en[i] = sb.length();
+        int n = ls.size();
+        int lo = Math.max(0, Math.min(centre, n - 1) - BEFORE), hi = Math.min(n, lo + BEFORE + AFTER);
+        lo = Math.max(0, hi - (BEFORE + AFTER));
+        // anchor: the line at the top of the view and how far it is scrolled, so a new window does not make the text jump
+        int anchor = -1, delta = 0;
+        if (text.getLayout() != null && st.length > 0) {
+            int ln = text.getLayout().getLineForVertical(scroll.getScrollY());
+            int off = text.getLayout().getLineStart(ln);
+            int a = 0;
+            while (a + 1 < st.length && st[a + 1] <= off) a++;
+            anchor = base + a;
+            delta = scroll.getScrollY() - text.getLayout().getLineTop(text.getLayout().getLineForOffset(st[a]));
         }
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        int cnt = hi - lo;
+        st = new int[cnt]; en = new int[cnt];
+        for (int i = lo; i < hi; i++) {
+            Transcript.Line l = ls.get(i);
+            if (i > lo) { Transcript.Line p = ls.get(i - 1); sb.append(l.s - p.e > 3 || Transcript.windowOf(l.s) - Transcript.windowOf(p.e) > 1 ? "\n\n" : " "); }
+            st[i - lo] = sb.length();
+            sb.append(l.t);
+            en[i - lo] = sb.length();
+        }
+        base = lo; shownN = cnt;
         text.setText(sb, TextView.BufferType.SPANNABLE);
         cur = -1; spColor = spLine = spBold = null;
+        if (anchor >= lo && anchor < hi) {
+            final int ai = anchor - lo, dl = delta;
+            text.post(() -> { if (text.getLayout() != null && ai < st.length) scroll.scrollTo(0, Math.max(0, text.getLayout().getLineTop(text.getLayout().getLineForOffset(st[ai])) + dl)); });
+        }
     }
 
     private void mark(int idx) {
@@ -182,22 +209,33 @@ final class TranscriptView extends LinearLayout {
         Spannable sp = (Spannable) text.getText();
         if (spColor != null) { sp.removeSpan(spColor); sp.removeSpan(spLine); sp.removeSpan(spBold); spColor = null; }
         cur = idx;
-        if (idx < 0 || idx >= st.length) return;
+        int k = idx - base;
+        if (idx < 0 || k < 0 || k >= st.length) return;
         spColor = new ForegroundColorSpan(Ds.ORANGE); spLine = new UnderlineSpan(); spBold = new StyleSpan(Typeface.BOLD);
-        sp.setSpan(spColor, st[idx], en[idx], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-        sp.setSpan(spLine, st[idx], en[idx], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-        sp.setSpan(spBold, st[idx], en[idx], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sp.setSpan(spColor, st[k], en[k], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sp.setSpan(spLine, st[k], en[k], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sp.setSpan(spBold, st[k], en[k], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     /** Redraw when the transcript changed, underline the line being said, follow it (not for 5 s after the reader scrolled). */
     void tick() {
-        if (tr.version != ver) { ver = tr.version; render(); }
         int idx = tr.indexAt(host.pos());
-        if (idx != cur && idx < st.length) {
+        int total = tr.size();
+        boolean reader = System.currentTimeMillis() - manual <= 5000;
+        boolean outside = idx >= 0 && (idx < base || idx >= base + shownN);
+        boolean nearEdge = idx >= 0 && !reader && ((idx < base + EDGE && base > 0) || (idx >= base + shownN - EDGE && base + shownN < total));
+        boolean moved = false;
+        if (tr.version != ver || outside || nearEdge) {
+            ver = tr.version;
+            render(idx >= 0 ? idx : (shownN > 0 ? base + shownN / 2 : 0));
+            moved = true;
+        }
+        if ((idx != cur || moved) && (idx < 0 || idx < base + shownN)) {
             mark(idx);
-            if (idx >= 0 && System.currentTimeMillis() - manual > 5000 && text.getLayout() != null) {
-                int ln = text.getLayout().getLineForOffset(st[idx]);
-                scroll.smoothScrollTo(0, Math.max(0, text.getLayout().getLineTop(ln) - scroll.getHeight() / 3));
+            if (idx >= 0 && !reader && text.getLayout() != null) {
+                int ln = text.getLayout().getLineForOffset(st[idx - base]);
+                int y = Math.max(0, text.getLayout().getLineTop(ln) - scroll.getHeight() / 3);
+                if (moved) scroll.scrollTo(0, y); else scroll.smoothScrollTo(0, y);
             }
         }
     }

@@ -48,6 +48,7 @@ final class Transcript {
     /** True when everything around the playhead (the zone next() works on first) is transcribed. */
     synchronized boolean zoneDone(double playhead, double total) { return next(playhead, total, false) < 0; }
 
+    synchronized int size() { return lines.size(); }
     synchronized Line lineAt(int i) { return lines.get(i); }
 
     /** A copy of the lines, safe to read while the service adds windows. */
