@@ -42,7 +42,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
     private FrameLayout stage;
     private TranscriptView tv;
     private NoteBar nb;
-    private boolean pausedByNote;
+    private boolean pausedByNote, theater;
     private TextView status, subView;
     private Transcript tr = new Transcript();
     private volatile double ytPos, ytDur;
@@ -185,7 +185,8 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
     private void detach(View v) { if (v != null && v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v); }
 
     private void build() {
-        boolean full = landscape() || pip;
+        boolean split = landscape() && !theater && !pip;
+        boolean full = (landscape() || pip) && !split;
         getWindow().getDecorView().setSystemUiVisibility(full ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN : 0);
         detach(web); detach(tv); detach(nb);
@@ -207,6 +208,38 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             return;
         }
 
+        if (split) {   // landscape: a big picture on the left, transcript and notes beside it
+            LinearLayout row = new LinearLayout(this);
+            row.setBackgroundColor(MainActivity.BG);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            row.addView(stage, new LinearLayout.LayoutParams(0, -1, 0.62f));
+            LinearLayout right = new LinearLayout(this);
+            right.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout bar = new LinearLayout(this);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView bk = Ic.view(this, "chevron_left", 24, MainActivity.TXT);
+            bk.setPadding(dp(8), dp(8), dp(8), dp(8));
+            bk.setOnClickListener(v -> finish());
+            bar.addView(bk, new LinearLayout.LayoutParams(dp(40), dp(40)));
+            TextView tt = text(item.title, 15, MainActivity.TXT, true);
+            tt.setSingleLine(true);
+            tt.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            bar.addView(tt, new LinearLayout.LayoutParams(0, -2, 1f));
+            ImageView mo = Ic.view(this, "ellipsis", 22, MainActivity.TXT);
+            mo.setPadding(dp(9), dp(9), dp(9), dp(9));
+            mo.setOnClickListener(v -> openMore());
+            bar.addView(mo, new LinearLayout.LayoutParams(dp(40), dp(40)));
+            right.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams tp2 = new LinearLayout.LayoutParams(-1, 0, 1f);
+            tp2.setMargins(dp(8), 0, dp(12), 0);
+            right.addView(tv, tp2);
+            right.addView(nb, new LinearLayout.LayoutParams(-1, -2));
+            row.addView(right, new LinearLayout.LayoutParams(0, -1, 0.38f));
+            setContentView(row);
+            return;
+        }
         // the video leads: title with a "..." menu, the transcript takes the room that is left, one slim note bar
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
@@ -240,6 +273,12 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         setContentView(outer);
     }
 
+    @Override public void onBackPressed() {
+        if (landscape() && theater) { theater = false; build(); return; }
+        if (nb != null && nb.writing()) { nb.close(); return; }
+        super.onBackPressed();
+    }
+
     private static String onOff(boolean b) { return b ? "On" : "Off"; }
 
     /** The "..." menu: everything that is not needed every second. */
@@ -252,7 +291,8 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         r.add(new MoreSheet.Row("notebook_pen", "Notes and bookmarks", String.valueOf(mine().size()), false, this::notesSheet));
         if (Build.VERSION.SDK_INT >= 26 && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE))
             r.add(new MoreSheet.Row("picture_in_picture_2", "Picture in picture", "", false, this::enterPip));
-        r.add(new MoreSheet.Row("maximize", "Full screen", "", false, () -> setRequestedOrientation(landscape() ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)));
+        if (landscape()) r.add(new MoreSheet.Row(theater ? "minimize" : "maximize", theater ? "Show the transcript" : "Picture only", "", false, () -> { theater = !theater; build(); }));
+        r.add(new MoreSheet.Row(landscape() ? "rotate_cw" : "maximize", landscape() ? "Turn upright" : "Full screen (turn the phone)", "", false, () -> setRequestedOrientation(landscape() ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)));
         r.add(new MoreSheet.Row("external_link", "Open in YouTube", "", false, () -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)))));
         MoreSheet.show(this, dark, "Options", r);
     }

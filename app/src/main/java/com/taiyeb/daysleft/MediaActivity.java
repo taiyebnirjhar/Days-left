@@ -59,6 +59,7 @@ public class MediaActivity extends Activity {
     private TranscriptView tv;           // the transcript of the video screen (fills the room under the picture)
     private NoteBar nb;                  // the slim note bar at the bottom
     private boolean pausedByNote;
+    private boolean theater, split;     // landscape: false = picture and transcript side by side, true = the picture alone
     private final Transcript emptyTr = new Transcript();
 
     private final Runnable tick = new Runnable() {
@@ -233,6 +234,7 @@ public class MediaActivity extends Activity {
         tv = null; nb = null; subView = null; tbox = null; ttext = null; tscroll = null; tfind = null; tstat = null; tver = -1; tcur = -1; bar = null; playBtn = null; playIcon = null; fsIcon = null; lockBtn = null; timeL = null; durL = null; ctl = null; stage = null; surf = null; notes = null; flash = null;
         boolean video = !audioMode;
         boolean full = video && (landscape() || fs || inPip);
+        split = video && landscape() && !theater && !fs && !inPip;
         getWindow().getDecorView().setSystemUiVisibility(full ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN : 0);
         if (video) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -241,6 +243,7 @@ public class MediaActivity extends Activity {
             Player.open(this, item);
             buildStage(full);
         }
+        if (split) { buildSplit(); return; }
         if (full) { setContentView(stage); wirePlayer(); return; }
         if (video) { buildWatch(); return; }
 
@@ -313,6 +316,34 @@ public class MediaActivity extends Activity {
         outer.setFitsSystemWindows(true);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         outer.addView(stage, new LinearLayout.LayoutParams(-1, -2));
+        pane(outer, true);
+        setContentView(outer);
+        refreshMarks();
+        wirePlayer();
+        tickTranscript();
+    }
+
+    /** Landscape: the picture takes the big left part (text, visuals, a whiteboard stay readable), the transcript and the note bar sit beside it. */
+    private void buildSplit() {
+        LinearLayout row = new LinearLayout(this);
+        row.setBackgroundColor(MainActivity.BG);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        row.addView(stage, new LinearLayout.LayoutParams(0, -1, 0.62f));
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setPadding(0, dp(8), 0, 0);
+        pane(right, false);
+        row.addView(right, new LinearLayout.LayoutParams(0, -1, 0.38f));
+        setContentView(row);
+        refreshMarks();
+        wirePlayer();
+        tickTranscript();
+    }
+
+    private void toggleTheater() { theater = !theater; build(); }
+
+    /** Title row (upright only), transcript filling the room, one slim note bar. */
+    private void pane(LinearLayout outer, boolean withTitle) {
         LinearLayout titleRow = new LinearLayout(this);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         titleRow.setPadding(dp(16), dp(4), dp(6), 0);
@@ -335,7 +366,7 @@ public class MediaActivity extends Activity {
         more.setContentDescription("More");
         more.setOnClickListener(v -> openMore());
         titleRow.addView(more, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        outer.addView(titleRow, new LinearLayout.LayoutParams(-1, -2));
+        if (withTitle) outer.addView(titleRow, new LinearLayout.LayoutParams(-1, -2));
         if (!curKind.isEmpty() && !curKind.equals("l")) {
             tv = new TranscriptView(this, new TranscriptView.Host() {
                 @Override public double pos() { return testPos >= 0 ? testPos : Player.pos(); }
@@ -362,10 +393,6 @@ public class MediaActivity extends Activity {
             @Override public int count() { return noteCount(); }
         });
         outer.addView(nb, new LinearLayout.LayoutParams(-1, -2));
-        setContentView(outer);
-        refreshMarks();
-        wirePlayer();
-        tickTranscript();
     }
 
     private int noteCount() {
@@ -385,7 +412,7 @@ public class MediaActivity extends Activity {
     /** The "..." menu: everything that is not needed every second, in one tidy list. */
     private void openMore() {
         keepShown();
-        boolean full = landscape() || fs;
+        boolean full = tv == null;
         boolean bg = Store.flag(this, "mdBg", true), sub = Store.flag(this, "mdSub", true), tr = trOn();
         java.util.List<MoreSheet.Row> r = MoreSheet.rows();
         r.add(new MoreSheet.Row("gauge", "Speed", speedLabel(Player.speed), false, this::speedSheet));
@@ -404,7 +431,8 @@ public class MediaActivity extends Activity {
         if (!audioMode && Build.VERSION.SDK_INT >= 26 && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE))
             r.add(new MoreSheet.Row("picture_in_picture_2", "Picture in picture", "", false, this::enterPip));
         if (!audioMode) r.add(new MoreSheet.Row("lock", "Lock the screen", "", false, this::lockScreen));
-        if (!audioMode) r.add(full ? new MoreSheet.Row("rotate_cw", "Rotate", "", false, this::toggleOrient) : new MoreSheet.Row("maximize", "Full screen", "", false, this::enterFs));
+        if (!audioMode && landscape()) r.add(new MoreSheet.Row(theater ? "minimize" : "maximize", theater ? "Show the transcript" : "Picture only", "", false, this::toggleTheater));
+        if (!audioMode) r.add(landscape() ? new MoreSheet.Row("rotate_cw", "Rotate", "", false, this::toggleOrient) : new MoreSheet.Row("maximize", "Full screen", "", false, this::enterFs));
         MoreSheet.show(this, dark, "Options", r);
     }
 
@@ -562,7 +590,7 @@ public class MediaActivity extends Activity {
         buildControls(full);
         stage.addView(ctl, new FrameLayout.LayoutParams(-1, -1));
         subView = null;
-        if (full) {
+        if (full && !split) {
             subView = text("", 17, 0xFFFFFFFF, true);
             subView.setGravity(Gravity.CENTER);
             subView.setPadding(dp(14), dp(7), dp(14), dp(7));
@@ -644,8 +672,9 @@ public class MediaActivity extends Activity {
             mo.setOnClickListener(v -> openMore());
             top.addView(mo, lp(dp(40), dp(36), 0, 0, 6, 0));
         }
-        View fsb = ibtn(landscape() || fs ? "minimize" : "maximize", landscape() || fs ? "Exit full screen" : "Full screen");
-        fsb.setOnClickListener(v -> { if (landscape() || fs) exitFs(); else enterFs(); });
+        boolean fsOut = landscape() ? theater : fs;
+        View fsb = ibtn(fsOut ? "minimize" : "maximize", landscape() ? (theater ? "Show the transcript" : "Picture only") : fs ? "Exit full screen" : "Full screen");
+        fsb.setOnClickListener(v -> { if (landscape()) toggleTheater(); else if (fs) exitFs(); else enterFs(); });
         top.addView(fsb, new LinearLayout.LayoutParams(dp(40), dp(36)));
         ctl.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
@@ -855,9 +884,8 @@ public class MediaActivity extends Activity {
     }
 
     private void enterFs() {
-        fs = true;
-        if (stage != null && stage.vw >= stage.vh) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-        else build();
+        if (stage != null && stage.vw >= stage.vh) { theater = false; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); }   // a wide picture: turn the phone, the transcript sits beside it
+        else { fs = true; build(); }
     }
 
     private void exitFs() {
@@ -890,6 +918,7 @@ public class MediaActivity extends Activity {
     @Override public void onBackPressed() {
         if (locked) { showLockBtn(); return; }
         if (nb != null && nb.writing()) { nb.close(); return; }
+        if (landscape() && theater) { toggleTheater(); return; }
         if (fs && !landscape()) { exitFs(); return; }
         super.onBackPressed();
     }
