@@ -372,4 +372,27 @@ public class JournalE2ETest {
         assertEquals("2:05", JournalUi.fmtMs(125000));
         assertTrue(a.journal.notesOf(8).isEmpty());
     }
+
+    @Test public void aReminderIsSavedWithTheEntryAndScheduled() {
+        a.journal.newEntry("", null);
+        a.journal.titleF.setText("Call mum");
+        long at = JournalUi.fireAt(java.time.LocalDate.now().plusDays(1), 9, 30);
+        a.journal.cur.remindAt = at;
+        a.journal.saveNow();
+        Entry e = Journal.all(a).get(0);
+        assertEquals(at, e.remindAt);
+        assertTrue(JournalUi.remindText(at).startsWith("Tomorrow at 09:30"));
+        assertNotNull("an alarm exists for it", org.robolectric.Shadows.shadowOf(a.getSystemService(android.app.AlarmManager.class)).getNextScheduledAlarm());
+        // no date: the next time the clock reaches that time
+        long n = JournalUi.fireAt(null, 3, 0);
+        assertTrue(n > System.currentTimeMillis() && n - System.currentTimeMillis() <= 24 * 3600 * 1000L + 60000);
+        // a reminder alone is not a blank entry
+        a.journal.newEntry("", null);
+        a.journal.cur.remindAt = at;
+        a.journal.saveNow();
+        assertEquals(2, Journal.all(a).size());
+        // the notification
+        new Reminders().onReceive(a, new android.content.Intent(Reminders.A_FIRE).putExtra("id", e.id));
+        assertEquals(1, org.robolectric.Shadows.shadowOf(a.getSystemService(android.app.NotificationManager.class)).getAllNotifications().size());
+    }
 }

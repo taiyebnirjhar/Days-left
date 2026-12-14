@@ -575,6 +575,7 @@ public class MainActivity extends Activity {
         showHome();
         if (!Store.flag(this, "toured", false)) showTour();
         NudgeReceiver.schedule(this);
+        Reminders.syncAll(this);
         UpdateWatch.schedule(this);
         showLastCrash();
         handleUpdateIntent(getIntent());
@@ -619,6 +620,13 @@ public class MainActivity extends Activity {
 
     /** The player screen of a podcast / tutorial asked for a note (extras noteItem, noteEntry, noteMs): open the journal editor on it. */
     void handleNoteIntent(Intent i) {
+        if (i != null && i.hasExtra("openEntry")) {   // a reminder notification was tapped
+            int id = i.getIntExtra("openEntry", 0);
+            i.removeExtra("openEntry");
+            Entry e = Journal.get(this, id);
+            if (e != null) { journal.backTo = null; journal.open(e); }
+            return;
+        }
         if (i == null || !i.hasExtra("noteItem")) return;
         int item = i.getIntExtra("noteItem", 0), entry = i.getIntExtra("noteEntry", 0);
         long ms = i.getLongExtra("noteMs", -1);

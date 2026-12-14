@@ -12,12 +12,13 @@ final class Entry {
     String title = "", body = "", quote = "";
     List<String> labels = new ArrayList<>();
     boolean pinned;
+    long remindAt;   // when to notify (epoch ms, 0 = no reminder)
     List<String> images = new ArrayList<>();   // file names in filesDir/journal (see JournalImages)
 
     JSONObject toJson() throws JSONException {
         return new JSONObject().put("id", id).put("created", created).put("updated", updated).put("title", title).put("body", body)
                 .put("quote", quote).put("labels", new JSONArray(labels)).put("pinned", pinned).put("book", book).put("page", page)
-                .put("audioMs", audioMs).put("cd", cd).put("plan", plan).put("images", new JSONArray(images));
+                .put("audioMs", audioMs).put("cd", cd).put("plan", plan).put("remind", remindAt).put("images", new JSONArray(images));
     }
 
     static Entry from(JSONObject o) {
@@ -25,7 +26,7 @@ final class Entry {
         e.id = o.optInt("id"); e.created = o.optLong("created"); e.updated = o.optLong("updated");
         e.title = o.optString("title"); e.body = o.optString("body"); e.quote = o.optString("quote");
         e.pinned = o.optBoolean("pinned"); e.book = o.optInt("book"); e.page = o.optInt("page", -1);
-        e.audioMs = o.optLong("audioMs", -1); e.cd = o.optInt("cd"); e.plan = o.optInt("plan");
+        e.audioMs = o.optLong("audioMs", -1); e.cd = o.optInt("cd"); e.plan = o.optInt("plan"); e.remindAt = o.optLong("remind");
         JSONArray a = o.optJSONArray("labels");
         if (a != null) for (int i = 0; i < a.length(); i++) { String s = a.optString(i); if (!s.isEmpty()) e.labels.add(s); }
         JSONArray im = o.optJSONArray("images");

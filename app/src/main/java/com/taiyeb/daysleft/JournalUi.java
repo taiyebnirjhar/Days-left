@@ -27,7 +27,7 @@ final class JournalUi {
     Entry cur;
     boolean editing;
     EditText titleF, bodyF;
-    LinearLayout labelBox, quoteBox;
+    LinearLayout labelBox, quoteBox, remindBox;
     TextView countF;
     TextView pinBtn;
     Runnable backTo;   // where Back / Delete return to when the editor was opened from a plan
@@ -314,6 +314,7 @@ final class JournalUi {
             Item it = Learn.item(a, e.book);
             if (it != null) meta.addView(a.tv("📖 " + shortTitle(it.title) + (e.page >= 0 ? " · p." + (e.page + 1) : ""), 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
         }
+        if (e.remindAt > 0) meta.addView(a.tv("⏰ " + remindText(e.remindAt), 12, e.remindAt > System.currentTimeMillis() ? Ds.ORANGE : MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
         if (e.plan != 0) {
             Plan pl = Learn.plan(a, e.plan);
             if (pl != null) meta.addView(a.tv(pl.emoji + " " + shortTitle(pl.name), 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
@@ -409,6 +410,7 @@ final class JournalUi {
         box.addView(lu.actionRow("✍️", "Write an entry", "A blank page", () -> { d[0].dismiss(); newEntry("", null); }, false));
         box.addView(lu.actionRow("💡", "Today's prompt", Journal.prompt(today()), () -> { d[0].dismiss(); newEntry(Journal.prompt(today()) + "\n\n", null); }, false));
         box.addView(lu.actionRow("☑️", "Checklist", "A to-do list for the day", () -> { d[0].dismiss(); newEntry("☐ ", null); }, false));
+        box.addView(lu.actionRow("⏰", "Reminder", "A note that notifies you, on a date and time", () -> { d[0].dismiss(); newEntry("", null); a.h.post(() -> remindSheet()); }, false));
     }
 
     // ====================== the editor ======================
@@ -487,6 +489,10 @@ final class JournalUi {
         labelBox = a.col();
         c.addView(labelBox, a.lp(-1, -2, 0, 14, 0, 0));
         paintLabels();
+
+        remindBox = a.col();
+        c.addView(remindBox, a.lp(-1, -2, 0, 14, 0, 0));
+        paintRemind();
 
         countF = a.tv("", 12, MainActivity.SUB, false);
         countF.setPadding(a.dp(4), a.dp(18), 0, 0);
@@ -769,7 +775,7 @@ final class JournalUi {
         a.confirm("Delete this entry?", "It will be gone for good.", "Delete", () -> {
             a.h.removeCallbacks(saver);
             for (String im : cur.images) JournalImages.delete(a, im);
-            if (cur.id != 0) Journal.delete(a, cur.id);
+            if (cur.id != 0) { Reminders.cancel(a, cur.id); Journal.delete(a, cur.id); }
             editing = false;
             cur = null;
             leave();
@@ -789,14 +795,15 @@ final class JournalUi {
         return cur;
     }
 
-    boolean blank(Entry e) { return e.title.isEmpty() && e.body.trim().isEmpty() && e.quote.isEmpty() && e.images.isEmpty(); }
+    boolean blank(Entry e) { return e.title.isEmpty() && e.body.trim().isEmpty() && e.quote.isEmpty() && e.images.isEmpty() && e.remindAt == 0; }
 
     void saveNow() {
         a.h.removeCallbacks(saver);
         if (!editing || cur == null || titleF == null) return;
         snapshot();
-        if (blank(cur)) { if (cur.id != 0) { Journal.delete(a, cur.id); cur.id = 0; } return; }
+        if (blank(cur)) { if (cur.id != 0) { Reminders.cancel(a, cur.id); Journal.delete(a, cur.id); cur.id = 0; } return; }
         Journal.put(a, cur);
+        Reminders.sync(a, cur);
     }
 
     /** Back: save (an empty entry is dropped) and return to the Journal tab. */
@@ -863,5 +870,92 @@ final class JournalUi {
         }
         backTo = () -> { a.startActivity(new Intent(a, MediaActivity.class).putExtra("id", itemId)); a.showHome(); };
         open(e);
+    }
+
+    // ---------- reminders ----------
+    static String remindText(long at) {
+        LocalDateTime t = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault());
+        LocalDate d = t.toLocalDate(), today = LocalDate.now();
+        String day = d.equals(today) ? "Today" : d.equals(today.plusDays(1)) ? "Tomorrow" : d.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.getDefault()) + " " + d.getDayOfMonth() + " " + d.getMonth().getDisplayName(TextStyle.SHORT, Locale.getDefault()) + (d.getYear() != today.getYear() ? " " + d.getYear() : "");
+        return day + " at " + String.format("%02d:%02d", t.getHour(), t.getMinute());
+    }
+
+    /** One quiet row under the text: 'Remind me' (tap to set) or the time it is set for (tap to change). */
+    void paintRemind() {
+        remindBox.removeAllViews();
+        boolean set = cur.remindAt > 0;
+        boolean past = set && cur.remindAt <= System.currentTimeMillis();
+        TextView val = a.tv(set ? (past ? "Done" : "Change") : "Set", 14, Ds.ORANGE, true);
+        LinearLayout row = a.row(set ? "⏰ " + remindText(cur.remindAt) : "⏰ Remind me", set ? (past ? "This reminder already went off" : "You will get a notification") : "Optional date and time, with a notification", val, v -> remindSheet());
+        row.setBackground(a.rr(MainActivity.CARD, 18));
+        remindBox.addView(row);
+    }
+
+    /** Date (optional) and time. No date = the next time the clock reaches that time (today if it is still ahead, else tomorrow). */
+    void remindSheet() {
+        if (cur == null) return;
+        final LocalDate[] date = {null};
+        final int[] hm = new int[2];
+        if (cur.remindAt > 0) {
+            LocalDateTime t = LocalDateTime.ofInstant(Instant.ofEpochMilli(cur.remindAt), ZoneId.systemDefault());
+            date[0] = t.toLocalDate();
+            hm[0] = t.getHour(); hm[1] = t.getMinute();
+        } else {
+            LocalDateTime n = LocalDateTime.now().plusHours(1);
+            hm[0] = n.getHour(); hm[1] = 0;
+        }
+        LinearLayout b = a.col();
+        TextView dv = a.tv("", 14, Ds.ORANGE, true), tvv = a.tv("", 14, Ds.ORANGE, true);
+        TextView preview = a.tv("", 13, MainActivity.SUB, false);
+        TextView clear = a.tv("Clear the date", 13, Ds.DANGER, true);
+        Runnable[] paint = new Runnable[1];
+        paint[0] = () -> {
+            dv.setText(date[0] == null ? "Any day" : date[0].getDayOfMonth() + " " + date[0].getMonth().getDisplayName(TextStyle.SHORT, Locale.getDefault()) + " " + date[0].getYear());
+            tvv.setText(String.format("%02d:%02d", hm[0], hm[1]));
+            clear.setVisibility(date[0] == null ? View.GONE : View.VISIBLE);
+            long at = fireAt(date[0], hm[0], hm[1]);
+            preview.setText(at <= System.currentTimeMillis() ? "That time has passed. Pick a later date or time." : "Will notify you " + remindText(at).replace("Today at", "today at").replace("Tomorrow at", "tomorrow at"));
+        };
+        LinearLayout dRow = a.row("Date", "Optional", dv, v -> {
+            LocalDate d0 = date[0] == null ? LocalDate.now() : date[0];
+            new android.app.DatePickerDialog(a, (pk, y, m, day) -> { date[0] = LocalDate.of(y, m + 1, day); paint[0].run(); }, d0.getYear(), d0.getMonthValue() - 1, d0.getDayOfMonth()).show();
+        });
+        dRow.setBackground(a.rr(MainActivity.CARD2, 18));
+        LinearLayout tRow = a.row("Time", "", tvv, v -> new android.app.TimePickerDialog(a, (pk, h, m) -> { hm[0] = h; hm[1] = m; paint[0].run(); }, hm[0], hm[1], android.text.format.DateFormat.is24HourFormat(a)).show());
+        tRow.setBackground(a.rr(MainActivity.CARD2, 18));
+        b.addView(dRow);
+        clear.setPadding(a.dp(4), a.dp(8), a.dp(4), a.dp(2));
+        clear.setOnClickListener(v -> { date[0] = null; paint[0].run(); });
+        b.addView(clear);
+        b.addView(tRow, a.lp(-1, -2, 0, 8, 0, 0));
+        b.addView(preview, a.lp(-1, -2, 4, 10, 0, 0));
+        Dialog[] d = new Dialog[1];
+        LinearLayout btns = a.hrow();
+        if (cur.remindAt > 0) {
+            TextView rm = a.button("Remove", a.alpha(Ds.DANGER, 0x22), Ds.DANGER);
+            rm.setOnClickListener(v -> { cur.remindAt = 0; Reminders.cancel(a, cur.id); changed(); paintRemind(); d[0].dismiss(); });
+            btns.addView(rm, a.wt(0, 0, 6, 0));
+        }
+        TextView ok = a.button("Set reminder", Ds.ORANGE, Ds.INK);
+        ok.setOnClickListener(v -> {
+            long at = fireAt(date[0], hm[0], hm[1]);
+            if (at <= System.currentTimeMillis()) { Toast.makeText(a, "That time has passed", Toast.LENGTH_SHORT).show(); return; }
+            cur.remindAt = at;
+            saveNow();   // an entry needs an id for its alarm
+            paintRemind();
+            d[0].dismiss();
+            Toast.makeText(a, "Reminder set for " + remindText(at).toLowerCase(Locale.ROOT).replace("today", "today").trim(), Toast.LENGTH_SHORT).show();
+        });
+        btns.addView(ok, a.wt(cur.remindAt > 0 ? 6 : 0, 0, 0, 0));
+        b.addView(btns, a.lp(-1, -2, 0, 16, 0, 0));
+        paint[0].run();
+        d[0] = a.sheet("Reminder", b);
+        d[0].show();
+    }
+
+    static long fireAt(LocalDate date, int h, int m) {
+        LocalDateTime t = date != null ? date.atTime(h, m) : LocalDate.now().atTime(h, m);
+        if (date == null && !t.isAfter(LocalDateTime.now().plusSeconds(30))) t = t.plusDays(1);
+        return t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 }
