@@ -57,6 +57,7 @@ public class MediaActivity extends Activity {
     private LinearLayout notes;
     private Runnable readyCb;
     private Zoomable zoom;
+    private LinearLayout seekRow;        // upright: the seek bar lives under the picture, so nothing covers it
     private TranscriptView tv;           // the transcript of the video screen (fills the room under the picture)
     private NoteBar nb;                  // the slim note bar at the bottom
     private boolean pausedByNote;
@@ -233,7 +234,7 @@ public class MediaActivity extends Activity {
 
     // ------------------------------------------------------------------ the screen
     private void build() {
-        zoom = null; tv = null; nb = null; subView = null; tbox = null; ttext = null; tscroll = null; tfind = null; tstat = null; tver = -1; tcur = -1; bar = null; playBtn = null; playIcon = null; fsIcon = null; lockBtn = null; timeL = null; durL = null; ctl = null; stage = null; surf = null; notes = null; flash = null;
+        seekRow = null; zoom = null; tv = null; nb = null; subView = null; tbox = null; ttext = null; tscroll = null; tfind = null; tstat = null; tver = -1; tcur = -1; bar = null; playBtn = null; playIcon = null; fsIcon = null; lockBtn = null; timeL = null; durL = null; ctl = null; stage = null; surf = null; notes = null; flash = null;
         boolean video = !audioMode;
         boolean full = video && (landscape() || fs || inPip);
         split = video && landscape() && !theater && !fs && !inPip;
@@ -318,6 +319,7 @@ public class MediaActivity extends Activity {
         outer.setFitsSystemWindows(true);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         outer.addView(stage, new LinearLayout.LayoutParams(-1, -2));
+        if (seekRow != null) outer.addView(seekRow, new LinearLayout.LayoutParams(-1, dp(30)));
         outer.addView(new Grabber(this, new Grabber.Host() {
             @Override public int height() { return stage.getHeight(); }
             @Override public void set(int px) {
@@ -742,8 +744,15 @@ public class MediaActivity extends Activity {
         seek.addView(bar, new LinearLayout.LayoutParams(0, -2, 1f));
         seek.addView(durL, new LinearLayout.LayoutParams(dp(46), -2));
         durL.setGravity(Gravity.END);
-        bot.addView(seek);
-        ctl.addView(bot, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        if (full) { bot.addView(seek); ctl.addView(bot, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)); }
+        else {   // like Reels and YouTube: time and bar sit under the picture and stay there
+            seekRow = seek;
+            seekRow.setPadding(dp(14), 0, dp(14), 0);
+            seekRow.setBackgroundColor(MainActivity.BG);
+            bar.setProgressBackgroundTintList(ColorStateList.valueOf(Ds.LINE));
+            timeL.setTextColor(MainActivity.SUB);
+            durL.setTextColor(MainActivity.SUB);
+        }
         if (locked || inPip) ctl.setVisibility(View.GONE);
         keepShown();
     }
