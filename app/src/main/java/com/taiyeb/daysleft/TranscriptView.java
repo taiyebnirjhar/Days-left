@@ -3,7 +3,6 @@ package com.taiyeb.daysleft;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
@@ -31,7 +30,8 @@ final class TranscriptView extends LinearLayout {
     }
 
     private final Host host;
-    private final TextView stat, text;
+    private final TextView stat;
+    private final Marked text;
     private final ScrollView scroll;
     private final EditText find;
     private Transcript tr = new Transcript();
@@ -40,7 +40,6 @@ final class TranscriptView extends LinearLayout {
     private int[] st = new int[0], en = new int[0];
     private int base = 0, shownN = 0;   // only the lines [base, base+shownN) are in the TextView: a 2 h talk is ~20k words, laying that out in one go made every rotate / resize / new window stutter
     private static final int BEFORE = 60, AFTER = 100, EDGE = 15;
-    private Object spColor, spLine, spBold;
     int lastFound = -1;
 
     TranscriptView(Context c, Host h) {
@@ -82,7 +81,8 @@ final class TranscriptView extends LinearLayout {
         addView(find, fp);
         scroll = new ScrollView(c);
         scroll.setBackground(round(MainActivity.CARD, 18));
-        text = tv("", 16, MainActivity.TXT, false);
+        text = new Marked(c);
+        text.setTextSize(16); text.setTextColor(MainActivity.TXT);
         text.setLineSpacing(dp(4), 1f);
         text.setPadding(dp(16), dp(14), dp(16), dp(14));
         text.setHint("The words appear here, with the one being said underlined.");
@@ -197,7 +197,7 @@ final class TranscriptView extends LinearLayout {
         }
         base = lo; shownN = cnt;
         text.setText(sb, TextView.BufferType.SPANNABLE);
-        cur = -1; spColor = spLine = spBold = null;
+        cur = -1; text.setMark(-1, -1);
         if (anchor >= lo && anchor < hi) {
             final int ai = anchor - lo, dl = delta;
             text.post(() -> { if (text.getLayout() != null && ai < st.length) scroll.scrollTo(0, Math.max(0, text.getLayout().getLineTop(text.getLayout().getLineForOffset(st[ai])) + dl)); });
@@ -205,14 +205,38 @@ final class TranscriptView extends LinearLayout {
     }
 
     private void mark(int idx) {
-        if (!(text.getText() instanceof Spannable)) return;
-        Spannable sp = (Spannable) text.getText();
-        if (spLine != null) { sp.removeSpan(spLine); spLine = null; }
         cur = idx;
         int k = idx - base;
-        if (idx < 0 || k < 0 || k >= st.length) return;
-        spLine = new UnderlineSpan();   // underline only: no colour, no bold (bold also made the whole text lay out again)
-        sp.setSpan(spLine, st[k], en[k], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (idx < 0 || k < 0 || k >= st.length) { text.setMark(-1, -1); return; }
+        text.setMark(st[k], en[k]);   // an orange underline drawn under the spoken line, like the marker in the books; the text keeps its colour
+    }
+
+    /** The reader's text with an orange underline under one range: drawn in onDraw, so moving it costs a repaint, not a new layout. */
+    static final class Marked extends TextView {
+        private int a = -1, b = -1;
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        Marked(Context c) { super(c); p.setColor(Ds.ORANGE); }
+        /** The words under the underline (tests read this). */
+        String marked() { return a < 0 || b > getText().length() ? "" : getText().subSequence(a, b).toString(); }
+        void setMark(int from, int to) { if (from != a || to != b) { a = from; b = to; invalidate(); } }
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            super.onDraw(cv);
+            android.text.Layout l = getLayout();
+            if (l == null || a < 0 || b <= a || b > getText().length()) return;
+            float d = getResources().getDisplayMetrics().density;
+            int la = l.getLineForOffset(a), lb = l.getLineForOffset(b - 1);
+            cv.save();
+            cv.translate(getCompoundPaddingLeft(), getExtendedPaddingTop());
+            for (int ln = la; ln <= lb; ln++) {
+                float x0 = ln == la ? l.getPrimaryHorizontal(a) : l.getLineLeft(ln);
+                float x1 = ln == lb ? l.getPrimaryHorizontal(b) : l.getLineRight(ln);
+                if (ln == lb && l.getLineEnd(ln) <= b) x1 = Math.min(x1 == 0 ? l.getLineRight(ln) : x1, l.getLineRight(ln));
+                if (x1 < x0) { float t = x0; x0 = x1; x1 = t; }
+                float y = l.getLineBaseline(ln) + d * 3f;
+                cv.drawRoundRect(x0, y, x1, y + d * 2f, d, d, p);
+            }
+            cv.restore();
+        }
     }
 
     /** Redraw when the transcript changed, underline the line being said, follow it (not for 5 s after the reader scrolled). */

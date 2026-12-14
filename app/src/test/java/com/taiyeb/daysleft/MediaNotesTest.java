@@ -74,15 +74,10 @@ public class MediaNotesTest {
         for (View v : Ui.all(m.getWindow().getDecorView())) if (v instanceof TextView && ((TextView) v).getText().toString().startsWith("Welcome")) tv = (TextView) v;
         assertNotNull("the transcript text is on screen", tv);
         assertTrue(tv.getText().toString().contains("retrieval augmented generation"));
-        android.text.Spanned sp = (android.text.Spanned) tv.getText();
-        android.text.style.UnderlineSpan[] u = sp.getSpans(0, sp.length(), android.text.style.UnderlineSpan.class);
-        assertEquals(1, u.length);
-        assertEquals("the line being spoken at 7 s is underlined", "Today we build retrieval augmented generation.", sp.subSequence(sp.getSpanStart(u[0]), sp.getSpanEnd(u[0])).toString());
+        assertEquals("the line being spoken at 7 s is underlined", "Today we build retrieval augmented generation.", ((TranscriptView.Marked) tv).marked());
         m.testPos = 14;
         m.tickTranscript();
-        sp = (android.text.Spanned) tv.getText();
-        u = sp.getSpans(0, sp.length(), android.text.style.UnderlineSpan.class);
-        assertEquals("the underline moved on", "First, chunking.", sp.subSequence(sp.getSpanStart(u[0]), sp.getSpanEnd(u[0])).toString());
+        assertEquals("the underline moved on", "First, chunking.", ((TranscriptView.Marked) tv).marked());
         for (View v : Ui.all(m.getWindow().getDecorView())) if (v instanceof android.widget.EditText && "Find in the transcript".contentEquals(((android.widget.EditText) v).getHint())) ((android.widget.EditText) v).setText("welcome");
         m.findNext();
         assertEquals("found the first line", 0, m.lastFound);
@@ -118,10 +113,7 @@ public class MediaNotesTest {
             for (View v : Ui.all(y.getWindow().getDecorView())) if (v instanceof TextView && ((TextView) v).getText().toString().startsWith("Welcome")) tv = (TextView) v;
         }
         assertNotNull("the transcript is on screen", tv);
-        android.text.Spanned sp = (android.text.Spanned) tv.getText();
-        android.text.style.UnderlineSpan[] u = sp.getSpans(0, sp.length(), android.text.style.UnderlineSpan.class);
-        assertEquals(1, u.length);
-        assertEquals("Today we build retrieval augmented generation.", sp.subSequence(sp.getSpanStart(u[0]), sp.getSpanEnd(u[0])).toString());
+        assertEquals("Today we build retrieval augmented generation.", ((TranscriptView.Marked) tv).marked());
         // a note and a bookmark know their moment and the link they belong to
         y.saveNote("Chunking is the key step", 62000, false);
         y.bookmark(7.5);
