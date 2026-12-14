@@ -358,4 +358,18 @@ public class JournalE2ETest {
         Ui.tap(Ui.text(root(), "items finished"));
         assertEquals(1, a.tab());
     }
+
+    @Test public void aTutorialKeepsItsOwnNotesWithTheTimeTheyWereTaken() {
+        Item it = new Item(); it.id = 9; it.title = "Intro to RAG"; it.type = 3; it.video = "content://v"; it.mins = 20;
+        Learn.upsert(a, it);
+        a.journal.editItemNote(9, 0, 125000);
+        assertEquals(6, a.screen);
+        assertEquals(9, a.journal.cur.book);
+        assertEquals(125000, a.journal.cur.audioMs);
+        a.journal.bodyF.setText("Chunking matters");
+        a.journal.saveNow();
+        assertEquals(1, a.journal.notesOf(9).size());
+        assertEquals("2:05", JournalUi.fmtMs(125000));
+        assertTrue(a.journal.notesOf(8).isEmpty());
+    }
 }

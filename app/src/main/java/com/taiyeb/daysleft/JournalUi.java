@@ -595,6 +595,16 @@ final class JournalUi {
 
     void paintQuote() {
         quoteBox.removeAllViews();
+        Item mi = cur.quote.isEmpty() && cur.book != 0 ? Learn.item(a, cur.book) : null;
+        if (mi != null && Learn.catOf(mi.type) != 0) {
+            // a note on a podcast or tutorial: where it was taken, and a way back to the player
+            String when = cur.audioMs >= 0 ? " · at " + fmtMs(cur.audioMs) : "";
+            TextView src = a.tv(Learn.EMO[mi.type % 6] + " " + mi.title + when + "  ·  Open", 13, Ds.ORANGE, true);
+            src.setPadding(a.dp(4), 0, 0, a.dp(4));
+            src.setOnClickListener(v -> { saveNow(); a.startActivity(new Intent(a, MediaActivity.class).putExtra("id", mi.id).putExtra("goMs", cur.audioMs)); });
+            quoteBox.addView(src);
+            return;
+        }
         if (cur.quote.isEmpty()) return;
         LinearLayout q = a.col();
         q.setBackground(a.rr(MainActivity.CARD, 18));
@@ -824,5 +834,34 @@ final class JournalUi {
             backTo = () -> a.learn.showPlan(planId);
             open(e);
         }, false), a.lp(-1, -2, 0, 4, 0, 0));
+    }
+
+    static String fmtMs(long ms) {
+        int t = (int) (ms / 1000);
+        return t >= 3600 ? String.format("%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String.format("%d:%02d", t / 60, t % 60);
+    }
+
+    // ---------- notes on a podcast or tutorial ----------
+    /** Entries written about this item (Entry.book = the item), newest first. */
+    List<Entry> notesOf(int itemId) {
+        List<Entry> mine = new ArrayList<>();
+        for (Entry e : Journal.all(a)) if (e.book == itemId && e.quote.isEmpty()) mine.add(e);
+        mine.sort((x, y) -> Long.compare(y.created, x.created));
+        return mine;
+    }
+
+    /** Opens the journal editor for a note on this item (entryId 0 = a new one, stamped with the playback time) and comes back to the player on Back / Save / Delete. */
+    void editItemNote(int itemId, int entryId, long ms) {
+        Entry e = entryId != 0 ? Journal.get(a, entryId) : null;
+        if (e == null) {
+            e = new Entry();
+            e.book = itemId;
+            e.audioMs = ms;
+            Item it = Learn.item(a, itemId);
+            if (it != null && it.planId != 0) e.plan = it.planId;
+            e.labels.add(Learn.catOf(it == null ? 0 : it.type) == 1 ? "Podcast" : "Tutorial");
+        }
+        backTo = () -> { a.startActivity(new Intent(a, MediaActivity.class).putExtra("id", itemId)); a.showHome(); };
+        open(e);
     }
 }

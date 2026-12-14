@@ -765,7 +765,6 @@ final class LearnUi {
         EditText url = field("Link to save (optional)", it.url, false);
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         b.addView(title, new LinearLayout.LayoutParams(-1, a.dp(52)));
-        b.addView(url, a.lp(-1, a.dp(52), 0, 8, 0, 0));
         // Books and audiobooks use files, so an empty link field is hidden for them
 
         int[] type = {Learn.CAT_TYPE[Learn.catOf(it.type % 6)]}, mins = {it.mins > 0 ? it.mins : Learn.MINS[it.type % 6]}, pid = {it.planId};
@@ -974,6 +973,9 @@ final class LearnUi {
         };
         drawVid[0].run();
         b.addView(vbox, a.lp(-1, -2, 0, 10, 0, 0));
+        TextView linkHead = a.tv("Link", 13, MainActivity.SUB, true);
+        b.addView(linkHead, a.lp(-1, -2, 4, 14, 0, 6));
+        b.addView(url, new LinearLayout.LayoutParams(-1, a.dp(52)));
         applyCat[0] = () -> {
             int c = Learn.catOf(type[0]);
             pbox.setVisibility(c == 0 ? View.VISIBLE : View.GONE);
@@ -982,7 +984,10 @@ final class LearnUi {
             abox.setVisibility(c <= 1 ? View.VISIBLE : View.GONE);
             if (c != 0) cancelPrepR[0].run();
             drawAud[0].run();
-            url.setVisibility(c == 0 && url.getText().toString().trim().isEmpty() ? View.GONE : View.VISIBLE);
+            boolean showUrl = !(c == 0 && url.getText().toString().trim().isEmpty());
+            url.setVisibility(showUrl ? View.VISIBLE : View.GONE);
+            linkHead.setVisibility(showUrl ? View.VISIBLE : View.GONE);
+            url.setHint(c == 1 ? "Paste the episode link (Spotify, YouTube, a website…)" : c == 2 ? "Paste the video link (YouTube, a course site…)" : "Link to save (optional)");
         };
         applyCat[0].run();
 

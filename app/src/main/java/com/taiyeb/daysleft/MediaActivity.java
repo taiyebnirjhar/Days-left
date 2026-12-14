@@ -57,6 +57,8 @@ public class MediaActivity extends Activity {
         if (item == null) { finish(); return; }
         Player.readerOpen = true;
         audioMode = item.video.isEmpty();
+        long goMs = getIntent().getLongExtra("goMs", -1);
+        if (goMs >= 0) { item.apos = (int) (goMs / 1000); Learn.setAudio(this, item.id, item.apos, null); }
         build();
         h.post(tick);
     }
@@ -64,10 +66,13 @@ public class MediaActivity extends Activity {
     private void build() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(MainActivity.BG);
         root.setPadding(dp(20), dp(36), dp(20), dp(24));
-        root.setFitsSystemWindows(true);
-        setContentView(root);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setBackgroundColor(MainActivity.BG);
+        sv.setFillViewport(true);
+        sv.setFitsSystemWindows(true);
+        sv.addView(root, new ViewGroup.LayoutParams(-1, -2));
+        setContentView(sv);
 
         TextView back = text("‹  Back", 15, MainActivity.SUB, true);
         back.setOnClickListener(v -> finish());
@@ -80,8 +85,7 @@ public class MediaActivity extends Activity {
             FrameLayout box = new FrameLayout(this);
             box.setBackgroundColor(0xFF000000);
             box.addView(video, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
-            root.addView(box, lp(-1, 0, 0, 16, 0, 0));
-            ((LinearLayout.LayoutParams) box.getLayoutParams()).weight = 1;
+            root.addView(box, lp(-1, 230, 0, 16, 0, 0));
             MediaController mc = new MediaController(this);
             mc.setAnchorView(box);
             video.setMediaController(mc);
@@ -101,8 +105,8 @@ public class MediaActivity extends Activity {
             LinearLayout mid = new LinearLayout(this);
             mid.setOrientation(LinearLayout.VERTICAL);
             mid.setGravity(Gravity.CENTER);
-            root.addView(mid, lp(-1, 0, 0, 0, 0, 0));
-            ((LinearLayout.LayoutParams) mid.getLayoutParams()).weight = 1;
+            mid.setPadding(0, dp(28), 0, dp(20));
+            root.addView(mid, lp(-1, -2, 0, 0, 0, 0));
             Player.open(this, item);
             bar = new SeekBar(this);
             bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -140,8 +144,7 @@ public class MediaActivity extends Activity {
                 mid.addView(watch, lp(-2, -2, 0, 16, 0, 0));
             }
         } else {
-            View sp = new View(this);
-            root.addView(sp, new LinearLayout.LayoutParams(-1, 0, 1f));
+            root.addView(new View(this), new LinearLayout.LayoutParams(-1, dp(12)));
         }
 
         if (!item.url.isEmpty()) {
@@ -152,7 +155,72 @@ public class MediaActivity extends Activity {
             });
             root.addView(link, lp(-1, -2, 0, 12, 0, 0));
         }
+
+        notes = new LinearLayout(this);
+        notes.setOrientation(LinearLayout.VERTICAL);
+        root.addView(notes, lp(-1, -2, 0, 22, 0, 0));
+        paintNotes();
     }
+
+    private LinearLayout notes;
+
+    private long nowMs() {
+        try {
+            if (!audioMode && video != null) return video.getCurrentPosition();
+        } catch (Exception ignored) {}
+        return audioMode && !item.audio.isEmpty() ? (long) (Player.pos() * 1000) : -1;
+    }
+
+    private void note(int entryId) {
+        long ms = nowMs();
+        if (!audioMode) saveVideo();
+        startActivity(new Intent(this, MainActivity.class).putExtra("noteItem", item.id).putExtra("noteEntry", entryId).putExtra("noteMs", ms)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP));
+    }
+
+    /** Journal-style notes about this item: the entries written from here (Entry.book = item), each stamped with the time it was taken. */
+    private void paintNotes() {
+        if (notes == null) return;
+        notes.removeAllViews();
+        TextView head = text("NOTES", 12, MainActivity.SUB, true);
+        head.setLetterSpacing(0.08f);
+        notes.addView(head, lp(-2, -2, 4, 0, 0, 8));
+        java.util.List<Entry> mine = new java.util.ArrayList<>();
+        for (Entry e : Journal.all(this)) if (e.book == item.id && e.quote.isEmpty()) mine.add(e);
+        mine.sort((x, y) -> Long.compare(y.created, x.created));
+        for (Entry e : mine) {
+            LinearLayout c = new LinearLayout(this);
+            c.setOrientation(LinearLayout.VERTICAL);
+            c.setPadding(dp(16), dp(12), dp(16), dp(12));
+            GradientDrawable g = new GradientDrawable();
+            g.setCornerRadius(dp(18));
+            g.setColor(MainActivity.CARD);
+            c.setBackground(g);
+            String first = !e.title.isEmpty() ? e.title : e.body.trim().split("\n")[0];
+            if (first.isEmpty()) first = "Untitled note";
+            TextView t = text(first, 15, MainActivity.TXT, true);
+            t.setMaxLines(2);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            c.addView(t);
+            String rest = e.title.isEmpty() ? "" : e.body.trim().replace('\n', ' ');
+            if (!rest.isEmpty()) {
+                TextView b2 = text(rest, 13, MainActivity.SUB, false);
+                b2.setMaxLines(2);
+                b2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                c.addView(b2);
+            }
+            String meta = (e.audioMs >= 0 ? "at " + JournalUi.fmtMs(e.audioMs) : "") + (e.labels.isEmpty() ? "" : (e.audioMs >= 0 ? " · " : "") + "#" + String.join(" #", e.labels));
+            if (!meta.isEmpty()) c.addView(text(meta, 12, Ds.ORANGE, true), lp(-2, -2, 0, 4, 0, 0));
+            c.setOnClickListener(v -> note(e.id));
+            notes.addView(c, lp(-1, -2, 0, 0, 0, 8));
+        }
+        long ms = nowMs();
+        TextView add = pill(ms >= 0 ? "✍️  Write a note at " + JournalUi.fmtMs(ms) : "✍️  Write a note", true);
+        add.setOnClickListener(v -> note(0));
+        notes.addView(add, lp(-1, -2, 0, 4, 0, 0));
+    }
+
+    @Override protected void onResume() { super.onResume(); paintNotes(); }
 
     private static String speedLabel(float s) { return (s == (int) s ? String.valueOf((int) s) : String.valueOf(s)) + "x"; }
 

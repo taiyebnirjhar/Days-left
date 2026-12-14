@@ -579,6 +579,7 @@ public class MainActivity extends Activity {
         showLastCrash();
         handleUpdateIntent(getIntent());
         if (s == null && learn.handleShare(getIntent())) setIntent(new Intent());
+        handleNoteIntent(getIntent());
     }
 
     void showLastCrash() {
@@ -613,6 +614,16 @@ public class MainActivity extends Activity {
         setIntent(i);
         if (learn.handleShare(i)) setIntent(new Intent());
         handleUpdateIntent(i);
+        handleNoteIntent(i);
+    }
+
+    /** The player screen of a podcast / tutorial asked for a note (extras noteItem, noteEntry, noteMs): open the journal editor on it. */
+    void handleNoteIntent(Intent i) {
+        if (i == null || !i.hasExtra("noteItem")) return;
+        int item = i.getIntExtra("noteItem", 0), entry = i.getIntExtra("noteEntry", 0);
+        long ms = i.getLongExtra("noteMs", -1);
+        i.removeExtra("noteItem");
+        journal.editItemNote(item, entry, ms);
     }
 
     /** The update notification was tapped: download and install that version at once. */
