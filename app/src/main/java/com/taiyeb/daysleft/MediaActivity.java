@@ -709,7 +709,7 @@ public class MediaActivity extends Activity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(6), full ? dp(10) : dp(4), dp(10), 0);
         android.widget.ImageView back = ibtnIcon("chevron_left");
-        back.setOnClickListener(v -> { if (fs && !landscape()) { exitFs(); } else finish(); });
+        back.setOnClickListener(v -> goBack());
         top.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
         TextView title = text(item.title, 15, 0xFFFFFFFF, true);
         title.setSingleLine(true);
@@ -948,7 +948,7 @@ public class MediaActivity extends Activity {
     }
 
     private void enterFs() {
-        if (stage != null && stage.vw >= stage.vh) { theater = false; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); }   // a wide picture: turn the phone, the transcript sits beside it
+        if (stage != null && stage.vw >= stage.vh) { theater = false; forcedLand = true; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); }   // a wide picture: turn the phone, the transcript sits beside it
         else { fs = true; build(); }
     }
 
@@ -979,16 +979,23 @@ public class MediaActivity extends Activity {
         build();
     }
 
-    @Override public void onBackPressed() {
+    private boolean forcedLand;   // we turned the screen sideways (the user did not just hold the phone that way)
+
+    /** Back steps out of the last state: the lock, a note being written, picture-only, a turned screen, full screen; only then it leaves. */
+    private void goBack() {
         if (locked) { showLockBtn(); return; }
         if (nb != null && nb.writing()) { nb.close(); return; }
         if (landscape() && theater) { toggleTheater(); return; }
+        if (landscape() && forcedLand) { forcedLand = false; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT); return; }
         if (fs && !landscape()) { exitFs(); return; }
-        super.onBackPressed();
+        finish();
     }
+
+    @Override public void onBackPressed() { goBack(); }
 
     private void toggleOrient() {
         boolean land = landscape();
+        forcedLand = !land;
         setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         Toast.makeText(this, land ? "Upright. Long-press Rotate to follow the phone." : "On its side. Long-press Rotate to follow the phone.", Toast.LENGTH_SHORT).show();
     }

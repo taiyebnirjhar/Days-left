@@ -254,7 +254,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             bar.setGravity(Gravity.CENTER_VERTICAL);
             ImageView bk = Ic.view(this, "chevron_left", 24, MainActivity.TXT);
             bk.setPadding(dp(8), dp(8), dp(8), dp(8));
-            bk.setOnClickListener(v -> finish());
+            bk.setOnClickListener(v -> goBack());
             bar.addView(bk, new LinearLayout.LayoutParams(dp(40), dp(40)));
             TextView tt = text(item.title, 15, MainActivity.TXT, true);
             tt.setSingleLine(true);
@@ -306,7 +306,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         ImageView back = Ic.view(this, "chevron_left", 26, MainActivity.TXT);
         back.setPadding(dp(8), dp(8), dp(8), dp(8));
         back.setContentDescription("Back");
-        back.setOnClickListener(v -> finish());
+        back.setOnClickListener(v -> goBack());
         top.addView(back, new LinearLayout.LayoutParams(dp(40), dp(44)));
         TextView title = text(item.title, 16, MainActivity.TXT, true);
         title.setSingleLine(true);
@@ -326,11 +326,17 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         setContentView(outer);
     }
 
-    @Override public void onBackPressed() {
-        if (landscape() && theater) { theater = false; build(); return; }
+    private boolean forcedLand;
+
+    /** Back steps out of the last state: a note being written, picture-only, a turned screen; only then it leaves. */
+    private void goBack() {
         if (nb != null && nb.writing()) { nb.close(); return; }
-        super.onBackPressed();
+        if (landscape() && theater) { theater = false; build(); return; }
+        if (landscape() && forcedLand) { forcedLand = false; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT); return; }
+        finish();
     }
+
+    @Override public void onBackPressed() { goBack(); }
 
     /** While you write: the picture stays at its natural size, the rest steps aside, so the note box and the picture are both above the keyboard. */
     private void writingMode(boolean w) {
@@ -359,7 +365,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         if (Build.VERSION.SDK_INT >= 26 && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE))
             r.add(new MoreSheet.Row("picture_in_picture_2", "Picture in picture", "", false, this::enterPip));
         if (landscape()) r.add(new MoreSheet.Row(theater ? "minimize" : "maximize", theater ? "Show the transcript" : "Picture only", "", false, () -> { theater = !theater; build(); }));
-        r.add(new MoreSheet.Row(landscape() ? "rotate_cw" : "maximize", landscape() ? "Turn upright" : "Full screen (turn the phone)", "", false, () -> setRequestedOrientation(landscape() ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)));
+        r.add(new MoreSheet.Row(landscape() ? "rotate_cw" : "maximize", landscape() ? "Turn upright" : "Full screen (turn the phone)", "", false, () -> { forcedLand = !landscape(); setRequestedOrientation(landscape() ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); }));
         r.add(new MoreSheet.Row("external_link", "Open in YouTube", "", false, () -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)))));
         MoreSheet.show(this, dark, "Options", r);
     }
