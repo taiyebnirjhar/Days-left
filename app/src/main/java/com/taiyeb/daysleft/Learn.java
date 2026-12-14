@@ -335,7 +335,21 @@ final class Learn {
     }
 
     /** A podcast or tutorial with a file of its own to play or watch (no PDF). */
-    static boolean hasMedia(Item i) { return i.pdf.isEmpty() && (!i.video.isEmpty() || (!i.audio.isEmpty() && catOf(i.type) != 0)); }
+    static boolean hasMedia(Item i) { return i.pdf.isEmpty() && (!i.video.isEmpty() || (!i.audio.isEmpty() && catOf(i.type) != 0) || ytIndex(i) >= 0); }
+
+    /** Index in item.media of the first YouTube link (a video we can play with its transcript), or -1. */
+    static int ytIndex(Item i) {
+        if (catOf(i.type) == 0) return -1;
+        for (int k = 0; k < i.media.size(); k++) if (i.media.get(k).k.equals("l") && YoutubeCaptions.idOf(i.media.get(k).u) != null) return k;
+        return -1;
+    }
+
+    /** True when the item has no file of its own to play, only a YouTube link: its player is the YouTube screen. */
+    static boolean youtubeOnly(Item i) {
+        if (ytIndex(i) < 0) return false;
+        for (Media m : i.media) if (m.k.equals("v") || m.k.equals("a")) return false;
+        return true;
+    }
 
     static int books(Context c) {
         int n = 0;

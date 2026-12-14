@@ -1092,7 +1092,7 @@ final class LearnUi {
             url.setVisibility(showUrl ? View.VISIBLE : View.GONE);
             linkHead.setVisibility(showUrl ? View.VISIBLE : View.GONE);
             addLink.setVisibility(c != 0 ? View.VISIBLE : View.GONE);
-            url.setHint(c != 0 ? "Paste a link (YouTube, Spotify, a course site…)" : "Link to save (optional)");
+            url.setHint(c != 0 ? "Paste a YouTube link (it plays with its transcript) or any link" : "Link to save (optional)");
             linkHead.setText(c != 0 ? "Add a link" : "Link");
         };
         applyCat[0].run();

@@ -147,6 +147,11 @@ public class MediaActivity extends Activity {
         super.onCreate(b);
         item = Learn.item(this, getIntent().getIntExtra("id", -1));
         if (item == null) { finish(); return; }
+        if (Learn.youtubeOnly(item)) {   // a YouTube link: its own screen (the video plays in YouTube's player, with the transcript under it)
+            startActivity(new Intent(this, YoutubeActivity.class).putExtras(getIntent()));
+            finish();
+            return;
+        }
         Player.readerOpen = true;
         int start = -1;
         if (item.mcur >= 0 && item.mcur < item.media.size() && !item.media.get(item.mcur).k.equals("l")) start = item.mcur;

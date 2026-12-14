@@ -324,7 +324,7 @@ public class AppE2ETest {
         Ui.tap(v, "Tutorial");
         // two links in a row, both kept
         android.widget.EditText link = null;
-        for (View x : Ui.all(v)) if (x instanceof android.widget.EditText && "Paste a link (YouTube, Spotify, a course site…)".contentEquals(((android.widget.EditText) x).getHint())) link = (android.widget.EditText) x;
+        for (View x : Ui.all(v)) if (x instanceof android.widget.EditText && "Paste a YouTube link (it plays with its transcript) or any link".contentEquals(((android.widget.EditText) x).getHint())) link = (android.widget.EditText) x;
         assertNotNull(link);
         link.setText("https://youtu.be/one");
         Ui.tap(v, "+ Add link");
