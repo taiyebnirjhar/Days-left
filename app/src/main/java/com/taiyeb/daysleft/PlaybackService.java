@@ -112,7 +112,7 @@ public class PlaybackService extends Service {
                 .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, pos, playing ? Player.speed : 0f, SystemClock.elapsedRealtime())
                 .build());
 
-        Intent open = new Intent(this, ReaderActivity.class).putExtra("id", Player.itemId).putExtra("fromNote", true)
+        Intent open = new Intent(this, it != null && it.pdf.isEmpty() && !it.speak ? MediaActivity.class : ReaderActivity.class).putExtra("id", Player.itemId).putExtra("fromNote", true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent content = PendingIntent.getActivity(this, 5, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         String sub = it != null && it.pages > 0 ? "Page " + (it.page + 1) + " of " + it.pages + " · tap to open" : "Tap to open";

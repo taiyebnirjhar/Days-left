@@ -306,6 +306,31 @@ public class AppE2ETest {
         a.learn.showPlanEditor(new Plan(), true);
     }
 
+    private static boolean shows(View root, String t) {
+        for (View v : Ui.all(root)) if (v instanceof TextView && t.contentEquals(((TextView) v).getText())) {
+            for (View x = v; x != null; x = x.getParent() instanceof View ? (View) x.getParent() : null) if (x.getVisibility() != View.VISIBLE) return false;
+            return true;
+        }
+        return false;
+    }
+
+    @Test public void theItemSheetOffersWhatTheTypeNeeds() {
+        Item it = new Item(); it.id = 6; it.title = "x"; it.type = 0;
+        a.learn.itemSheet(it, true, () -> {}, false);
+        View v = Ui.dialogRoot();
+        assertTrue(Ui.has(v, "📖 Book") && Ui.has(v, "🎙️ Podcast") && Ui.has(v, "▶️ Tutorial"));
+        assertTrue(shows(v, "Book to read here (PDF or EPUB)") && shows(v, "Audio file from your phone") && shows(v, "Read it aloud for me"));
+        assertFalse(shows(v, "Video from your phone"));
+        Ui.tap(v, "🎙️ Podcast");
+        assertTrue(shows(v, "Audio file from your phone") && shows(v, "Video from your phone"));
+        assertFalse(shows(v, "Book to read here (PDF or EPUB)"));
+        assertFalse(shows(v, "Read it aloud for me"));
+        Ui.tap(v, "▶️ Tutorial");
+        assertTrue(shows(v, "Video from your phone"));
+        assertFalse(shows(v, "Audio file from your phone"));
+        assertFalse(shows(v, "Book to read here (PDF or EPUB)"));
+    }
+
     // ---------------------------------------------------------------- everything that downloads runs in the background service
     private String nextServiceJob() {
         android.content.Intent i = org.robolectric.Shadows.shadowOf((android.app.Application) a.getApplicationContext()).getNextStartedService();

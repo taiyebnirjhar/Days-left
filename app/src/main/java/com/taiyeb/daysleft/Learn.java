@@ -27,13 +27,14 @@ final class Plan {
 final class Item {
     int id, planId, type, mins, page, pages, apos;
     String title = "", url = "", pdf = "", pdfName = "", sync = "", audio = "", audioName = "";
+    String video = "", videoName = "";
     boolean done, speak;   // speak: no audio file, the phone reads the book aloud (its text was prepared when the item was saved)
     long added, doneAt;
 
     JSONObject toJson() throws JSONException {
         return new JSONObject().put("id", id).put("plan", planId).put("type", type).put("mins", mins).put("title", title)
                 .put("url", url).put("done", done).put("added", added).put("doneAt", doneAt)
-                .put("pdf", pdf).put("pdfName", pdfName).put("page", page).put("pages", pages).put("apos", apos).put("sync", sync).put("audio", audio).put("audioName", audioName).put("speak", speak);
+                .put("pdf", pdf).put("pdfName", pdfName).put("page", page).put("pages", pages).put("apos", apos).put("sync", sync).put("audio", audio).put("audioName", audioName).put("speak", speak).put("video", video).put("videoName", videoName);
     }
 
     static Item from(JSONObject o) {
@@ -41,14 +42,19 @@ final class Item {
         i.id = o.optInt("id"); i.planId = o.optInt("plan"); i.type = o.optInt("type"); i.mins = o.optInt("mins");
         i.title = o.optString("title"); i.url = o.optString("url"); i.done = o.optBoolean("done");
         i.added = o.optLong("added"); i.doneAt = o.optLong("doneAt");
-        i.pdf = o.optString("pdf"); i.pdfName = o.optString("pdfName"); i.page = o.optInt("page"); i.pages = o.optInt("pages"); i.apos = o.optInt("apos"); i.sync = o.optString("sync"); i.audio = o.optString("audio"); i.audioName = o.optString("audioName"); i.speak = o.optBoolean("speak");
+        i.pdf = o.optString("pdf"); i.pdfName = o.optString("pdfName"); i.page = o.optInt("page"); i.pages = o.optInt("pages"); i.apos = o.optInt("apos"); i.sync = o.optString("sync"); i.audio = o.optString("audio"); i.audioName = o.optString("audioName"); i.speak = o.optBoolean("speak"); i.video = o.optString("video"); i.videoName = o.optString("videoName");
         return i;
     }
 }
 
 final class Learn {
-    static final String[] TYPES = {"Book", "Audiobook", "Podcast", "Video", "Article", "Other"};
+    static final String[] TYPES = {"Book", "Audiobook", "Podcast", "Tutorial", "Article", "Other"};
     static final String[] EMO = {"📖", "🎧", "🎙️", "▶️", "📰", "📌"};
+    /** The three kinds the user picks from: Book (PDF/EPUB, audiobook, read aloud), Podcast (audio, video, link), Tutorial (video, link).
+     *  Stored type values: 0 Book, 2 Podcast, 3 Tutorial (older items may hold 1 Audiobook, 4 Article, 5 Other: shown as Book / Tutorial). */
+    static final int[] CAT_TYPE = {0, 2, 3};
+    static final String[] CATS = {"📖 Book", "🎙️ Podcast", "▶️ Tutorial"};
+    static int catOf(int type) { return type <= 1 ? 0 : type == 2 ? 1 : 2; }
     static final int[] MINS = {360, 540, 45, 20, 10, 30};
     static final Pattern URL = Pattern.compile("https?://\\S+");
 
@@ -281,11 +287,14 @@ final class Learn {
     }
 
     /** Books in the library: items with a PDF/EPUB, an audio file or read-aloud (not saved links). */
-    static boolean isBook(Item i) { return !i.pdf.isEmpty() || !i.audio.isEmpty() || i.speak; }
+    static boolean isBook(Item i) { return !i.pdf.isEmpty() || i.speak || (!i.audio.isEmpty() && catOf(i.type) == 0); }
+
+    /** A podcast or tutorial with a file of its own to play or watch (no PDF). */
+    static boolean hasMedia(Item i) { return i.pdf.isEmpty() && (!i.video.isEmpty() || (!i.audio.isEmpty() && catOf(i.type) != 0)); }
 
     static int books(Context c) {
         int n = 0;
-        for (Item i : items(c)) if (!i.pdf.isEmpty() || !i.audio.isEmpty() || i.speak) n++;
+        for (Item i : items(c)) if (isBook(i)) n++;
         return n;
     }
 

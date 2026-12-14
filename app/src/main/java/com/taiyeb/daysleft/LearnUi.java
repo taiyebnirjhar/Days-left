@@ -78,9 +78,7 @@ final class LearnUi {
     }
 
     String[] typeLabels() {
-        String[] l = new String[6];
-        for (int i = 0; i < 6; i++) l[i] = Learn.EMO[i] + " " + Learn.TYPES[i];
-        return l;
+        return Learn.CATS;
     }
 
     String host(String url) { return Learn.hostOf(url); }
@@ -743,6 +741,12 @@ final class LearnUi {
             o.setBackground(a.rr(acc, 12));
             o.setOnClickListener(v -> a.startActivity(new Intent(a, ReaderActivity.class).putExtra("id", it.id)));
             r.addView(o);
+        } else if (Learn.hasMedia(it) && !it.done) {
+            TextView o = a.tv(!it.video.isEmpty() ? "Watch" : "Play", 13, MainActivity.DARK, true);
+            o.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8));
+            o.setBackground(a.rr(acc, 12));
+            o.setOnClickListener(v -> a.startActivity(new Intent(a, MediaActivity.class).putExtra("id", it.id)));
+            r.addView(o);
         } else if (!it.url.isEmpty() && !it.done) {
             TextView o = a.tv("Open", 13, acc, true);
             o.setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8));
@@ -764,7 +768,7 @@ final class LearnUi {
         b.addView(url, a.lp(-1, a.dp(52), 0, 8, 0, 0));
         // Books and audiobooks use files, so an empty link field is hidden for them
 
-        int[] type = {it.type % 6}, mins = {it.mins > 0 ? it.mins : Learn.MINS[it.type % 6]}, pid = {it.planId};
+        int[] type = {Learn.CAT_TYPE[Learn.catOf(it.type % 6)]}, mins = {it.mins > 0 ? it.mins : Learn.MINS[it.type % 6]}, pid = {it.planId};
         LinearLayout mbox = a.col();
         Runnable[] drawMins = new Runnable[1];
         drawMins[0] = () -> {
@@ -774,12 +778,13 @@ final class LearnUi {
             mbox.addView(st);
         };
         b.addView(a.tv("Type", 13, MainActivity.SUB, true), a.lp(-1, -2, 4, 14, 0, 6));
-        b.addView(pills(typeLabels(), type[0], i -> {
-            if (mins[0] == Learn.MINS[type[0]]) { mins[0] = Learn.MINS[i]; type[0] = i; drawMins[0].run(); }
-            else type[0] = i;
-            url.setVisibility(i <= 1 && url.getText().toString().trim().isEmpty() ? View.GONE : View.VISIBLE);
+        Runnable[] applyCat = new Runnable[1];
+        b.addView(pills(typeLabels(), Learn.catOf(type[0]), i -> {
+            int t = Learn.CAT_TYPE[i];
+            if (mins[0] == Learn.MINS[type[0]]) { mins[0] = Learn.MINS[t]; type[0] = t; drawMins[0].run(); }
+            else type[0] = t;
+            if (applyCat[0] != null) applyCat[0].run();
         }));
-        url.setVisibility(type[0] <= 1 && it.url.isEmpty() ? View.GONE : View.VISIBLE);
         b.addView(mbox, a.lp(-1, -2, 0, 12, 0, 0));
         drawMins[0].run();
 
@@ -907,7 +912,7 @@ final class LearnUi {
                 rm.setPadding(a.dp(4), a.dp(10), a.dp(4), a.dp(2));
                 rm.setOnClickListener(v -> { aud[0] = ""; audName[0] = ""; drawAud[0].run(); });
                 abox.addView(rm);
-            } else {
+            } else if (Learn.catOf(type[0]) == 0) {
                 // no audio file: the phone can read the book aloud instead. Turning it on prepares the book (its text), with a counter; Save waits for it.
                 android.widget.Switch sw = new android.widget.Switch(a);
                 a.tint(sw);
@@ -944,6 +949,43 @@ final class LearnUi {
         if (mode == 1) a.h.post(() -> a.pickAudio((uri, name) -> { aud[0] = uri; audName[0] = name; drawAud[0].run(); }));
         b.addView(abox, a.lp(-1, -2, 0, 10, 0, 0));
 
+        // Podcast: audio file (plays in the background) and/or a video; Tutorial: a video. Both can also keep a link.
+        String[] vid = {it.video}, vidName = {it.videoName};
+        LinearLayout vbox = a.col();
+        Runnable[] drawVid = new Runnable[1];
+        drawVid[0] = () -> {
+            vbox.removeAllViews();
+            boolean has = !vid[0].isEmpty();
+            TextView val = a.tv(has ? "Change" : "Attach", 14, Ds.ORANGE, true);
+            LinearLayout row = a.row("Video from your phone", has ? vidName[0] : "Watch it in the player here. mp4, mkv, webm", val, v -> a.pickFile("video/*", (uri, name) -> {
+                vid[0] = uri;
+                vidName[0] = name;
+                if (title.getText().toString().trim().isEmpty()) title.setText(name.replaceFirst("(?i)\\.[a-z0-9]{2,4}$", "").replace('_', ' '));
+                drawVid[0].run();
+            }));
+            row.setBackground(a.rr(MainActivity.CARD2, 18));
+            vbox.addView(row);
+            if (has) {
+                TextView rm = a.tv("Remove video", 13, Ds.DANGER, true);
+                rm.setPadding(a.dp(4), a.dp(10), a.dp(4), a.dp(2));
+                rm.setOnClickListener(v -> { vid[0] = ""; vidName[0] = ""; drawVid[0].run(); });
+                vbox.addView(rm);
+            }
+        };
+        drawVid[0].run();
+        b.addView(vbox, a.lp(-1, -2, 0, 10, 0, 0));
+        applyCat[0] = () -> {
+            int c = Learn.catOf(type[0]);
+            pbox.setVisibility(c == 0 ? View.VISIBLE : View.GONE);
+            vbox.setVisibility(c != 0 ? View.VISIBLE : View.GONE);
+            // Book: PDF + audiobook or read aloud. Podcast: audio. Tutorial: no audio file (a video).
+            abox.setVisibility(c <= 1 ? View.VISIBLE : View.GONE);
+            if (c != 0) cancelPrepR[0].run();
+            drawAud[0].run();
+            url.setVisibility(c == 0 && url.getText().toString().trim().isEmpty() ? View.GONE : View.VISIBLE);
+        };
+        applyCat[0].run();
+
         List<Plan> ps = Learn.plans(a);
         ps.sort((x, y) -> Long.compare(x.deadline, y.deadline));
         if (!ps.isEmpty()) {
@@ -973,6 +1015,12 @@ final class LearnUi {
             it.title = ti;
             it.url = u;
             it.type = type[0];
+            int cat = Learn.catOf(type[0]);
+            if (cat != 0) { pdf[0] = ""; pdfName[0] = ""; speak[0] = false; }
+            if (cat == 2) { aud[0] = ""; audName[0] = ""; }
+            if (cat == 0) { vid[0] = ""; vidName[0] = ""; }
+            it.video = vid[0];
+            it.videoName = vidName[0];
             it.mins = mins[0];
             it.planId = pid[0];
             boolean changedPdf = !pdf[0].equals(it.pdf);
@@ -1030,7 +1078,7 @@ final class LearnUi {
         b.addView(count, a.lp(-1, -2, 4, 8, 0, 0));
         int[] type = {0};
         b.addView(a.tv("These are", 13, MainActivity.SUB, true), a.lp(-1, -2, 4, 12, 0, 6));
-        b.addView(pills(typeLabels(), 0, i -> type[0] = i));
+        b.addView(pills(typeLabels(), 0, i -> type[0] = Learn.CAT_TYPE[i]));
         Dialog[] d = new Dialog[1];
         TextView add = a.button("Add items", Ds.ORANGE, MainActivity.DARK);
         box.addTextChangedListener(new TextWatcher() {
@@ -1133,7 +1181,7 @@ final class LearnUi {
             count.setPadding(a.dp(4), a.dp(8), 0, 0);
             c.addView(count);
             c.addView(a.tv("These are", 13, MainActivity.SUB, true), a.lp(-1, -2, 4, 14, 0, 6));
-            c.addView(pills(typeLabels(), 0, i -> type[0] = i));
+            c.addView(pills(typeLabels(), 0, i -> type[0] = Learn.CAT_TYPE[i]));
             final EditText pe = paste;
             paste.addTextChangedListener(new TextWatcher() {
                 public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
