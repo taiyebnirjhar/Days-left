@@ -172,7 +172,8 @@ public class JournalE2ETest {
         }
         Store.setNum(a, "tab", 4); a.renderList();
         assertTrue(Ui.has(root(), "☑ 1/2"));
-        assertTrue(Ui.texts(root()).toString().contains("Best 3 · 3 entries"));
+        Store.setNum(a, "tab", 3); a.renderList();
+        assertTrue(Ui.texts(root()).toString().contains("day streak · best 3"));
     }
 
     @Test public void theCalendarShowsADayAndItsEntries() {
@@ -240,7 +241,7 @@ public class JournalE2ETest {
         assertTrue(Ui.texts(root()).toString().contains("✍️ 2 notes"));
         Store.setNum(a, "tab", 3); a.renderList();
         assertTrue(Ui.has(root(), "Journal, last 14 days"));
-        assertTrue(Ui.texts(root()).toString().contains("day streak · 2 entries this week"));
+        assertTrue(Ui.texts(root()).toString().contains("2 entries this week"));
     }
 
     android.app.KeyguardManager keyguard(boolean secure) {
@@ -345,5 +346,16 @@ public class JournalE2ETest {
         assertEquals("back on the plan", 3, a.screen);
         assertTrue(Ui.has(root(), "Vector DBs"));
         assertEquals(3, Journal.all(a).get(0).plan);
+    }
+
+    @Test public void insightsCardsOpenTheirPlaces() {
+        write("One", "x");
+        a.journal.close();
+        Store.setNum(a, "tab", 3); a.renderList();
+        Ui.tap(Ui.text(root(), "Journal, last 14 days"));
+        assertEquals(4, a.tab());
+        Store.setNum(a, "tab", 3); a.renderList();
+        Ui.tap(Ui.text(root(), "items finished"));
+        assertEquals(1, a.tab());
     }
 }

@@ -168,7 +168,6 @@ final class JournalUi {
         };
         chipsFill[0].run();
         box.addView(hs, a.lp(-1, -2, 0, 0, 0, 12));
-        box.addView(header(all), a.lp(-1, -2, 0, 0, 0, 4));
 
         Runnable[] paint = new Runnable[1];
         paint[0] = () -> {
@@ -194,37 +193,6 @@ final class JournalUi {
         t.setSingleLine(true);
         t.setOnClickListener(v -> go.run());
         return t;
-    }
-
-    /** One slim card: the streak, and (until you have written today) the prompt with a Write button. */
-    View header(List<Entry> all) {
-        LocalDate today = today();
-        int streak = Journal.streak(all, today), best = Journal.bestStreak(all);
-        boolean wroteToday = Journal.countOnDay(all, today) > 0;
-        LinearLayout card = a.col();
-        card.setBackground(a.rr(MainActivity.CARD, 22));
-        card.setPadding(a.dp(14), a.dp(12), a.dp(14), a.dp(12));
-        LinearLayout top = a.hrow();
-        top.addView(new PixelText(a, String.valueOf(Math.min(streak, 999)), a.dp(streak > 99 ? 2.5f : 3.5f), streak > 0 ? Ds.ORANGE : MainActivity.SUB), new LinearLayout.LayoutParams(-2, -2));
-        LinearLayout t = a.col();
-        t.addView(a.tv("day streak", 14, MainActivity.TXT, true));
-        t.addView(a.tv("Best " + best + " · " + all.size() + (all.size() == 1 ? " entry" : " entries"), 12, MainActivity.SUB, false));
-        top.addView(t, a.wt(12, 0, 0, 0));
-        if (!wroteToday) {
-            TextView w = a.tv("Write", 14, Ds.INK, true);
-            w.setGravity(Gravity.CENTER);
-            w.setBackground(a.rr(Ds.ORANGE, 16));
-            w.setPadding(a.dp(18), a.dp(9), a.dp(18), a.dp(9));
-            w.setOnClickListener(v -> newEntry(Journal.prompt(today) + "\n\n", null));
-            top.addView(w);
-        }
-        card.addView(top);
-        if (!wroteToday) {
-            TextView p = a.tv(Journal.prompt(today), 13, MainActivity.SUB, false);
-            p.setPadding(0, a.dp(8), 0, 0);
-            card.addView(p);
-        }
-        return card;
     }
 
     void fillResults(LinearLayout out, List<Entry> all) {

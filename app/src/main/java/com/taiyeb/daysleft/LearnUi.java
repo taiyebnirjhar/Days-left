@@ -350,6 +350,26 @@ final class LearnUi {
         if (!saved.isEmpty()) listItems(box, saved, "Saved for later", true, "");
     }
 
+    /** Makes a card tappable with a light press effect. */
+    View tappable(View v, Runnable go) {
+        v.setClickable(true);
+        v.setOnClickListener(x -> go.run());
+        v.setOnTouchListener((x, ev) -> {
+            int ac = ev.getActionMasked();
+            if (ac == android.view.MotionEvent.ACTION_DOWN) x.setAlpha(0.72f);
+            else if (ac == android.view.MotionEvent.ACTION_UP || ac == android.view.MotionEvent.ACTION_CANCEL) x.setAlpha(1f);
+            return false;
+        });
+        return v;
+    }
+
+    /** Opens a tab (and, for the Library, a filter) from an Insights card. */
+    void goTab(int tab, String filter) {
+        Store.setNum(a, "tab", tab);
+        if (filter != null) { lq = ""; lf = filter; }
+        a.renderList();
+    }
+
     View statCard(String big, String label, int numColor) {
         LinearLayout c = a.col();
         c.setBackground(a.rr(MainActivity.CARD, 24));
@@ -371,8 +391,9 @@ final class LearnUi {
                 {String.valueOf(todo), "items to go"}, {String.valueOf(done), "items finished"}};
         for (int i = 0; i < st.length; i += 2) {
             LinearLayout r = a.hrow();
-            r.addView(statCard(st[i][0], st[i][1], i == 0 ? Ds.ORANGE : MainActivity.TXT), a.wt(0, 0, 5, 0));
-            r.addView(statCard(st[i + 1][0], st[i + 1][1], MainActivity.TXT), a.wt(5, 0, 0, 0));
+            final int k = i;
+            r.addView(tappable(statCard(st[i][0], st[i][1], i == 0 ? Ds.ORANGE : MainActivity.TXT), () -> goTab(k == 0 ? 0 : 2, null)), a.wt(0, 0, 5, 0));
+            r.addView(tappable(statCard(st[i + 1][0], st[i + 1][1], MainActivity.TXT), () -> goTab(k == 0 ? 0 : 1, k == 0 ? null : "Finished")), a.wt(5, 0, 0, 0));
             box.addView(r, a.lp(-1, -2, 0, 0, 0, 10));
         }
         // finished items per day, last 14 days
@@ -398,7 +419,7 @@ final class LearnUi {
         MainActivity.BlockChart ch = new MainActivity.BlockChart(a);
         ch.set(perDay, Ds.ORANGE);
         act.addView(ch, new LinearLayout.LayoutParams(-1, a.dp(72)));
-        box.addView(act, a.lp(-1, -2, 0, 0, 0, 10));
+        box.addView(tappable(act, () -> goTab(1, "Finished")), a.lp(-1, -2, 0, 0, 0, 10));
 
         // journal: entries per day, last 14 days, streak
         List<Entry> je = Journal.all(a);
@@ -417,12 +438,15 @@ final class LearnUi {
             LinearLayout jb = a.hrow();
             jb.setGravity(Gravity.BOTTOM);
             jb.addView(new PixelText(a, String.valueOf(Journal.streak(je, td)), a.dp(6), Ds.ORANGE));
-            jb.addView(a.tv("day streak · " + jweek + (jweek == 1 ? " entry" : " entries") + " this week", 14, MainActivity.SUB, false), a.lp(-2, -2, 12, 0, 0, 2));
+            LinearLayout jt = a.col();
+            jt.addView(a.tv("day streak · best " + Journal.bestStreak(je), 14, MainActivity.SUB, false));
+            jt.addView(a.tv(jweek + (jweek == 1 ? " entry" : " entries") + " this week · " + je.size() + " in all", 13, MainActivity.SUB, false));
+            jb.addView(jt, a.lp(-2, -2, 12, 0, 0, 2));
             jc.addView(jb, a.lp(-2, -2, 0, 12, 0, 14));
             MainActivity.BlockChart jch = new MainActivity.BlockChart(a);
             jch.set(jd, Ds.ORANGE);
             jc.addView(jch, new LinearLayout.LayoutParams(-1, a.dp(72)));
-            box.addView(jc, a.lp(-1, -2, 0, 0, 0, 10));
+            box.addView(tappable(jc, () -> goTab(4, null)), a.lp(-1, -2, 0, 0, 0, 10));
         }
 
         // next up: the three nearest countdowns
@@ -439,6 +463,7 @@ final class LearnUi {
                 Cd c = cds2.get(i);
                 Calc k = Calc.of(c, nowT);
                 LinearLayout row = a.hrow();
+                tappable(row, () -> a.showEditor(c, false));
                 row.setPadding(0, a.dp(12), 0, a.dp(4));
                 row.addView(a.tv(c.emoji + "  " + c.label, 16, MainActivity.TXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
                 row.addView(a.tv(k.today ? "Today" : k.days > 0 ? k.days + "d" : k.hours + "h", 16, ACC[c.color % ACC.length], true));
@@ -455,6 +480,7 @@ final class LearnUi {
         MainActivity.Bar bar = new MainActivity.Bar(a);
         bar.set(total == 0 ? 0 : done / (float) total, Ds.ORANGE);
         hero.addView(bar, new LinearLayout.LayoutParams(-1, a.dp(10)));
+        tappable(hero, () -> goTab(1, null));
         hero.addView(a.tv(plans + (plans == 1 ? " learning plan" : " learning plans"), 13, MainActivity.SUB, false), a.lp(-2, -2, 0, 12, 0, 0));
         box.addView(hero, new LinearLayout.LayoutParams(-1, -2));
     }
