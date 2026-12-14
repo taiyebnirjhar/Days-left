@@ -54,7 +54,7 @@ public class ReaderActivity extends Activity {
     boolean scrollMode;
     boolean readingText, textTried;   // the book's text is being read quietly in the background (once per opening)
     boolean locked;                 // touch lock (like VLC): the screen ignores touches until the padlock is tapped
-    Glyph lockBtn, unlockBtn, rotateBtn;       // padlock in the top bar; the one that appears after a tap while locked
+    Glyph lockBtn, unlockBtn, rotateBtn, noteBtn;       // padlock in the top bar; the one that appears after a tap while locked
     final Runnable hideUnlock = () -> { if (unlockBtn != null) unlockBtn.setVisibility(View.GONE); };
     AudioManager am;
 
@@ -77,6 +77,7 @@ public class ReaderActivity extends Activity {
 
     int goPage;
     boolean jumpToAudio;
+    long goMs = -1;   // opened from a journal quote: the audio time to put the player at (once it is ready)
     double aT, aDur;
     long lastFollowStart;
     int aState = -1, speedIdx, bottomInset, chromeBg;
@@ -112,6 +113,9 @@ public class ReaderActivity extends Activity {
         theme = Store.num(this, "rdTheme", 0);
         trim = Store.flag(this, "rdTrim", true);
         cur = Math.max(0, Math.min(n - 1, item.page));
+        int gp = getIntent().getIntExtra("goPage", -1);
+        if (gp >= 0 && gp < n) cur = gp;
+        goMs = getIntent().getLongExtra("goMs", -1);
         renderW = Math.min(2200, Math.max(1400, (int) (getResources().getDisplayMetrics().widthPixels * 1.6f)));
         int br = Store.num(this, "rdBright", -1);
         if (br >= 0) setBright(br);
@@ -697,6 +701,7 @@ public class ReaderActivity extends Activity {
             if (timeLbl != null) timeLbl.setText(fmtT(aT) + " / " + fmtT(aDur));
             if (Player.virtual && (bi == null || al.size() == 0)) loadSyncData();   // the read-aloud timeline was just written
             if (jumpToAudio) jumpToAudioPage();
+            if (goMs >= 0) { double ms = goMs; goMs = -1; seekAbs(ms / 1000.0, false); }
             updatePin();
         };
         Player.onReady = ready;
@@ -717,6 +722,10 @@ public class ReaderActivity extends Activity {
         super.onNewIntent(in);
         if (in.getIntExtra("id", -1) != item.id) { setIntent(in); recreate(); return; }
         if (in.getBooleanExtra("fromNote", false)) { jumpToAudio = true; jumpToAudioPage(); }
+        int gp = in.getIntExtra("goPage", -1);
+        if (gp >= 0 && gp < n) goTo(gp, false);
+        long gm = in.getLongExtra("goMs", -1);
+        if (gm >= 0 && mpReady) seekAbs(gm / 1000.0, false);
     }
 
     final Runnable fileTick = new Runnable() {
@@ -1384,6 +1393,107 @@ public class ReaderActivity extends Activity {
 
     void findMyPageListening() { whenReady(this::runFindFast); }
 
+    /** The sentence the marker is on (or the first one on this page), as printed. Null when the book has no readable text. */
+    String currentQuote() {
+        if (bi == null) return null;
+        int from, to;
+        if (hlFrom >= 0 && bi.pageOf(hlFrom) == cur) { from = hlFrom; to = hlTo; }
+        else {
+            int ps = bi.pageStart[cur], pe = bi.pageStart[Math.min(cur + 1, bi.pageStart.length - 1)] - 1;
+            if (pe < ps) return null;
+            int[] sn = bi.sentenceAround(ps);
+            from = sn[0] >= ps ? sn[0] : ps; to = Math.min(sn[1], pe);
+        }
+        String[] tok = null;
+        try { BookText.Disp d = BookText.display(this, item.id, bi.count()); if (d != null) tok = d.tok; } catch (Throwable ignored) {}
+        return Journal.quote(bi.w, tok, from, to, 400);
+    }
+
+    /** Top-bar notebook: keep the sentence you are on (with the page and the audio time) as a journal entry, with a note of your own. */
+    void saveToJournal() {
+        android.app.Dialog dlg = new android.app.Dialog(this);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        int ink = INK[theme], paper = PAPER[theme];
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(16), dp(18), dp(14));
+        box.setBackground(rr(paper, 22));
+        TextView ttl = new TextView(this);
+        ttl.setText("Save to journal");
+        ttl.setTextSize(18);
+        ttl.setTypeface(Typeface.DEFAULT_BOLD);
+        ttl.setTextColor(ink);
+        box.addView(ttl);
+        TextView where = new TextView(this);
+        where.setText(item.title + " · page " + (cur + 1) + (mpReady && ui ? " · " + fmtT(Math.floor(aT)) : ""));
+        where.setTextSize(13);
+        where.setTextColor(ink);
+        where.setAlpha(0.65f);
+        where.setPadding(0, dp(2), 0, dp(10));
+        box.addView(where);
+        EditText quote = new EditText(this);
+        quote.setHint("Quote (optional)");
+        String q = currentQuote();
+        quote.setText(q == null ? "" : q);
+        quote.setTextSize(15);
+        quote.setTextColor(ink);
+        quote.setHintTextColor(ink & 0x88FFFFFF);
+        quote.setMaxLines(6);
+        quote.setPadding(dp(12), dp(10), dp(12), dp(10));
+        quote.setBackground(rr(ink & 0x1AFFFFFF | 0x1A000000, 14));
+        quote.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        box.addView(quote, new LinearLayout.LayoutParams(-1, -2));
+        EditText note = new EditText(this);
+        note.setHint("Your note");
+        note.setTextSize(15);
+        note.setTextColor(ink);
+        note.setHintTextColor(ink & 0x88FFFFFF);
+        note.setMinLines(3);
+        note.setGravity(Gravity.TOP);
+        note.setPadding(dp(12), dp(10), dp(12), dp(10));
+        note.setBackground(rr(ink & 0x1AFFFFFF | 0x1A000000, 14));
+        note.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        box.addView(note, lpm(-1, -2, 0, 10, 0, 0));
+        EditText labels = new EditText(this);
+        labels.setHint("Labels, separated by commas");
+        labels.setSingleLine(true);
+        labels.setTextSize(14);
+        labels.setTextColor(ink);
+        labels.setHintTextColor(ink & 0x88FFFFFF);
+        labels.setPadding(dp(12), dp(10), dp(12), dp(10));
+        labels.setBackground(rr(ink & 0x1AFFFFFF | 0x1A000000, 14));
+        box.addView(labels, lpm(-1, -2, 0, 10, 0, 0));
+        TextView save = new TextView(this);
+        save.setText("Save");
+        save.setTextSize(15);
+        save.setTypeface(Typeface.DEFAULT_BOLD);
+        save.setGravity(Gravity.CENTER);
+        save.setTextColor(paper);
+        save.setPadding(dp(14), dp(13), dp(14), dp(13));
+        save.setBackground(rr(ink, 16));
+        save.setOnClickListener(v -> {
+            Entry e = new Entry();
+            e.quote = quote.getText().toString().trim();
+            e.body = note.getText().toString().trim();
+            e.title = item.title;
+            e.book = item.id;
+            e.page = cur;
+            e.audioMs = mpReady && ui ? (long) (aT * 1000) : -1;
+            e.labels = Journal.parseLabels(labels.getText().toString());
+            if (e.labels.isEmpty()) e.labels.add("Reading");
+            Journal.put(this, e);
+            dlg.dismiss();
+            Toast.makeText(this, "Saved to your journal", Toast.LENGTH_SHORT).show();
+        });
+        box.addView(save, lpm(-1, -2, 0, 12, 0, 0));
+        dlg.setContentView(box);
+        Window w = dlg.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        w.setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.92f), -2);
+        w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        dlg.show();
+    }
+
     void pinAt(int page, double t) {
         Dbg.i("Pin", "page " + (page + 1) + " = " + fmtT(Math.floor(t)));
         anchors.removeIf(x -> (int) x[1] == page);
@@ -1428,6 +1538,11 @@ public class ReaderActivity extends Activity {
         rotateBtn.setPadding(dp(11), dp(11), dp(11), dp(11));
         rotateBtn.setOnClickListener(v -> toggleOrient());
         rotateBtn.setOnLongClickListener(v -> { setOrient(0); Toast.makeText(this, "Turning follows the phone", Toast.LENGTH_SHORT).show(); return true; });
+        noteBtn = new Glyph(5);
+        noteBtn.setPadding(dp(11), dp(11), dp(11), dp(11));
+        noteBtn.setContentDescription("Save to journal");
+        noteBtn.setOnClickListener(v -> saveToJournal());
+        top.addView(noteBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
         top.addView(rotateBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
         top.addView(lockBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
         top.addView(aa, new LinearLayout.LayoutParams(dp(40), dp(40)));
@@ -1860,6 +1975,7 @@ public class ReaderActivity extends Activity {
         back.color = ink; back.invalidate();
         lockBtn.color = ink; lockBtn.invalidate();
         rotateBtn.color = ink; rotateBtn.invalidate();
+        if (noteBtn != null) { noteBtn.color = ink; noteBtn.invalidate(); }
         playBtn.setBackground(rr(ink, 30));
         playGlyph.color = paper; playGlyph.invalidate();
         if (audioBtn != null) { audioBtn.setTextColor(ink); audioBtn.setBackground(rr((ink & 0x00FFFFFF) | 0x1F000000, 16)); }
@@ -1978,14 +2094,21 @@ public class ReaderActivity extends Activity {
                 c.drawArc(l + bw * 0.2f, t, r - bw * 0.2f, t + (bodyTop - t) * 2f, 180, 180, false, p);
                 c.drawLine(l + bw * 0.2f, t + (bodyTop - t), l + bw * 0.2f, bodyTop, p);
                 c.drawLine(r - bw * 0.2f, t + (bodyTop - t), r - bw * 0.2f, bodyTop, p);
-            } else if (type == 0 || type == 4) {
+            } else if (type == 0 || type == 4 || type == 5) {
                 // the top-bar icons: all drawn in the padded 18 dp square of a 40 dp box, one stroke weight, so they look the same size
                 float l = getPaddingLeft(), t = getPaddingTop(), aw = w - l - getPaddingRight(), ah = hh - t - getPaddingBottom();
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(dp(2f));
                 p.setStrokeCap(Paint.Cap.ROUND);
                 p.setStrokeJoin(Paint.Join.ROUND);
-                if (type == 0) {
+                if (type == 5) {
+                    // a notebook with lines: the journal
+                    c.drawRoundRect(new RectF(l + aw * 0.14f, t + ah * 0.02f, l + aw * 0.86f, t + ah * 0.98f), dp(2.5f), dp(2.5f), p);
+                    c.drawLine(l + aw * 0.34f, t + ah * 0.02f, l + aw * 0.34f, t + ah * 0.98f, p);
+                    c.drawLine(l + aw * 0.5f, t + ah * 0.34f, l + aw * 0.7f, t + ah * 0.34f, p);
+                    c.drawLine(l + aw * 0.5f, t + ah * 0.54f, l + aw * 0.7f, t + ah * 0.54f, p);
+                    c.drawLine(l + aw * 0.5f, t + ah * 0.74f, l + aw * 0.62f, t + ah * 0.74f, p);
+                } else if (type == 0) {
                     Path path = new Path();
                     path.moveTo(l + aw * 0.68f, t + ah * 0.06f); path.lineTo(l + aw * 0.30f, t + ah * 0.5f); path.lineTo(l + aw * 0.68f, t + ah * 0.94f);
                     c.drawPath(path, p);

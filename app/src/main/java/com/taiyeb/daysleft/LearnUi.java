@@ -320,6 +320,31 @@ final class LearnUi {
         act.addView(ch, new LinearLayout.LayoutParams(-1, a.dp(72)));
         box.addView(act, a.lp(-1, -2, 0, 0, 0, 10));
 
+        // journal: entries per day, last 14 days, streak
+        List<Entry> je = Journal.all(a);
+        if (!je.isEmpty()) {
+            int[] jd = new int[14];
+            LocalDate td = LocalDate.now();
+            int jweek = 0;
+            for (Entry e : je) {
+                long back = java.time.temporal.ChronoUnit.DAYS.between(e.day(), td);
+                if (back >= 0 && back < 14) { jd[13 - (int) back]++; if (back < 7) jweek++; }
+            }
+            LinearLayout jc = a.col();
+            jc.setBackground(a.rr(MainActivity.CARD, 24));
+            jc.setPadding(a.dp(18), a.dp(18), a.dp(18), a.dp(16));
+            jc.addView(a.tv("Journal, last 14 days", 14, MainActivity.SUB, true));
+            LinearLayout jb = a.hrow();
+            jb.setGravity(Gravity.BOTTOM);
+            jb.addView(new PixelText(a, String.valueOf(Journal.streak(je, td)), a.dp(6), Ds.ORANGE));
+            jb.addView(a.tv("day streak · " + jweek + (jweek == 1 ? " entry" : " entries") + " this week", 14, MainActivity.SUB, false), a.lp(-2, -2, 12, 0, 0, 2));
+            jc.addView(jb, a.lp(-2, -2, 0, 12, 0, 14));
+            MainActivity.BlockChart jch = new MainActivity.BlockChart(a);
+            jch.set(jd, Ds.ORANGE);
+            jc.addView(jch, new LinearLayout.LayoutParams(-1, a.dp(72)));
+            box.addView(jc, a.lp(-1, -2, 0, 0, 0, 10));
+        }
+
         // next up: the three nearest countdowns
         java.util.List<Cd> cds2 = new java.util.ArrayList<>(Store.load(a));
         java.time.LocalDateTime nowT = java.time.LocalDateTime.now();

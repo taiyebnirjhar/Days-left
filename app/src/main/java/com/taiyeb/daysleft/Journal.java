@@ -229,6 +229,24 @@ final class Journal {
 
     static String prompt(LocalDate day) { return PROMPTS[(int) Math.floorMod(day.toEpochDay(), (long) PROMPTS.length)]; }
 
+    /** The printed text of words from..to: the printed token where it is known (a token split in pieces sits whole on its first piece), else the normalised word. */
+    static String quote(String[] w, String[] tok, int from, int to, int max) {
+        StringBuilder b = new StringBuilder();
+        for (int i = Math.max(0, from); i <= to && i < w.length; i++) {
+            String t = tok != null && i < tok.length ? tok[i] : w[i];
+            if (t == null || t.isEmpty()) continue;
+            if (b.length() > 0) b.append(' ');
+            b.append(t);
+            if (b.length() > max) break;
+        }
+        String s = b.toString().replaceAll("(\\p{L})- (\\p{Ll})", "$1-$2").trim();   // a word broken at a printed line end
+        if (s.length() > max) {
+            int cut = s.lastIndexOf(' ', max);
+            s = s.substring(0, cut > max / 2 ? cut : max).trim() + "…";
+        }
+        return s;
+    }
+
     // ---------- checklists: lines starting with a box ----------
     static final char OPEN = '☐', DONE = '☑';
 

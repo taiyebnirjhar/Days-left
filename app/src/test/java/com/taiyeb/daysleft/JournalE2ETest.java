@@ -207,4 +207,40 @@ public class JournalE2ETest {
         assertEquals(5, Journal.all(a).get(0).cd);
         assertTrue(Ui.has(root(), "📝 Exam"));
     }
+
+    @Test public void aQuoteFromABookKeepsItsPlaceAndOpensTheBookThere() {
+        Item it = new Item(); it.id = 7; it.title = "Deep Work"; it.pdf = "content://x/book.pdf"; it.type = 0;
+        Learn.saveItems(a, java.util.Collections.singletonList(it));
+        Entry e = new Entry(); e.title = "Deep Work"; e.quote = "Clarity about what matters."; e.body = "Try this"; e.book = 7; e.page = 41; e.audioMs = 61000;
+        e.labels.add("Reading");
+        Journal.put(a, e);
+        Store.setNum(a, "tab", 4); a.renderList();
+        assertTrue(Ui.has(root(), "📖 Deep Work · p.42"));
+        assertTrue(Ui.has(root(), "“Clarity about what matters.”"));
+        a.journal.open(Journal.all(a).get(0));
+        Ui.tap(Ui.texts(root()).stream().filter(t -> t.contains("Open in book")).findFirst().map(t -> Ui.text(root(), t)).get());
+        android.content.Intent i = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
+        assertEquals(ReaderActivity.class.getName(), i.getComponent().getClassName());
+        assertEquals(7, i.getIntExtra("id", -1));
+        assertEquals(41, i.getIntExtra("goPage", -1));
+        assertEquals(61000L, i.getLongExtra("goMs", -1));
+    }
+
+    @Test public void searchFindsQuotesAndTheBooksTitle() {
+        Entry e = new Entry(); e.title = "Deep Work"; e.quote = "Clarity about what matters."; e.book = 7;
+        Journal.put(a, e);
+        assertEquals(1, Journal.query(Journal.all(a), "clarity", null, false).size());
+    }
+
+    @Test public void aCountdownCardCountsItsNotesAndInsightsShowTheJournal() {
+        long today = java.time.LocalDate.now().toEpochDay();
+        Cd c = new Cd(); c.id = 5; c.label = "Exam"; c.emoji = "📝"; c.target = today + 30; c.start = today;
+        Store.save(a, java.util.Collections.singletonList(c));
+        for (int i = 0; i < 2; i++) { Entry e = new Entry(); e.title = "n" + i; e.body = "x"; e.cd = 5; Journal.put(a, e); }
+        Store.setNum(a, "tab", 0); a.renderList();
+        assertTrue(Ui.texts(root()).toString().contains("✍️ 2 notes"));
+        Store.setNum(a, "tab", 3); a.renderList();
+        assertTrue(Ui.has(root(), "Journal, last 14 days"));
+        assertTrue(Ui.texts(root()).toString().contains("day streak · 2 entries this week"));
+    }
 }

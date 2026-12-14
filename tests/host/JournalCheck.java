@@ -91,6 +91,15 @@ public class JournalCheck {
         String all = Journal.toMarkdown(l, id -> "Book" + id);
         ok(all.startsWith("# Journal") && all.indexOf("Leap") < all.indexOf("Deep Work notes"), "export is oldest first");
 
+        // quote from the book's words
+        String[] w = {"focus", "is", "a", "long", "term", "skill", "self", "control"};
+        String[] tk = {"Focus", "is", "a", "long-term", "", "skill.", "self-", "control"};
+        ok(Journal.quote(w, tk, 0, 5, 400).equals("Focus is a long-term skill."), "quote uses printed tokens and skips split pieces: " + Journal.quote(w, tk, 0, 5, 400));
+        ok(Journal.quote(w, null, 0, 2, 400).equals("focus is a"), "quote falls back to the normalised words");
+        ok(Journal.quote(w, tk, 6, 7, 400).equals("self-control"), "a line-end break is glued: " + Journal.quote(w, tk, 6, 7, 400));
+        ok(Journal.quote(w, tk, 0, 99, 12).endsWith("…") && Journal.quote(w, tk, 0, 99, 12).length() <= 13, "long quote is cut");
+        ok(Journal.quote(w, tk, 5, 2, 400).isEmpty(), "empty range");
+
         // stamp
         ok(Journal.stamp(at(today, 9), today).equals("Today 9:00"), "stamp today");
         ok(Journal.stamp(at(today.minusDays(1), 18), today).equals("Yesterday 18:00"), "stamp yesterday");

@@ -1015,6 +1015,9 @@ public class MainActivity extends Activity {
         else if (k.done()) foot = "Finished " + k.agoText();
         else if (k.countUp()) foot = "Counting up since " + fmt(k.target);
         else foot = k.pctText() + " done · since " + (c.yearly ? "last time" : fmt(k.startDate));
+        int notes = 0;
+        for (Entry en : Journal.all(this)) if (en.cd == c.id) notes++;
+        if (notes > 0) foot += " · ✍️ " + notes + (notes == 1 ? " note" : " notes");
         TextView ft = tv(foot, 12, SUB, false);
         ft.setPadding(0, dp(9), 0, 0);
         card.addView(ft);
