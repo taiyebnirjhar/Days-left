@@ -207,14 +207,12 @@ final class TranscriptView extends LinearLayout {
     private void mark(int idx) {
         if (!(text.getText() instanceof Spannable)) return;
         Spannable sp = (Spannable) text.getText();
-        if (spColor != null) { sp.removeSpan(spColor); sp.removeSpan(spLine); sp.removeSpan(spBold); spColor = null; }
+        if (spLine != null) { sp.removeSpan(spLine); spLine = null; }
         cur = idx;
         int k = idx - base;
         if (idx < 0 || k < 0 || k >= st.length) return;
-        spColor = new ForegroundColorSpan(Ds.ORANGE); spLine = new UnderlineSpan(); spBold = new StyleSpan(Typeface.BOLD);
-        sp.setSpan(spColor, st[k], en[k], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        spLine = new UnderlineSpan();   // underline only: no colour, no bold (bold also made the whole text lay out again)
         sp.setSpan(spLine, st[k], en[k], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-        sp.setSpan(spBold, st[k], en[k], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     /** Redraw when the transcript changed, underline the line being said, follow it (not for 5 s after the reader scrolled). */

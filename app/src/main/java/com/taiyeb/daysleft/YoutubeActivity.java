@@ -49,6 +49,9 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
     private TextView status, subView;
     private Transcript tr = new Transcript();
     private volatile double ytPos, ytDur;
+    private android.widget.SeekBar seekBar;      // upright: time and bar under the picture, outside YouTube's own controls
+    private TextView seekT, seekD;
+    private boolean seekDrag;
     private volatile int ytState = -1, ytError;
     private volatile String fetchError = "";
     private volatile boolean fetching;
@@ -73,6 +76,13 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
                     web.loadDataWithBaseURL(BASE, page(vid, (int) Math.max(startAt, ytPos), true), "text/html", "utf-8", null);
                 } else if (embedErr) s = "This video can't be played here. Use Open in YouTube in the menu.";
                 tv.setStatus(s);
+            }
+            if (seekBar != null && !seekDrag) {
+                int d = (int) ytDur, p = (int) Math.min(ytPos, Math.max(d, 0));
+                if (seekBar.getMax() != d) seekBar.setMax(Math.max(d, 1));
+                seekBar.setProgress(p);
+                seekT.setText(JournalUi.fmtMs(p * 1000L));
+                seekD.setText(JournalUi.fmtMs(d * 1000L));
             }
             h.postDelayed(this, 300);
         }
@@ -304,7 +314,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             return;
         }
 
-        grabV = null; titleV = null;
+        grabV = null; titleV = null; seekBar = null;
         if (split) {   // landscape: a big picture on the left, transcript and notes beside it
             LinearLayout row = new LinearLayout(this);
             row.setBackgroundColor(MainActivity.BG);
@@ -380,6 +390,26 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         // the player keeps one tall size and is centred, the frame around it grows and shrinks: dragging never re-lays-out the web page
         web.setLayoutParams(new FrameLayout.LayoutParams(-1, (int) (sh * 0.66f), Gravity.CENTER));
         outer.addView(stage, new LinearLayout.LayoutParams(-1, stageFixed > 0 ? stageFixed : w * 9 / 16));
+        LinearLayout sk = new LinearLayout(this);
+        sk.setGravity(Gravity.CENTER_VERTICAL);
+        sk.setPadding(dp(14), 0, dp(14), 0);
+        sk.setBackgroundColor(MainActivity.BG);
+        seekT = text("0:00", 12, MainActivity.SUB, true);
+        seekD = text("0:00", 12, MainActivity.SUB, true);
+        seekD.setGravity(Gravity.END);
+        seekBar = new android.widget.SeekBar(this);
+        seekBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Ds.ORANGE));
+        seekBar.setThumbTintList(android.content.res.ColorStateList.valueOf(Ds.ORANGE));
+        seekBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ds.LINE));
+        seekBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar b, int p, boolean user) { if (user) seekT.setText(JournalUi.fmtMs(p * 1000L)); }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar b) { seekDrag = true; }
+            @Override public void onStopTrackingTouch(android.widget.SeekBar b) { seekDrag = false; seek(b.getProgress()); }
+        });
+        sk.addView(seekT, new LinearLayout.LayoutParams(dp(46), -2));
+        sk.addView(seekBar, new LinearLayout.LayoutParams(0, -2, 1f));
+        sk.addView(seekD, new LinearLayout.LayoutParams(dp(46), -2));
+        outer.addView(sk, new LinearLayout.LayoutParams(-1, dp(30)));
         grabV = new Grabber(this, false, new Grabber.Host() {
             @Override public int size() { return stage.getHeight(); }
             @Override public void set(int px) {

@@ -6,7 +6,7 @@ Plain Java, no androidx, all views built in code. Keep it that way. Package `com
 ## Build
 - `gradle assembleDebug --no-daemon -q` (AGP 8.10.1, compileSdk 36, minSdk 26, NDK 27.2.12479018, cmake 3.22.1, abi arm64-v8a only)
 - Set `ANDROID_HOME` first. APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.48 (161).
+- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.50 (163).
 - Dependency: `com.tom-roush:pdfbox-android:2.0.27.0`. whisper.cpp is vendored in `app/src/main/cpp/whisper` (CPU only), wrapped by `cpp/jni.cpp`.
 
 ## Features
@@ -223,6 +223,10 @@ Countdowns (status bar, notification, overlay) + Library: eye-friendly PDF reade
 - v4.47 FULL SCREEN BESIDE THE MENU, VERTICAL DOTS (user screenshots). Upright, both players put the full-screen button right next to the menu in the title row (the file player's moved off the picture; sideways the picture-only / rotate buttons stay beside the menu as before); the menu icon is the vertical three dots (`ellipsis_vertical`) everywhere. NOT verified on the phone. Seen in the user's sideways screenshot (an older build): Save note squeezed into a thin column in the narrow pane; the v4.44 equal-width buttons should have fixed it, check on v4.47.
 
 - v4.48 LAG WHILE PLAYING / RESIZING / ROTATING (user: 'while playing and resize, rotate it sometimes lags'). Cause found by reading the code: `TranscriptView` put the WHOLE transcript (a 2 h talk = ~20k words, 150 KB) into one TextView, so every rotate, width change, newly transcribed window (full re-render) and every underline move (the bold span changes the metrics, so the whole text is laid out again) cost a layout of all of it on the main thread. Now only ~160 lines around the playhead are in the view (`base`/`shownN`, BEFORE 60 / AFTER 100): the window re-centres when the playhead gets within 15 lines of its edge or leaves it, keeps the reader's place (anchor line + offset) when it moves, and scrolling to its top/bottom brings the next stretch in; indices handed to the host stay global. Not measured on the phone (no profiler here): the claim is from the cost model (layout is linear in text length), the real lag may also come from the WebView/SurfaceView resizing and still needs a check.
+
+- v4.49 SEEK BAR UNDER THE YOUTUBE PICTURE (user: 'add a slider here, outside the player'). Upright, the YouTube screen has the same time - bar - length row under the picture as the file player (orange, drag = seek, follows the playhead every 300 ms from the embed's position report); YouTube's own bar inside the picture stays (the embed cannot hide it without losing tap to play). Sideways nothing changed. NOT verified on the phone.
+
+- v4.50 UNDERLINE ONLY (user: 'no need to color the text, underline is enough'): the spoken transcript line is only underlined now (no orange, no bold). NOT verified on the phone.
 
 ## Open problems (as of v3.17)
 1. NATIVE CRASH in `Whisper.nRun` (no_timestamps + single_segment, 12 s clip) ~1.7 s after model load on the device. Removing `audio_ctx` did not fix it. v3.17 routes `Whisper.transcribe` through `nRunSegs` instead (the path the sync used successfully). UNVERIFIED on device. Real fix needs a repro: build the JNI/whisper for x86_64 on the host, run both paths with the real model (ggml-base.en-q5_1.bin from huggingface) on a 12 s clip, use gdb/ASan.
