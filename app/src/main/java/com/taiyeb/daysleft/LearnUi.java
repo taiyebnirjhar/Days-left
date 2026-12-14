@@ -87,16 +87,17 @@ final class LearnUi {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setBackground(a.rr(MainActivity.CARD2, 18));
         r.setPadding(a.dp(16), a.dp(12), a.dp(8), a.dp(12));
-        String icon = m.k.equals("v") ? "▶️" : m.k.equals("a") ? "🎧" : "🔗";
-        TextView t = a.tv(icon + "  " + (m.n.isEmpty() ? host(m.u) : m.n), 15, MainActivity.TXT, false);
+        String icon = m.k.equals("v") ? "monitor_play" : m.k.equals("a") ? "headphones" : "link";
+        r.addView(Ic.view(a, icon, 18, MainActivity.SUB));
+        TextView t = a.tv(m.n.isEmpty() ? host(m.u) : m.n, 15, MainActivity.TXT, false);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
-        r.addView(t, a.wt(0, 0, 8, 0));
-        TextView x = a.tv("✕", 16, Ds.DANGER, true);
+        r.addView(t, a.wt(10, 0, 8, 0));
+        android.widget.ImageView x = Ic.view(a, "x", 18, Ds.DANGER);
         x.setContentDescription("Remove");
-        x.setPadding(a.dp(12), a.dp(6), a.dp(12), a.dp(6));
+        x.setPadding(a.dp(12), a.dp(12), a.dp(12), a.dp(12));
         x.setOnClickListener(v -> { list.remove(m); redraw.run(); });
-        r.addView(x);
+        r.addView(x, new LinearLayout.LayoutParams(a.dp(42), a.dp(42)));
         return r;
     }
 
@@ -140,13 +141,10 @@ final class LearnUi {
         LinearLayout card = a.hrow();
         card.setBackground(a.rr(MainActivity.CARD, 22));
         card.setPadding(a.dp(16), a.dp(14), a.dp(16), a.dp(14));
-        TextView em = a.tv("📥", 20, MainActivity.TXT, false);
-        em.setGravity(Gravity.CENTER);
-        em.setBackground(a.rr(MainActivity.CARD2, 16));
-        card.addView(em, new LinearLayout.LayoutParams(a.dp(44), a.dp(44)));
+        card.addView(tile("📥", 20, 44), new LinearLayout.LayoutParams(a.dp(44), a.dp(44)));
         LinearLayout n = a.col();
         n.addView(a.tv("Inbox", 16, MainActivity.TXT, true));
-        TextView sub = a.tv(open == 0 ? "Everything saved is done 🎉" : open + " waiting · next: " + next.title, 13, MainActivity.SUB, false);
+        TextView sub = a.tv(open == 0 ? "Everything saved is done" : open + " waiting · next: " + next.title, 13, MainActivity.SUB, false);
         sub.setSingleLine(true);
         sub.setEllipsize(TextUtils.TruncateAt.END);
         n.addView(sub);
@@ -206,14 +204,26 @@ final class LearnUi {
     // ====================== library tab ======================
     boolean showDone;
 
+    /** A rounded tile with an icon (or, for a user's own emoji, the emoji as text). */
+    View tile(String emoji, int sp, int sizeDp) {
+        String ic = Ic.forEmoji(emoji);
+        LinearLayout t = new LinearLayout(a);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(a.rr(MainActivity.CARD2, 16));
+        if (ic != null) {
+            android.widget.ImageView v = Ic.view(a, ic, Math.round(sizeDp * 0.46f), MainActivity.TXT);
+            t.addView(v);
+        } else {
+            t.addView(a.tv(emoji, sp, MainActivity.TXT, false));
+        }
+        return t;
+    }
+
     LinearLayout actionRow(String emoji, String title, String sub, Runnable go, boolean card) {
         LinearLayout r = a.hrow();
         r.setPadding(a.dp(card ? 14 : 6), a.dp(card ? 14 : 10), a.dp(card ? 14 : 6), a.dp(card ? 14 : 10));
         if (card) r.setBackground(a.rr(MainActivity.CARD, 18));
-        TextView em = a.tv(emoji, 24, MainActivity.TXT, false);
-        em.setGravity(Gravity.CENTER);
-        em.setBackground(a.rr(MainActivity.CARD2, 16));
-        r.addView(em, new LinearLayout.LayoutParams(a.dp(50), a.dp(50)));
+        r.addView(tile(emoji, 24, 50), new LinearLayout.LayoutParams(a.dp(50), a.dp(50)));
         LinearLayout n = a.col();
         n.addView(a.tv(title, 16, MainActivity.TXT, true));
         n.addView(a.tv(sub, 13, MainActivity.SUB, false));
@@ -325,7 +335,7 @@ final class LearnUi {
         }
         for (Item i : saved) if (!i.done) box.addView(itemRow(i, null, a::renderList), a.lp(-1, -2, 0, 0, 0, 8));
         if (open == 0) {
-            TextView t = a.tv("All caught up 🎉", 14, MainActivity.SUB, false);
+            TextView t = a.tv("All caught up", 14, MainActivity.SUB, false);
             t.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(8));
             box.addView(t);
         }
@@ -510,7 +520,7 @@ final class LearnUi {
                 MainActivity.Bar pb = new MainActivity.Bar(a);
                 pb.set(k.frac, acc);
                 row.addView(pb, a.lp(-1, a.dp(8), 0, 10, 0, 8));
-                String status = k.complete ? "Done 🎉" : k.overdue ? "Past the deadline" : k.total == 0 ? "No items yet" : (k.behind >= 1 ? "Behind by " + k.behind : "On track") + " · " + k.daysLeft + (k.daysLeft == 1 ? " day left" : " days left");
+                String status = k.complete ? "Done" : k.overdue ? "Past the deadline" : k.total == 0 ? "No items yet" : (k.behind >= 1 ? "Behind by " + k.behind : "On track") + " · " + k.daysLeft + (k.daysLeft == 1 ? " day left" : " days left");
                 String extra = (wk > 0 ? " · " + wk + " this week" : "") + (notes > 0 ? " · " + notes + (notes == 1 ? " note" : " notes") : "");
                 row.addView(a.tv(status + extra, 12, k.behind >= 1 && !k.complete ? Ds.DANGER : MainActivity.SUB, false));
                 final int pid = pl.id;
@@ -639,7 +649,7 @@ final class LearnUi {
         card.setBackground(bg);
         card.setPadding(a.dp(18), a.dp(16), a.dp(18), a.dp(16));
         card.addView(a.tv("CONTINUE READING", 11, acc, true));
-        TextView nm = a.tv("📖  " + it.title, 18, MainActivity.TXT, true);
+        TextView nm = a.tv(it.title, 18, MainActivity.TXT, true);
         nm.setSingleLine(true);
         nm.setEllipsize(TextUtils.TruncateAt.END);
         nm.setPadding(0, a.dp(6), 0, 0);
@@ -805,7 +815,7 @@ final class LearnUi {
         TextView t = a.tv(it.title, 16, it.done ? MainActivity.SUB : MainActivity.TXT, false);
         if (it.done) t.setPaintFlags(t.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
         n.addView(t);
-        String sub = (it.pinned ? "📌 " : "") + Learn.TYPES[it.type % 6] + " · about " + Learn.fmtMins(it.mins);
+        String sub = Learn.TYPES[it.type % 6] + " · about " + Learn.fmtMins(it.mins);
         if (it.pages > 0) sub += " · page " + (it.page + 1) + " of " + it.pages;
         else if (!it.url.isEmpty()) sub += " · " + host(it.url);
         TextView s = a.tv(sub, 12, MainActivity.SUB, false);
@@ -1091,7 +1101,7 @@ final class LearnUi {
         ps.sort((x, y) -> Long.compare(x.deadline, y.deadline));
         if (!ps.isEmpty()) {
             String[] names = new String[ps.size() + 1];
-            names[0] = "📥 Inbox";
+            names[0] = "Inbox";
             int cur = 0;
             for (int i = 0; i < ps.size(); i++) { names[i + 1] = ps.get(i).emoji + " " + ps.get(i).name; if (ps.get(i).id == it.planId) cur = i + 1; }
             b.addView(a.tv("Where", 13, MainActivity.SUB, true), a.lp(-1, -2, 4, 14, 0, 6));

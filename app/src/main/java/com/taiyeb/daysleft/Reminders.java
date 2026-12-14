@@ -63,7 +63,7 @@ public class Reminders extends BroadcastReceiver {
         Intent open = new Intent(c, MainActivity.class).putExtra("openEntry", e.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent content = PendingIntent.getActivity(c, 42000 + e.id, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = new Notification.Builder(c, CH).setColor(Ds.ORANGE).setSmallIcon(R.drawable.ic_fg)
-                .setContentTitle("⏰ " + title)
+                .setContentTitle(title)
                 .setContentIntent(content)
                 .setAutoCancel(true)
                 .addAction(new Notification.Action.Builder(null, "Snooze 10 min", pi(c, e.id, A_SNOOZE)).build());

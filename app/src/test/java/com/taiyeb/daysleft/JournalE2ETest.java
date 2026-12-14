@@ -139,9 +139,9 @@ public class JournalE2ETest {
         a.journal.close();
         java.util.List<Entry> s = Journal.query(Journal.all(a), "", null, false);
         assertEquals("Older", s.get(0).title);
-        assertTrue(Ui.has(root(), "📌 Older"));
-        Ui.tap(Ui.text(root(), "📌 Pinned"));
-        assertTrue(Ui.has(root(), "📌 Older") && !Ui.has(root(), "Newer"));
+        assertTrue(Ui.has(root(), "Older"));
+        Ui.tap(Ui.text(root(), "Pinned"));
+        assertTrue(Ui.has(root(), "Older") && !Ui.has(root(), "Newer"));
     }
 
     @Test public void aChecklistContinuesAndTheBoxToggles() {
@@ -171,7 +171,7 @@ public class JournalE2ETest {
             Journal.put(a, e);
         }
         Store.setNum(a, "tab", 4); a.renderList();
-        assertTrue(Ui.has(root(), "☑ 1/2"));
+        assertTrue(Ui.has(root(), "1/2"));
         Store.setNum(a, "tab", 3); a.renderList();
         assertTrue(Ui.texts(root()).toString().contains("day streak · best 3"));
     }
@@ -215,7 +215,7 @@ public class JournalE2ETest {
         e.labels.add("Reading");
         Journal.put(a, e);
         Store.setNum(a, "tab", 4); a.renderList();
-        assertTrue(Ui.has(root(), "📖 Deep Work · p.42"));
+        assertTrue(Ui.has(root(), "Deep Work · p.42"));
         assertTrue(Ui.has(root(), "“Clarity about what matters.”"));
         a.journal.open(Journal.all(a).get(0));
         Ui.tap(Ui.texts(root()).stream().filter(t -> t.contains("Open in book")).findFirst().map(t -> Ui.text(root(), t)).get());
@@ -238,7 +238,7 @@ public class JournalE2ETest {
         Store.save(a, java.util.Collections.singletonList(c));
         for (int i = 0; i < 2; i++) { Entry e = new Entry(); e.title = "n" + i; e.body = "x"; e.cd = 5; Journal.put(a, e); }
         Store.setNum(a, "tab", 0); a.renderList();
-        assertTrue(Ui.texts(root()).toString().contains("✍️ 2 notes"));
+        assertTrue(Ui.texts(root()).toString().contains("2 notes"));
         Store.setNum(a, "tab", 3); a.renderList();
         assertTrue(Ui.has(root(), "Journal, last 14 days"));
         assertTrue(Ui.texts(root()).toString().contains("2 entries this week"));

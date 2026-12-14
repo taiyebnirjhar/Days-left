@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -47,7 +48,10 @@ public class MediaActivity extends Activity {
     private Stage stage;
     private SurfaceView surf;
     private FrameLayout ctl;
-    private TextView playBtn, timeL, durL, speedChip, bgChip, flash, pinChip, notesChip;
+    private TextView playBtn, timeL, durL, speedChip, flash;
+    private View bgChip, pinChip, notesChip, lockBtn;
+    private android.widget.ImageView playIcon, fsIcon;
+    private boolean locked, fs, inPip;
     private MarkBar bar;
     private Runnable doneCb;
     private LinearLayout notes;
@@ -63,12 +67,13 @@ public class MediaActivity extends Activity {
                 else { timeL.setText(fmt(p)); durL.setText(fmt(d)); }
             }
             if (playBtn != null) playBtn.setText(label(Player.isPlaying()));
+            if (playIcon != null) playIcon.setImageDrawable(Ic.d(MediaActivity.this, Player.isPlaying() ? "pause" : "play", Ds.INK));
             if (!audioMode && ctl != null && ctl.getVisibility() == View.VISIBLE && Player.isPlaying() && !dragging && System.currentTimeMillis() > hideAt) ctl.setVisibility(View.GONE);
             h.postDelayed(this, 300);
         }
     };
 
-    private String label(boolean playing) { return audioMode ? (playing ? "Pause" : "Play") : (playing ? "❚❚" : "▶"); }
+    private String label(boolean playing) { return playing ? "Pause" : "Play"; }
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
@@ -213,9 +218,9 @@ public class MediaActivity extends Activity {
 
     // ------------------------------------------------------------------ the screen
     private void build() {
-        bar = null; playBtn = null; timeL = null; durL = null; ctl = null; stage = null; surf = null; notes = null; flash = null;
+        bar = null; playBtn = null; playIcon = null; fsIcon = null; lockBtn = null; timeL = null; durL = null; ctl = null; stage = null; surf = null; notes = null; flash = null;
         boolean video = !audioMode;
-        boolean full = video && landscape();
+        boolean full = video && (landscape() || fs || inPip);
         getWindow().getDecorView().setSystemUiVisibility(full ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN : 0);
         if (video) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -242,7 +247,7 @@ public class MediaActivity extends Activity {
         root.addView(body, new LinearLayout.LayoutParams(-1, -2));
 
         if (!video) {
-            TextView back = text("‹  Back", 16, MainActivity.SUB, true);
+            TextView back = text("Back", 16, MainActivity.SUB, true);
             back.setPadding(0, dp(6), dp(24), dp(10));
             back.setOnClickListener(v -> finish());
             body.addView(back);
@@ -250,12 +255,11 @@ public class MediaActivity extends Activity {
         LinearLayout titleRow = new LinearLayout(this);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         titleRow.addView(text(item.title, 22, MainActivity.TXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView pinB = text(item.pinned ? "📌" : "📍", 22, MainActivity.TXT, false);
+        android.widget.ImageView pinB = Ic.view(this, item.pinned ? "pin" : "pin_off", 22, item.pinned ? Ds.ORANGE : MainActivity.SUB);
         pinB.setContentDescription("Pin to Continue");
-        pinB.setPadding(dp(12), dp(4), dp(4), dp(4));
-        pinB.setAlpha(item.pinned ? 1f : 0.45f);
-        pinB.setOnClickListener(v -> { togglePin(); pinB.setText(item.pinned ? "📌" : "📍"); pinB.setAlpha(item.pinned ? 1f : 0.45f); });
-        titleRow.addView(pinB);
+        pinB.setPadding(dp(8), dp(8), dp(8), dp(8));
+        pinB.setOnClickListener(v -> { togglePin(); pinB.setImageDrawable(Ic.d(this, item.pinned ? "pin" : "pin_off", item.pinned ? Ds.ORANGE : MainActivity.SUB)); });
+        titleRow.addView(pinB, new LinearLayout.LayoutParams(dp(40), dp(40)));
         body.addView(titleRow, lp(-1, -2, 0, video ? 6 : 14, 0, 4));
         body.addView(text(Learn.TYPES[item.type % 6] + (item.url.isEmpty() ? "" : " · " + Learn.hostOf(item.url)), 13, MainActivity.SUB, false));
 
@@ -333,11 +337,12 @@ public class MediaActivity extends Activity {
             g.setCornerRadius(dp(18));
             g.setColor(now ? 0x33F55313 : MainActivity.CARD);
             r.setBackground(g);
-            String icon = m.k.equals("v") ? "▶️" : m.k.equals("a") ? "🎧" : "🔗";
+            String icon = m.k.equals("v") ? "monitor_play" : m.k.equals("a") ? "headphones" : "link";
             String name = m.n.isEmpty() ? Learn.hostOf(m.u) : m.n;
+            r.addView(Ic.view(this, icon, 18, now ? Ds.ORANGE : MainActivity.SUB), lp(dp(18), dp(18), 0, 0, 12, 0));
             LinearLayout nm = new LinearLayout(this);
             nm.setOrientation(LinearLayout.VERTICAL);
-            TextView t = text(icon + "  " + name, 15, now ? Ds.ORANGE : MainActivity.TXT, true);
+            TextView t = text(name, 15, now ? Ds.ORANGE : MainActivity.TXT, true);
             t.setMaxLines(2);
             t.setEllipsize(TextUtils.TruncateAt.END);
             nm.addView(t);
@@ -402,6 +407,22 @@ public class MediaActivity extends Activity {
         return t;
     }
 
+    /** A small round-cornered icon button for the player's dark controls. */
+    private LinearLayout ibtn(String icon, String desc) {
+        LinearLayout t = new LinearLayout(this);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(round(0x66000000, 16));
+        t.addView(Ic.view(this, icon, 18, 0xFFFFFFFF));
+        t.setContentDescription(desc);
+        return t;
+    }
+
+    private android.widget.ImageView ibtnIcon(String icon) {
+        android.widget.ImageView v = Ic.view(this, icon, 26, 0xFFFFFFFF);
+        v.setPadding(dp(8), dp(8), dp(8), dp(8));
+        return v;
+    }
+
     private TextView glyph(String s, int sp) {
         TextView t = text(s, sp, 0xFFFFFFFF, true);
         t.setGravity(Gravity.CENTER);
@@ -416,33 +437,45 @@ public class MediaActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(6), full ? dp(10) : dp(4), dp(12), 0);
-        TextView back = glyph("‹", 30);
-        back.setOnClickListener(v -> finish());
+        android.widget.ImageView back = ibtnIcon("chevron_left");
+        back.setOnClickListener(v -> { if (fs && !landscape()) { exitFs(); } else finish(); });
         top.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
         TextView title = text(item.title, 15, 0xFFFFFFFF, true);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setVisibility(full ? View.VISIBLE : View.INVISIBLE);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView rot = chip("⟳  Rotate");
-        rot.setContentDescription("Rotate");
+        View lock = ibtn("lock", "Lock the screen");
+        lock.setOnClickListener(v -> lockScreen());
+        top.addView(lock, lp(dp(40), dp(36), 0, 0, 8, 0));
+        if (Build.VERSION.SDK_INT >= 26 && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            View pip = ibtn("picture_in_picture_2", "Picture in picture");
+            pip.setOnClickListener(v -> enterPip());
+            top.addView(pip, lp(dp(40), dp(36), 0, 0, 8, 0));
+        }
+        View fsb = ibtn(landscape() || fs ? "minimize" : "maximize", landscape() || fs ? "Exit full screen" : "Full screen");
+        fsb.setOnClickListener(v -> { if (landscape() || fs) exitFs(); else enterFs(); });
+        top.addView(fsb, lp(dp(40), dp(36), 0, 0, 8, 0));
+        View rot = ibtn("rotate_cw", "Rotate");
         rot.setOnClickListener(v -> toggleOrient());
         rot.setOnLongClickListener(v -> { setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED); Toast.makeText(this, "Turning follows the phone", Toast.LENGTH_SHORT).show(); return true; });
-        top.addView(rot);
+        top.addView(rot, new LinearLayout.LayoutParams(dp(40), dp(36)));
         ctl.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
         // centre: -10, play / pause, +10
         LinearLayout mid = new LinearLayout(this);
         mid.setGravity(Gravity.CENTER);
-        TextView b10 = glyph("↺ 10", 16), f10 = glyph("10 ↻", 16);
+        TextView b10 = glyph("−10", 16), f10 = glyph("+10", 16);
         b10.setOnClickListener(v -> { skip(-10); keepShown(); });
         f10.setOnClickListener(v -> { skip(10); keepShown(); });
-        playBtn = glyph(label(Player.isPlaying()), 22);
-        playBtn.setTextColor(Ds.INK);
-        playBtn.setBackground(round(Ds.ORANGE, 40));
-        playBtn.setOnClickListener(v -> { Player.toggle(this); keepShown(); });
+        playBtn = null;
+        playIcon = Ic.view(this, Player.isPlaying() ? "pause" : "play", 30, Ds.INK);
+        playIcon.setPadding(dp(19), dp(19), dp(19), dp(19));
+        playIcon.setBackground(round(Ds.ORANGE, 40));
+        playIcon.setContentDescription("Play or pause");
+        playIcon.setOnClickListener(v -> { Player.toggle(this); keepShown(); });
         mid.addView(b10, new LinearLayout.LayoutParams(dp(72), dp(56)));
-        mid.addView(playBtn, new LinearLayout.LayoutParams(dp(68), dp(68)));
+        mid.addView(playIcon, new LinearLayout.LayoutParams(dp(68), dp(68)));
         mid.addView(f10, new LinearLayout.LayoutParams(dp(72), dp(56)));
         ctl.addView(mid, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
@@ -455,8 +488,7 @@ public class MediaActivity extends Activity {
         speedChip = chip(speedLabel(Player.speed));
         speedChip.setContentDescription("Speed");
         speedChip.setOnClickListener(v -> { cycleSpeed(); speedChip.setText(speedLabel(Player.speed)); keepShown(); });
-        bgChip = chip("");
-        bgChip.setContentDescription("Background play");
+        bgChip = ibtn("headphones", "Background play");
         paintBg();
         bgChip.setOnClickListener(v -> {
             Store.setFlag(this, "mdBg", !Store.flag(this, "mdBg", true));
@@ -464,21 +496,21 @@ public class MediaActivity extends Activity {
             Toast.makeText(this, Store.flag(this, "mdBg", true) ? "Keeps playing when you leave this screen" : "Pauses when you leave this screen", Toast.LENGTH_SHORT).show();
             keepShown();
         });
-        TextView mark = chip("🔖");
+        View mark = ibtn("bookmark", "Bookmark this moment");
         mark.setContentDescription("Bookmark this moment");
         mark.setOnClickListener(v -> { saveQuickNote("", nowMs(), true); keepShown(); });
-        notesChip = chip("📝");
+        notesChip = ibtn("notebook_pen", "Notes");
         notesChip.setContentDescription("Notes");
         notesChip.setOnClickListener(v -> { notesDialog(); });
-        pinChip = chip("📌");
+        pinChip = ibtn("pin", "Pin to Continue");
         pinChip.setContentDescription("Pin to Continue");
         pinChip.setOnClickListener(v -> { togglePin(); keepShown(); });
         paintPin();
         chips.addView(speedChip, lp(-2, -2, 0, 0, 6, 0));
-        chips.addView(bgChip, lp(-2, -2, 0, 0, 6, 0));
-        chips.addView(mark, lp(-2, -2, 0, 0, 6, 0));
-        chips.addView(notesChip, lp(-2, -2, 0, 0, 6, 0));
-        chips.addView(pinChip);
+        chips.addView(bgChip, lp(dp(40), dp(36), 0, 0, 6, 0));
+        chips.addView(mark, lp(dp(40), dp(36), 0, 0, 6, 0));
+        chips.addView(notesChip, lp(dp(40), dp(36), 0, 0, 6, 0));
+        chips.addView(pinChip, new LinearLayout.LayoutParams(dp(40), dp(36)));
         bot.addView(chips);
         LinearLayout seek = new LinearLayout(this);
         seek.setGravity(Gravity.CENTER_VERTICAL);
@@ -498,17 +530,18 @@ public class MediaActivity extends Activity {
         durL.setGravity(Gravity.END);
         bot.addView(seek);
         ctl.addView(bot, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        if (locked || inPip) ctl.setVisibility(View.GONE);
         keepShown();
     }
 
     private void paintBg() {
         boolean on = Store.flag(this, "mdBg", true);
-        bgChip.setText(on ? "🎧 On" : "🎧 Off");
+        if (bgChip instanceof LinearLayout) Ic.tint((android.widget.ImageView) ((LinearLayout) bgChip).getChildAt(0), on ? 0xFFFFFFFF : 0x88FFFFFF);
         bgChip.setBackground(round(on ? 0x99F55313 : 0x66000000, 16));
     }
 
     private void keepShown() {
-        if (ctl == null) return;
+        if (ctl == null || locked || inPip) return;
         ctl.setVisibility(View.VISIBLE);
         hideAt = System.currentTimeMillis() + 3500;
     }
@@ -561,18 +594,20 @@ public class MediaActivity extends Activity {
                     android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
                     lp.screenBrightness = b;
                     getWindow().setAttributes(lp);
-                    say("☀ " + Math.round(b * 100) + "%");
+                    say("Brightness " + Math.round(b * 100) + "%");
                 } else {
                     AudioManager am = getSystemService(AudioManager.class);
                     int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
                     float v = Math.max(0f, Math.min(1f, start[1] + delta));
                     am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v * max), 0);
-                    say("🔊 " + Math.round(v * 100) + "%");
+                    say("Volume " + Math.round(v * 100) + "%");
                 }
                 return true;
             }
         });
         stage.setOnTouchListener((v, ev) -> {
+            if (inPip) return false;
+            if (locked) { if (ev.getActionMasked() == MotionEvent.ACTION_UP) showLockBtn(); return true; }
             boolean r = gd.onTouchEvent(ev);
             int a = ev.getActionMasked();
             if ((a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) && boost) {
@@ -609,6 +644,76 @@ public class MediaActivity extends Activity {
         try {
             if (!audioMode && Player.mp != null && surf != null && surf.getHolder().getSurface().isValid()) Player.mp.setDisplay(surf.getHolder());
         } catch (Exception e) { Dbg.w("Media", "could not attach the picture: " + e); }
+    }
+
+    // ---- lock, full screen, picture in picture
+    private void lockScreen() {
+        locked = true;
+        if (ctl != null) ctl.setVisibility(View.GONE);
+        showLockBtn();
+        Toast.makeText(this, "Screen locked. Tap the lock to unlock.", Toast.LENGTH_SHORT).show();
+    }
+
+    private final Runnable hideLockBtn = () -> { if (lockBtn != null) lockBtn.setVisibility(View.GONE); };
+
+    /** While locked, a tap only shows this padlock for 3 seconds; tapping it unlocks. */
+    private void showLockBtn() {
+        if (stage == null) return;
+        if (lockBtn == null) {
+            LinearLayout b = new LinearLayout(this);
+            b.setGravity(Gravity.CENTER);
+            b.setBackground(round(0xAA000000, 28));
+            b.addView(Ic.view(this, "lock", 22, 0xFFFFFFFF));
+            b.setContentDescription("Unlock");
+            b.setOnClickListener(v -> { locked = false; lockBtn.setVisibility(View.GONE); keepShown(); say("Unlocked"); });
+            FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.END | Gravity.CENTER_VERTICAL);
+            p.rightMargin = dp(24);
+            stage.addView(b, p);
+            lockBtn = b;
+        }
+        lockBtn.setVisibility(View.VISIBLE);
+        lockBtn.bringToFront();
+        h.removeCallbacks(hideLockBtn);
+        h.postDelayed(hideLockBtn, 3000);
+    }
+
+    private void enterFs() {
+        fs = true;
+        if (stage != null && stage.vw >= stage.vh) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        else build();
+    }
+
+    private void exitFs() {
+        fs = false;
+        if (landscape()) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT); else build();
+    }
+
+    private void enterPip() {
+        if (Build.VERSION.SDK_INT < 26 || audioMode) return;
+        try {
+            int w = stage != null ? stage.vw : 16, hh = stage != null ? stage.vh : 9;
+            float r = Math.max(0.42f, Math.min(2.38f, w / (float) Math.max(1, hh)));
+            android.app.PictureInPictureParams.Builder pb = new android.app.PictureInPictureParams.Builder().setAspectRatio(new android.util.Rational(Math.round(r * 1000), 1000));
+            enterPictureInPictureMode(pb.build());
+        } catch (Exception e) { Toast.makeText(this, "Picture in picture is not available here", Toast.LENGTH_SHORT).show(); }
+    }
+
+    @Override protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (!audioMode && Player.isPlaying() && Store.flag(this, "mdPip", true)) enterPip();   // Home while a video plays = a small floating window
+    }
+
+    @Override public void onPictureInPictureModeChanged(boolean in, Configuration c) {
+        super.onPictureInPictureModeChanged(in, c);
+        inPip = in;
+        if (in) { locked = false; if (ctl != null) ctl.setVisibility(View.GONE); }
+        build();
+    }
+
+    @Override public void onBackPressed() {
+        if (locked) { showLockBtn(); return; }
+        if (fs && !landscape()) { exitFs(); return; }
+        super.onBackPressed();
     }
 
     private void toggleOrient() {
@@ -666,7 +771,7 @@ public class MediaActivity extends Activity {
 
     /** Goes to the moment (and the file) a note was taken at, and plays from there. */
     private void jumpTo(Entry e) {
-        if (e.audioMs < 0) { note(e.id, -1, ""); return; }
+        if (e.audioMs < 0) { editId = e.id; stampMs = -1; draft = e.body.isEmpty() ? e.title : e.body; paintNotes(); return; }
         int idx = e.media > 0 ? e.media - 1 : -1;
         for (int i = 0; idx < 0 && i < item.media.size(); i++) if (!item.media.get(i).k.equals("l")) idx = i;
         if (idx < 0 || idx >= item.media.size() || item.media.get(idx).k.equals("l")) return;
@@ -777,11 +882,11 @@ public class MediaActivity extends Activity {
         mine.sort((x, y) -> Long.compare(x.audioMs, y.audioMs));
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        if (mine.isEmpty()) list.addView(text("Nothing yet. Tap 🔖 to bookmark a moment or write a note.", 14, MainActivity.SUB, false), lp(-1, -2, 0, 10, 0, 0));
+        if (mine.isEmpty()) list.addView(text("Nothing yet. Tap the bookmark button to save a moment or write a note.", 14, MainActivity.SUB, false), lp(-1, -2, 0, 10, 0, 0));
         for (Entry e : mine) {
             boolean bm = e.labels.contains("Bookmark");
             String first = !e.title.isEmpty() ? e.title : e.body.trim().split("\n")[0];
-            TextView t = text((e.audioMs >= 0 ? JournalUi.fmtMs(e.audioMs) + "   " : "") + (bm ? "🔖 " : "") + first, 15, MainActivity.TXT, false);
+            TextView t = text((e.audioMs >= 0 ? JournalUi.fmtMs(e.audioMs) + "   " : "") + (bm ? "Bookmark · " : "") + first, 15, MainActivity.TXT, false);
             t.setMaxLines(2);
             t.setEllipsize(TextUtils.TruncateAt.END);
             t.setPadding(dp(14), dp(12), dp(14), dp(12));
@@ -792,7 +897,7 @@ public class MediaActivity extends Activity {
         ScrollView sc = new ScrollView(this);
         sc.addView(list);
         b.addView(sc, new LinearLayout.LayoutParams(-1, -2));
-        TextView add = pill("✍️  Write a note", true);
+        TextView add = pill("Write a note", true);
         add.setOnClickListener(v -> { d.dismiss(); noteDialog(); });
         b.addView(add, lp(-1, -2, 0, 14, 0, 0));
         d.setContentView(b);
@@ -803,6 +908,72 @@ public class MediaActivity extends Activity {
             w.setGravity(Gravity.BOTTOM);
         }
         d.show();
+    }
+
+    private int editId = 0; private long stampMs = -1;
+    private String draft = "";
+    private boolean pausedForNote = false;
+
+    /** Writes a note right here under the player: no other screen. The moment is taken when you start typing; the video pauses meanwhile. */
+    private View composer() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(14), dp(12), dp(14), dp(12));
+        c.setBackground(round(MainActivity.CARD, 18));
+        TextView head = text(editId != 0 ? "Edit note" + (stampMs >= 0 ? " · " + JournalUi.fmtMs(stampMs) : "") : "New note at the current moment", 12, Ds.ORANGE, true);
+        c.addView(head);
+        android.widget.EditText in = new android.widget.EditText(this);
+        in.setHint("What matters here?");
+        in.setHintTextColor(MainActivity.SUB);
+        in.setTextColor(MainActivity.TXT);
+        in.setTextSize(16);
+        in.setMinLines(2);
+        in.setGravity(Gravity.TOP);
+        in.setBackground(null);
+        in.setPadding(0, dp(8), 0, dp(8));
+        in.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        in.setText(draft);
+        in.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence a, int b, int c2, int d) {}
+            public void onTextChanged(CharSequence a, int b, int c2, int d) { draft = a.toString(); }
+            public void afterTextChanged(android.text.Editable e) {}
+        });
+        in.setOnFocusChangeListener((v, has) -> {
+            if (!has) return;
+            if (editId == 0 && stampMs < 0) stampMs = nowMs();
+            if (!pausedForNote && Player.isPlaying() && Store.flag(this, "mdNotePause", true)) { Player.pause(this); pausedForNote = true; }
+            head.setText(editId != 0 ? "Edit note" + (stampMs >= 0 ? " · " + JournalUi.fmtMs(stampMs) : "") : "Note at " + (stampMs >= 0 ? JournalUi.fmtMs(stampMs) : "this moment"));
+        });
+        c.addView(in, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.END);
+        if (editId != 0 || !draft.isEmpty()) {
+            TextView cancel = pill("Cancel", false);
+            cancel.setOnClickListener(v -> { resetComposer(); paintNotes(); });
+            row.addView(cancel, lp(-2, -2, 0, 0, 10, 0));
+        }
+        TextView save = pill(editId != 0 ? "Save changes" : "Save note", true);
+        save.setOnClickListener(v -> {
+            String t = draft.trim();
+            if (t.isEmpty()) { Toast.makeText(this, "Write something first", Toast.LENGTH_SHORT).show(); return; }
+            if (editId != 0) {
+                for (Entry e : Journal.all(this)) if (e.id == editId) { if (e.title.isEmpty()) e.body = t; else e.title = t; Journal.put(this, e); break; }
+                Toast.makeText(this, "Note updated", Toast.LENGTH_SHORT).show();
+            } else saveQuickNote(t, stampMs >= 0 ? stampMs : nowMs(), false);
+            resetComposer();
+            paintNotes();
+        });
+        row.addView(save);
+        c.addView(row, lp(-1, -2, 0, 4, 0, 0));
+        return c;
+    }
+
+    private void resetComposer() {
+        editId = 0; stampMs = -1; draft = "";
+        android.view.View f = getCurrentFocus();
+        if (f != null) { android.view.inputmethod.InputMethodManager m = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE); if (m != null) m.hideSoftInputFromWindow(f.getWindowToken(), 0); f.clearFocus(); }
+        if (pausedForNote && !isFinishing()) Player.play(this);
+        pausedForNote = false;
     }
 
     /** Journal-style notes about this item: the entries written from here (Entry.book = item), each stamped with the time it was taken. */
@@ -838,14 +1009,11 @@ public class MediaActivity extends Activity {
             c.setOnClickListener(v -> jumpTo(e));
             TextView edit = text("Edit", 13, Ds.ORANGE, true);
             edit.setPadding(dp(4), dp(6), dp(4), dp(2));
-            edit.setOnClickListener(v -> note(e.id, e.audioMs, ""));
+            edit.setOnClickListener(v -> { editId = e.id; stampMs = e.audioMs; draft = e.body.isEmpty() ? e.title : e.body; paintNotes(); });
             c.addView(edit);
             notes.addView(c, lp(-1, -2, 0, 0, 0, 8));
         }
-        long ms = nowMs();
-        TextView add = pill(ms >= 0 ? "✍️  Write a note at " + JournalUi.fmtMs(ms) : "✍️  Write a note", true);
-        add.setOnClickListener(v -> noteDialog());
-        notes.addView(add, lp(-1, -2, 0, 4, 0, 0));
+        notes.addView(composer(), lp(-1, -2, 0, 4, 0, 0));
         refreshMarks();
     }
 

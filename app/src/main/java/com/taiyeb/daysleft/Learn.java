@@ -90,7 +90,7 @@ final class Learn {
     /** The three kinds the user picks from: Book (PDF/EPUB, audiobook, read aloud), Podcast (audio, video, link), Tutorial (video, link).
      *  Stored type values: 0 Book, 2 Podcast, 3 Tutorial (older items may hold 1 Audiobook, 4 Article, 5 Other: shown as Book / Tutorial). */
     static final int[] CAT_TYPE = {0, 2, 3};
-    static final String[] CATS = {"📖 Book", "🎙️ Podcast", "▶️ Tutorial"};
+    static final String[] CATS = {"Book", "Podcast", "Tutorial"};
     static int catOf(int type) { return type <= 1 ? 0 : type == 2 ? 1 : 2; }
     static final int[] MINS = {360, 540, 45, 20, 10, 30};
     static final Pattern URL = Pattern.compile("https?://\\S+");
@@ -286,7 +286,7 @@ final class Learn {
         k.complete = k.total > 0 && k.left == 0;
         k.overdue = !k.complete && now > p.deadline;
         if (k.total == 0) { k.headline = "Add your first item"; return k; }
-        if (k.complete) { k.headline = "All done 🎉"; return k; }
+        if (k.complete) { k.headline = "All done"; return k; }
         long dur = Math.max(1, p.deadline - p.start);
         long el = Math.min(dur, Math.max(0, now - p.start));
         int expected = (int) Math.floor((double) k.total * el / dur);

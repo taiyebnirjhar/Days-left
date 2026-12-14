@@ -29,7 +29,7 @@ final class JournalUi {
     EditText titleF, bodyF;
     LinearLayout labelBox, quoteBox, remindBox;
     TextView countF;
-    TextView pinBtn;
+    View pinBtn;
     Runnable backTo;   // where Back / Delete return to when the editor was opened from a plan
     LinearLayout imgBox;
     final Runnable saver = this::saveNow;
@@ -142,7 +142,7 @@ final class JournalUi {
         search.setBackground(a.rr(MainActivity.CARD, 24));
         search.setPadding(a.dp(18), 0, a.dp(18), 0);
         srow.addView(search, new LinearLayout.LayoutParams(0, a.dp(48), 1f));
-        TextView viewBtn = a.tv("", 18, MainActivity.TXT, true);
+        LinearLayout viewBtn = new LinearLayout(a);
         viewBtn.setGravity(Gravity.CENTER);
         viewBtn.setBackground(a.rr(MainActivity.CARD, 24));
         srow.addView(viewBtn, a.lp(a.dp(48), a.dp(48), 8, 0, 0, 0));
@@ -162,7 +162,7 @@ final class JournalUi {
             List<Entry> now = Journal.all(a);
             boolean none = label.isEmpty() && !pinnedOnly;
             chips.addView(chip("All", none, () -> { label = ""; pinnedOnly = false; chipsFill[0].run(); fill[0].run(); }), a.lp(-2, -2, 0, 0, 8, 0));
-            chips.addView(chip("📌 Pinned", pinnedOnly, () -> { pinnedOnly = !pinnedOnly; if (pinnedOnly) label = ""; chipsFill[0].run(); fill[0].run(); }), a.lp(-2, -2, 0, 0, 8, 0));
+            chips.addView(chip("Pinned", pinnedOnly, () -> { pinnedOnly = !pinnedOnly; if (pinnedOnly) label = ""; chipsFill[0].run(); fill[0].run(); }), a.lp(-2, -2, 0, 0, 8, 0));
             for (String l : Journal.labelsOf(now))
                 chips.addView(chip("#" + l, l.equalsIgnoreCase(label), () -> { label = l.equalsIgnoreCase(label) ? "" : l; pinnedOnly = false; chipsFill[0].run(); fill[0].run(); }), a.lp(-2, -2, 0, 0, 8, 0));
         };
@@ -171,7 +171,7 @@ final class JournalUi {
 
         Runnable[] paint = new Runnable[1];
         paint[0] = () -> {
-            viewBtn.setText(mode == 0 ? "📅" : "☰");
+            viewBtn.removeAllViews(); viewBtn.addView(Ic.view(a, mode == 0 ? "calendar_days" : "layout_list", 20, MainActivity.TXT));
             viewBtn.setContentDescription(mode == 0 ? "Calendar view" : "List view");
         };
         viewBtn.setOnClickListener(v -> { mode = 1 - mode; if (mode == 0) dayFilter = null; paint[0].run(); fill[0].run(); });
@@ -267,7 +267,7 @@ final class JournalUi {
         c.setPadding(a.dp(16), a.dp(14), a.dp(16), a.dp(14));
         LinearLayout top = a.hrow();
         String t = e.title.isEmpty() ? (e.body.isEmpty() ? (e.quote.isEmpty() ? "Untitled" : "Quote") : Journal.preview(e.body.split("\n")[0], 40)) : e.title;
-        TextView tt = a.tv((e.pinned ? "📌 " : "") + t, 16, MainActivity.TXT, true);
+        TextView tt = a.tv(t, 16, MainActivity.TXT, true);
         tt.setSingleLine(true);
         tt.setEllipsize(TextUtils.TruncateAt.END);
         top.addView(tt, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -309,12 +309,12 @@ final class JournalUi {
         }
         LinearLayout meta = a.hrow();
         int tot = Journal.checkTotal(e.body);
-        if (tot > 0) meta.addView(a.tv("☑ " + Journal.checkDone(e.body) + "/" + tot, 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
+        if (tot > 0) meta.addView(Ic.label(a, "square_check", Journal.checkDone(e.body) + "/" + tot, 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
         if (e.book != 0) {
             Item it = Learn.item(a, e.book);
-            if (it != null) meta.addView(a.tv("📖 " + shortTitle(it.title) + (e.page >= 0 ? " · p." + (e.page + 1) : ""), 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
+            if (it != null) meta.addView(Ic.label(a, "book_open", shortTitle(it.title) + (e.page >= 0 ? " · p." + (e.page + 1) : ""), 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
         }
-        if (e.remindAt > 0) meta.addView(a.tv("⏰ " + remindText(e.remindAt), 12, e.remindAt > System.currentTimeMillis() ? Ds.ORANGE : MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
+        if (e.remindAt > 0) meta.addView(Ic.label(a, "alarm_clock", remindText(e.remindAt), 12, e.remindAt > System.currentTimeMillis() ? Ds.ORANGE : MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
         if (e.plan != 0) {
             Plan pl = Learn.plan(a, e.plan);
             if (pl != null) meta.addView(a.tv(pl.emoji + " " + shortTitle(pl.name), 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
@@ -435,11 +435,11 @@ final class JournalUi {
         back.setOnClickListener(v -> close());
         bar.addView(back, new LinearLayout.LayoutParams(a.dp(44), a.dp(44)));
         bar.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1f));   // a spacer: a wrap-content View would take the whole screen height
-        bar.addView(roundBtn("🖼", "Add picture", this::pickImage), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
-        bar.addView(roundBtn("☐", "Checklist", this::addCheckbox), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
-        bar.addView(roundBtn("#", "Add label", this::labelSheet), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
-        bar.addView(roundBtn("🎯", "Link countdown", this::pickCountdown), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
-        pinBtn = roundBtn("📌", "Pin", () -> { cur.pinned = !cur.pinned; paintPin(); changed(); });
+        bar.addView(roundBtn("image", "Add picture", this::pickImage), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
+        bar.addView(roundBtn("square_check", "Checklist", this::addCheckbox), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
+        bar.addView(roundBtn("tag", "Add label", this::labelSheet), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
+        bar.addView(roundBtn("target", "Link countdown", this::pickCountdown), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
+        pinBtn = roundBtn("pin", "Pin", () -> { cur.pinned = !cur.pinned; paintPin(); changed(); });
         bar.addView(pinBtn, new LinearLayout.LayoutParams(a.dp(42), a.dp(42)));
         page.addView(bar);
 
@@ -556,12 +556,15 @@ final class JournalUi {
     void paintPin() {
         pinBtn.setBackground(a.rr(cur.pinned ? a.alpha(Ds.ORANGE, 0x44) : MainActivity.CARD, 21));
         pinBtn.setContentDescription(cur.pinned ? "Unpin" : "Pin");
+        if (pinBtn instanceof LinearLayout && ((LinearLayout) pinBtn).getChildCount() > 0)
+            Ic.tint((android.widget.ImageView) ((LinearLayout) pinBtn).getChildAt(0), cur.pinned ? Ds.ORANGE : MainActivity.TXT);
     }
 
     /** A round tool button in the top bar (Keep-style): one glyph, no words. */
-    TextView roundBtn(String glyph, String desc, Runnable go) {
-        TextView t = a.tv(glyph, 17, MainActivity.TXT, true);
+    View roundBtn(String icon, String desc, Runnable go) {
+        LinearLayout t = new LinearLayout(a);
         t.setGravity(Gravity.CENTER);
+        t.addView(Ic.view(a, icon, 20, MainActivity.TXT));
         t.setBackground(a.rr(MainActivity.CARD, 21));
         t.setContentDescription(desc);
         t.setOnClickListener(v -> go.run());
@@ -620,7 +623,7 @@ final class JournalUi {
         q.addView(t);
         Item it = cur.book != 0 ? Learn.item(a, cur.book) : null;
         if (it != null) {
-            TextView src = a.tv("📖 " + it.title + (cur.page >= 0 ? " · page " + (cur.page + 1) : "") + "  ·  Open in book", 13, Ds.ORANGE, true);
+            TextView src = a.tv(it.title + (cur.page >= 0 ? " · page " + (cur.page + 1) : "") + "  ·  Open in book", 13, Ds.ORANGE, true);
             src.setPadding(0, a.dp(8), 0, 0);
             src.setOnClickListener(v -> {
                 saveNow();
@@ -643,7 +646,7 @@ final class JournalUi {
         hs.setHorizontalScrollBarEnabled(false);
         hs.addView(wrap);
         for (String l : cur.labels) {
-            TextView t = a.tv("#" + l + "  ✕", 13, Color.WHITE, true);
+            TextView t = a.tv("#" + l + "  ×", 13, Color.WHITE, true);
             t.setBackground(a.rr(Ds.PILL, 16));
             t.setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8));
             t.setContentDescription("Remove label " + l);
@@ -890,7 +893,7 @@ final class JournalUi {
         boolean set = cur.remindAt > 0;
         boolean past = set && cur.remindAt <= System.currentTimeMillis();
         TextView val = a.tv(set ? (past ? "Done" : "Change") : "Set", 14, Ds.ORANGE, true);
-        LinearLayout row = a.row(set ? "⏰ " + remindText(cur.remindAt) : "⏰ Remind me", set ? (past ? "This reminder already went off" : "You will get a notification") : "Optional date and time, with a notification", val, v -> remindSheet());
+        LinearLayout row = a.row(set ? remindText(cur.remindAt) : "Remind me", set ? (past ? "This reminder already went off" : "You will get a notification") : "Optional date and time, with a notification", val, v -> remindSheet());
         row.setBackground(a.rr(MainActivity.CARD, 18));
         remindBox.addView(row);
     }

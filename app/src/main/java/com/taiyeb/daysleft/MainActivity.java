@@ -946,10 +946,7 @@ public class MainActivity extends Activity {
                     tile.setGravity(Gravity.CENTER_VERTICAL);
                     tile.setBackground(rr(CARD, 18));
                     tile.setPadding(dp(12), dp(12), dp(12), dp(12));
-                    TextView te = tv(x[0], 22, TXT, false);
-                    te.setGravity(Gravity.CENTER);
-                    te.setBackground(rr(CARD2, 14));
-                    tile.addView(te, new LinearLayout.LayoutParams(dp(42), dp(42)));
+                    tile.addView(learn.tile(x[0], 22, 42), new LinearLayout.LayoutParams(dp(42), dp(42)));
                     TextView tn = tv(x[1], 15, TXT, true);
                     tn.setSingleLine(true);
                     tn.setEllipsize(TextUtils.TruncateAt.END);
@@ -1058,7 +1055,7 @@ public class MainActivity extends Activity {
         else foot = k.pctText() + " done · since " + (c.yearly ? "last time" : fmt(k.startDate));
         int notes = 0;
         for (Entry en : Journal.all(this)) if (en.cd == c.id) notes++;
-        if (notes > 0) foot += " · ✍️ " + notes + (notes == 1 ? " note" : " notes");
+        if (notes > 0) foot += " · " + notes + (notes == 1 ? " note" : " notes");
         TextView ft = tv(foot, 12, SUB, false);
         ft.setPadding(0, dp(9), 0, 0);
         card.addView(ft);
@@ -1125,10 +1122,7 @@ public class MainActivity extends Activity {
         for (String[] x : t) {
             LinearLayout r = hrow();
             r.setPadding(dp(6), dp(10), dp(6), dp(10));
-            TextView em = tv(x[0], 24, TXT, false);
-            em.setGravity(Gravity.CENTER);
-            em.setBackground(rr(CARD2, 16));
-            r.addView(em, new LinearLayout.LayoutParams(dp(50), dp(50)));
+            r.addView(learn.tile(x[0], 24, 50), new LinearLayout.LayoutParams(dp(50), dp(50)));
             LinearLayout n = col();
             n.addView(tv(x[1], 16, TXT, true));
             n.addView(tv(x[2], 13, SUB, false));
@@ -1232,7 +1226,7 @@ public class MainActivity extends Activity {
             prev.setTextColor(a);
             prev.setBackground(rr(alpha(a, 0x22), 20));
             Calc k = Calc.of(cd, LocalDateTime.now());
-            prev.setText(k.done() ? "✓ Completed" : k.full());
+            prev.setText(k.done() ? "Completed" : k.full());
             prevSub.setText(k.done() ? "That date was " + k.agoText() : k.pctText() + " done · ends " + fmt(k.target));
         };
 
@@ -1248,7 +1242,7 @@ public class MainActivity extends Activity {
             endBox.setBackground(rr(CARD, 18));
             endBox.setPadding(dp(16), dp(14), dp(16), dp(14));
             endBox.addView(tv("When it ends", 16, TXT, false));
-            String[] ed = {"Shows “✓ Completed” until you remove it", "Keeps going: “3 days since”", "Removes itself from the status bar"};
+            String[] ed = {"Shows “Completed” until you remove it", "Keeps going: “3 days since”", "Removes itself from the status bar"};
             TextView edesc = tv(ed[cd.end], 13, SUB, false);
             edesc.setPadding(0, dp(2), 0, dp(10));
             endBox.addView(edesc);
@@ -1700,7 +1694,7 @@ public class MainActivity extends Activity {
         b.addView(info, lp(-1, -2, 4, 0, 0, 10));
         final boolean[] withKokoro = {false};
         TextView opt = tv("", 14, TXT, false);
-        Runnable drawOpt = () -> opt.setText((withKokoro[0] ? "☑  " : "☐  ") + "Also test Kokoro" + (VoiceBench.kokoroInstalled(this) ? " (already downloaded)" : " (downloads 150 MB)"));
+        Runnable drawOpt = () -> opt.setText((withKokoro[0] ? "[x]  " : "[  ]  ") + "Also test Kokoro" + (VoiceBench.kokoroInstalled(this) ? " (already downloaded)" : " (downloads 150 MB)"));
         drawOpt.run();
         opt.setOnClickListener(x -> { withKokoro[0] = !withKokoro[0]; drawOpt.run(); });
         opt.setPadding(dp(4), dp(10), dp(4), dp(10));
@@ -2204,9 +2198,11 @@ public class MainActivity extends Activity {
         LinearLayout c = col();
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         c.setPadding(dp(32), 0, dp(32), 0);
-        TextView e = tv(p[0], 64, TXT, false);
+        LinearLayout e = new LinearLayout(this);
         e.setGravity(Gravity.CENTER);
         e.setBackground(rr(alpha(acc, 0x26), 80));
+        String tic = Ic.forEmoji(p[0]);
+        if (tic != null) e.addView(Ic.view(this, tic, 64, acc)); else e.addView(tv(p[0], 64, TXT, false));
         c.addView(e, new LinearLayout.LayoutParams(dp(160), dp(160)));
         TextView t = tv(p[1], 26, TXT, true);
         t.setGravity(Gravity.CENTER);

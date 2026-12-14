@@ -801,20 +801,20 @@ public class ReaderActivity extends Activity {
         if (mpReady && bi != null && al.size() > 0) { int j = al.wordAtTime(aT); if (j >= 0) audioPage = bi.pageOf(j); }
         if (!mpReady) msg = "Loading the audio…";
         else if (audioPage >= 0) {
-            msg = (audioPage == cur ? "The audio is on this page" : "The audio is on page " + (audioPage + 1)) + (here != null ? " · 📍 pinned at " + fmtT(here[0]) : "");
+            msg = (audioPage == cur ? "The audio is on this page" : "The audio is on page " + (audioPage + 1)) + (here != null ? " · pinned at " + fmtT(here[0]) : "");
             if (audioPage != cur) { showGo = true; goPageBtn.setText("Go to page " + (audioPage + 1)); goPage = audioPage; }
         } else {
             double[] reached = lastPinReached(aT);
             if (here != null) {
                 double d = aT - here[0];
-                msg = "📍 Page " + (cur + 1) + " is pinned at " + fmtT(here[0]) + (Math.abs(d) <= 3 ? " · in sync" : " · audio is " + span(d) + " from it");
+                msg = "Page " + (cur + 1) + " is pinned at " + fmtT(here[0]) + (Math.abs(d) <= 3 ? " · in sync" : " · audio is " + span(d) + " from it");
             } else if (anchors.isEmpty()) msg = "No pins yet. Find this page in the audio, then tap Pin.";
             else msg = "Page " + (cur + 1) + " has no pin yet.";
             if (reached != null && (int) reached[1] != cur) {
                 showGo = true;
                 goPageBtn.setText("Go to page " + ((int) reached[1] + 1));
                 goPage = (int) reached[1];
-                if (here == null) msg += " Audio is " + span(aT - reached[0]) + " past 📍 page " + ((int) reached[1] + 1) + ".";
+                if (here == null) msg += " Audio is " + span(aT - reached[0]) + " past pinned page " + ((int) reached[1] + 1) + ".";
             }
         }
         if (pinIcon != null && pinIcon.filled != (here != null)) { pinIcon.filled = here != null; pinIcon.invalidate(); }
@@ -1176,7 +1176,7 @@ public class ReaderActivity extends Activity {
         ttl.setTextColor(ink);
         box.addView(ttl);
         TextView add = new TextView(this);
-        add.setText("📍  Pin page " + (cur + 1) + " at " + fmtT(Math.floor(aT)));
+        add.setText("Pin page " + (cur + 1) + " at " + fmtT(Math.floor(aT)));
         add.setTextSize(15);
         add.setTypeface(Typeface.DEFAULT_BOLD);
         add.setGravity(Gravity.CENTER);
@@ -1211,12 +1211,12 @@ public class ReaderActivity extends Activity {
             r.setPadding(dp(12), dp(10), dp(8), dp(10));
             r.setBackground(rr((ink & 0x00FFFFFF) | 0x14000000, 14));
             TextView a = new TextView(this);
-            a.setText("Page " + ((int) x[1] + 1) + "   ·   " + fmtT(x[0]) + (odd ? "   ⚠ earlier than a lower page" : ""));
+            a.setText("Page " + ((int) x[1] + 1) + "   ·   " + fmtT(x[0]) + (odd ? "   · earlier than a lower page" : ""));
             a.setTextSize(15);
             a.setTextColor(ink);
             r.addView(a, new LinearLayout.LayoutParams(0, -2, 1f));
             TextView del = new TextView(this);
-            del.setText("✕");
+            del.setText("×");
             del.setTextSize(16);
             del.setTextColor(ink);
             del.setPadding(dp(14), dp(6), dp(10), dp(6));

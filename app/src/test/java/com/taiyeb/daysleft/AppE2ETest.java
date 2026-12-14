@@ -318,10 +318,10 @@ public class AppE2ETest {
         Item it = new Item(); it.id = 6; it.title = "x"; it.type = 0;
         a.learn.itemSheet(it, true, () -> {}, false);
         View v = Ui.dialogRoot();
-        assertTrue(Ui.has(v, "📖 Book") && Ui.has(v, "🎙️ Podcast") && Ui.has(v, "▶️ Tutorial"));
+        assertTrue(Ui.has(v, "Book") && Ui.has(v, "Podcast") && Ui.has(v, "Tutorial"));
         assertTrue(shows(v, "Book to read here (PDF or EPUB)") && shows(v, "Audio file from your phone") && shows(v, "Read it aloud for me"));
         assertFalse(shows(v, "Video from your phone"));
-        Ui.tap(v, "🎙️ Podcast");
+        Ui.tap(v, "Podcast");
         // two links in a row, both kept
         android.widget.EditText link = null;
         for (View x : Ui.all(v)) if (x instanceof android.widget.EditText && "Paste a link (YouTube, Spotify, a course site…)".contentEquals(((android.widget.EditText) x).getHint())) link = (android.widget.EditText) x;
@@ -330,11 +330,11 @@ public class AppE2ETest {
         Ui.tap(v, "+ Add link");
         link.setText("https://youtu.be/two");
         Ui.tap(v, "+ Add link");
-        assertTrue(Ui.has(v, "🔗  youtu.be") );
+        assertTrue(Ui.has(v, "youtu.be") );
         assertTrue(shows(v, "Add an audio file") && shows(v, "Add a video") && shows(v, "Add a link"));
         assertFalse(shows(v, "Book to read here (PDF or EPUB)"));
         assertFalse(shows(v, "Read it aloud for me"));
-        Ui.tap(v, "▶️ Tutorial");
+        Ui.tap(v, "Tutorial");
         assertTrue(shows(v, "Add a video") && shows(v, "Add a link"));
         assertFalse(shows(v, "Add an audio file"));
         assertFalse(shows(v, "Book to read here (PDF or EPUB)"));

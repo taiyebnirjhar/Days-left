@@ -127,7 +127,7 @@ public class CountdownService extends Service {
         Store.sp(this).edit().putLong(key, day).apply();
         Notification n = new Notification.Builder(this, "done")
                 .setSmallIcon(Icon.createWithResource(this, R.drawable.ic_fg))
-                .setContentTitle("🎉 " + d.label)
+                .setContentTitle(d.label)
                 .setContentText("Today is the day!")
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
@@ -294,7 +294,7 @@ public class CountdownService extends Service {
         boolean pin = Store.flag(this, "pin", true);
         Duration dl = Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay());
         String head = c.emoji + " " + c.label;
-        String title = k.today ? "🎉 Today is the day!" : k.done() ? "✓ Completed" : k.full();
+        String title = k.today ? "Today is the day!" : k.done() ? "Completed" : k.full();
         String sub = k.done() ? "Ended " + fmt(k.target) : fmt(k.target);
         String big;
         if (k.done()) big = head + "\nCompleted " + k.agoText() + "\nThe date was " + fmt(k.target);
