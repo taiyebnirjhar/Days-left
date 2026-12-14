@@ -397,7 +397,14 @@ public class MediaActivity extends Activity {
         }
         titleRow.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
         if (item.media.size() > 1) titleRow.addView(MoreSheet.pill(this, "list_video", (item.mcur + 1) + "/" + item.media.size(), this::filesSheet), lp(-2, dp(34), 0, 0, 4, 0));
-        android.widget.ImageView more = Ic.view(this, "ellipsis", 22, MainActivity.TXT);
+        if (withTitle && !audioMode) {   // full screen sits beside the three dots, not on the picture
+            android.widget.ImageView fsT = Ic.view(this, "maximize", 20, MainActivity.TXT);
+            fsT.setPadding(dp(10), dp(10), dp(10), dp(10));
+            fsT.setContentDescription("Full screen");
+            fsT.setOnClickListener(v -> enterFs());
+            titleRow.addView(fsT, new LinearLayout.LayoutParams(dp(40), dp(44)));
+        }
+        android.widget.ImageView more = Ic.view(this, "ellipsis_vertical", 22, MainActivity.TXT);
         more.setPadding(dp(10), dp(10), dp(10), dp(10));
         more.setContentDescription("More");
         more.setOnClickListener(v -> openMore());
@@ -737,9 +744,9 @@ public class MediaActivity extends Activity {
         boolean fsOut = landscape() ? theater : fs;
         View fsb = ibtn(fsOut ? "minimize" : "maximize", landscape() ? (theater ? "Show the transcript" : "Picture only") : fs ? "Exit full screen" : "Full screen");
         fsb.setOnClickListener(v -> { if (landscape()) toggleTheater(); else if (fs) exitFs(); else enterFs(); });
-        top.addView(fsb, lp(dp(40), dp(36), 0, 0, full ? 6 : 0, 0));
+        if (full) top.addView(fsb, lp(dp(40), dp(36), 0, 0, 6, 0));
         if (full) {
-            View mo = ibtn("ellipsis", "More");
+            View mo = ibtn("ellipsis_vertical", "More");
             mo.setOnClickListener(v -> openMore());
             top.addView(mo, new LinearLayout.LayoutParams(dp(40), dp(36)));
         }

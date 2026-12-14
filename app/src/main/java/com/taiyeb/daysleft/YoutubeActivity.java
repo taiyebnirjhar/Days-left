@@ -295,7 +295,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
                 col.addView(darkBtn("bookmark", "Bookmark this moment", () -> saveNote("", (long) (pos() * 1000), true)), lp(dp(42), dp(40), 0, 0, 0, 8));
                 col.addView(darkBtn("lock", "Lock the screen", this::lockScreen), lp(dp(42), dp(40), 0, 0, 0, 8));
                 if (landscape()) col.addView(darkBtn("minimize", "Show the transcript", () -> { theater = false; build(); }), lp(dp(42), dp(40), 0, 0, 0, 8));
-                col.addView(darkBtn("ellipsis", "More", this::openMore), new LinearLayout.LayoutParams(dp(42), dp(40)));
+                col.addView(darkBtn("ellipsis_vertical", "More", this::openMore), new LinearLayout.LayoutParams(dp(42), dp(40)));
                 FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL);
                 cp.rightMargin = dp(10);
                 stage.addView(col, cp);
@@ -355,7 +355,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             po.setContentDescription("Picture only");
             po.setOnClickListener(v -> { theater = true; build(); });
             bar.addView(po, new LinearLayout.LayoutParams(dp(40), dp(40)));
-            ImageView mo = Ic.view(this, "ellipsis", 22, MainActivity.TXT);
+            ImageView mo = Ic.view(this, "ellipsis_vertical", 22, MainActivity.TXT);
             mo.setPadding(dp(9), dp(9), dp(9), dp(9));
             mo.setOnClickListener(v -> openMore());
             bar.addView(mo, new LinearLayout.LayoutParams(dp(40), dp(40)));
@@ -412,7 +412,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         fsb.setContentDescription("Full screen");
         fsb.setOnClickListener(v -> { forcedLand = true; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); });
         top.addView(fsb, new LinearLayout.LayoutParams(dp(40), dp(44)));
-        ImageView more = Ic.view(this, "ellipsis", 22, MainActivity.TXT);
+        ImageView more = Ic.view(this, "ellipsis_vertical", 22, MainActivity.TXT);
         more.setPadding(dp(10), dp(10), dp(10), dp(10));
         more.setContentDescription("More");
         more.setOnClickListener(v -> openMore());
