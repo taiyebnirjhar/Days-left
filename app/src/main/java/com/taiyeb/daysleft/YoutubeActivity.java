@@ -151,7 +151,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         return "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style></head><body><div id='p'></div>"
                 + "<script src='https://www.youtube.com/iframe_api'></script><script>var pl;"
-                + "function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{videoId:'" + id + "',width:'100%',height:'100%'," + (nocookie ? "host:'https://www.youtube-nocookie.com'," : "") + "playerVars:{playsinline:1,rel:0,enablejsapi:1,origin:'" + BASE + "',start:" + start + "},"
+                + "function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{videoId:'" + id + "',width:'100%',height:'100%'," + (nocookie ? "host:'https://www.youtube-nocookie.com'," : "") + "playerVars:{playsinline:1,fs:0,rel:0,enablejsapi:1,origin:'" + BASE + "',start:" + start + "},"
                 + "events:{onStateChange:function(e){Android.state(e.data)},onError:function(e){Android.error(e.data)}}});}"
                 + "setInterval(function(){if(pl&&pl.getCurrentTime){Android.pos(pl.getCurrentTime(),pl.getDuration());}},250);</script></body></html>";
     }
@@ -407,6 +407,11 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         if (item.media.size() > 1) top.addView(MoreSheet.pill(this, "list_video", (mi + 1) + "/" + item.media.size(), this::filesSheet), lp(-2, dp(34), 0, 0, 4, 0));
+        ImageView fsb = Ic.view(this, "maximize", 20, MainActivity.TXT);
+        fsb.setPadding(dp(10), dp(10), dp(10), dp(10));
+        fsb.setContentDescription("Full screen");
+        fsb.setOnClickListener(v -> { forcedLand = true; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); });
+        top.addView(fsb, new LinearLayout.LayoutParams(dp(40), dp(44)));
         ImageView more = Ic.view(this, "ellipsis", 22, MainActivity.TXT);
         more.setPadding(dp(10), dp(10), dp(10), dp(10));
         more.setContentDescription("More");
@@ -485,7 +490,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             Media m = item.media.get(i);
             boolean now = idx == mi;
             String name = m.n.isEmpty() ? Learn.hostOf(m.u) : m.n;
-            r.add(new MoreSheet.Row(YoutubeCaptions.idOf(m.u) != null ? "monitor_play" : "link", name, now ? "Playing" : m.pos > 5 ? JournalUi.fmtMs(m.pos * 1000L) : "", now, () -> openMedia(idx)));
+            r.add(new MoreSheet.Row(!m.k.equals("l") || YoutubeCaptions.idOf(m.u) != null ? "monitor_play" : "link", name, now ? "Playing" : m.pos > 5 ? JournalUi.fmtMs(m.pos * 1000L) : "", now, () -> openMedia(idx)));
         }
         MoreSheet.show(this, dark, "In this item", r);
     }
@@ -495,6 +500,11 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         Media m = item.media.get(idx);
         if (YoutubeCaptions.idOf(m.u) != null) {
             startActivity(new Intent(this, YoutubeActivity.class).putExtra("id", item.id).putExtra("mi", idx));
+            finish();
+        } else if (!m.k.equals("l")) {   // a video or audio file of the item plays in our own player, not the phone's
+            Item f = Learn.item(this, item.id);
+            if (f != null) { f.mcur = idx; Learn.upsert(this, f); }
+            startActivity(new Intent(this, MediaActivity.class).putExtra("id", item.id));
             finish();
         } else {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(m.u))); } catch (Exception e) { Toast.makeText(this, "Can't open that link", Toast.LENGTH_SHORT).show(); }

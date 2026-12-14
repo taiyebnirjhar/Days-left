@@ -6,7 +6,7 @@ Plain Java, no androidx, all views built in code. Keep it that way. Package `com
 ## Build
 - `gradle assembleDebug --no-daemon -q` (AGP 8.10.1, compileSdk 36, minSdk 26, NDK 27.2.12479018, cmake 3.22.1, abi arm64-v8a only)
 - Set `ANDROID_HOME` first. APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.44 (157).
+- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.45 (158).
 - Dependency: `com.tom-roush:pdfbox-android:2.0.27.0`. whisper.cpp is vendored in `app/src/main/cpp/whisper` (CPU only), wrapped by `cpp/jni.cpp`.
 
 ## Features
@@ -215,6 +215,8 @@ Countdowns (status bar, notification, overlay) + Library: eye-friendly PDF reade
 - v4.43 ONE EXPERIENCE FOR A FILE VIDEO AND A YOUTUBE LINK (user: 'cant see transcript here [sideways, writing a note]; attached video or YT link should behave the same as far as possible, hide what cannot'). (1) Sideways the transcript stays visible while you write (only upright it steps aside for the keyboard). (2) YouTube now has what the file player has: touch lock (overlay + unlock padlock, also on Back), lock and 'picture only' buttons in the split bar, and in picture-only a column at the right edge (note, bookmark, lock, back to the split, '...') with a small note dialog (video pauses while you type). Same: files list, pin, speed, zoom, drag-resize, split width, notes/bookmarks, writing mode, Back stepping. Left out on YouTube because an embed cannot do it: background play, -10/+10 and seek bar of our own (YouTube's own controls), transcript on/off. NOT verified on the phone.
 
 - v4.44 NOTE BUTTONS SHARE THE WIDTH (user screenshot: Cancel / Save note small and right-aligned). In the note bar Cancel and Save note are two equal buttons across the full width (like the countdown and journal editors); the note field opens three lines tall. NOT verified on the phone.
+
+- v4.45 YOUTUBE FULL SCREEN + FILES OF A MIXED ITEM (user screenshots: YouTube's own full-screen button did nothing; tapping the attached .mp4 in 'In this item' opened the phone's 'Open with' chooser). (1) The embed's own full-screen button never works in a WebView: removed (`fs:0`), our own full-screen button sits visibly in the upright title row (turns the phone sideways into the split; Back returns). (2) In the YouTube screen's file list a video/audio FILE now opens our own player (`MediaActivity`, `mcur` set) instead of an ACTION_VIEW chooser; only real links go to the browser. NOT verified on the phone.
 
 ## Open problems (as of v3.17)
 1. NATIVE CRASH in `Whisper.nRun` (no_timestamps + single_segment, 12 s clip) ~1.7 s after model load on the device. Removing `audio_ctx` did not fix it. v3.17 routes `Whisper.transcribe` through `nRunSegs` instead (the path the sync used successfully). UNVERIFIED on device. Real fix needs a repro: build the JNI/whisper for x86_64 on the host, run both paths with the real model (ggml-base.en-q5_1.bin from huggingface) on a 12 s clip, use gdb/ASan.
