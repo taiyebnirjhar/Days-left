@@ -53,6 +53,12 @@ public class MediaActivity extends Activity {
     }
 
     @Override protected void onCreate(Bundle b) {
+        // the same look as the rest of the app, also when this screen is the first one opened (from the player notification)
+        int th = Store.num(this, "theme", 0);
+        boolean dk = th == 2 || (th == 0 && (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        Ds.apply(dk);
+        MainActivity.refreshTokens();
+        setTheme(dk ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(b);
         item = Learn.item(this, getIntent().getIntExtra("id", -1));
         if (item == null) { finish(); return; }
@@ -78,7 +84,8 @@ public class MediaActivity extends Activity {
         sv.addView(root, new ViewGroup.LayoutParams(-1, -2));
         setContentView(sv);
 
-        TextView back = text("‹  Back", 15, MainActivity.SUB, true);
+        TextView back = text("‹  Back", 16, MainActivity.SUB, true);
+        back.setPadding(0, dp(6), dp(24), dp(10));
         back.setOnClickListener(v -> finish());
         root.addView(back);
         root.addView(text(item.title, 22, MainActivity.TXT, true), lp(-1, -2, 0, 14, 0, 4));
@@ -108,6 +115,8 @@ public class MediaActivity extends Activity {
             root.addView(mid, lp(-1, -2, 0, 0, 0, 0));
             Player.open(this, item);
             bar = new SeekBar(this);
+            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Ds.ORANGE));
+            bar.setThumbTintList(android.content.res.ColorStateList.valueOf(Ds.ORANGE));
             bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override public void onProgressChanged(SeekBar s, int p, boolean user) { if (user) timeL.setText(fmt(p) + " / " + fmt(s.getMax())); }
                 @Override public void onStartTrackingTouch(SeekBar s) { dragging = true; }
