@@ -261,6 +261,11 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             tt.setEllipsize(android.text.TextUtils.TruncateAt.END);
             bar.addView(tt, new LinearLayout.LayoutParams(0, -2, 1f));
             if (item.media.size() > 1) bar.addView(MoreSheet.pill(this, "list_video", (mi + 1) + "/" + item.media.size(), this::filesSheet), lp(-2, dp(32), 0, 0, 4, 0));
+            ImageView rot = Ic.view(this, "rotate_cw", 20, MainActivity.TXT);
+            rot.setPadding(dp(9), dp(9), dp(9), dp(9));
+            rot.setContentDescription("Turn upright");
+            rot.setOnClickListener(v -> { forcedLand = false; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT); });
+            bar.addView(rot, new LinearLayout.LayoutParams(dp(40), dp(40)));
             ImageView mo = Ic.view(this, "ellipsis", 22, MainActivity.TXT);
             mo.setPadding(dp(9), dp(9), dp(9), dp(9));
             mo.setOnClickListener(v -> openMore());

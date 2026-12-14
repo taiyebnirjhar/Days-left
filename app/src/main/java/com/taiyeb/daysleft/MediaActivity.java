@@ -717,20 +717,32 @@ public class MediaActivity extends Activity {
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         title.setVisibility(full ? View.VISIBLE : View.INVISIBLE);
         chipDark = true;
-        if (full) {
+        // the few that matter stay on the picture: files, subtitles (picture only), lock, rotate, picture only / full screen, more
+        if (full && item.media.size() > 1) top.addView(MoreSheet.pill(this, "list_video", (item.mcur + 1) + "/" + item.media.size(), this::filesSheet), lp(-2, dp(36), 0, 0, 6, 0));
+        if (full && !split) {
             View cc = ibtn("captions", "Subtitles");
             paintCc(cc);
             cc.setOnClickListener(v -> { Store.setFlag(this, "mdSub", !Store.flag(this, "mdSub", true)); paintCc(cc); keepShown(); });
             top.addView(cc, lp(dp(40), dp(36), 0, 0, 6, 0));
-            if (item.media.size() > 1) top.addView(MoreSheet.pill(this, "list_video", (item.mcur + 1) + "/" + item.media.size(), this::filesSheet), lp(-2, dp(36), 0, 0, 6, 0));
-            View mo = ibtn("ellipsis", "More");
-            mo.setOnClickListener(v -> openMore());
-            top.addView(mo, lp(dp(40), dp(36), 0, 0, 6, 0));
+        }
+        View lockB = ibtn("lock", "Lock the screen");
+        lockB.setOnClickListener(v -> lockScreen());
+        top.addView(lockB, lp(dp(40), dp(36), 0, 0, 6, 0));
+        if (full) {
+            View rot = ibtn("rotate_cw", "Rotate");
+            rot.setOnClickListener(v -> toggleOrient());
+            rot.setOnLongClickListener(v -> { forcedLand = false; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED); Toast.makeText(this, "Turning follows the phone", Toast.LENGTH_SHORT).show(); return true; });
+            top.addView(rot, lp(dp(40), dp(36), 0, 0, 6, 0));
         }
         boolean fsOut = landscape() ? theater : fs;
         View fsb = ibtn(fsOut ? "minimize" : "maximize", landscape() ? (theater ? "Show the transcript" : "Picture only") : fs ? "Exit full screen" : "Full screen");
         fsb.setOnClickListener(v -> { if (landscape()) toggleTheater(); else if (fs) exitFs(); else enterFs(); });
-        top.addView(fsb, new LinearLayout.LayoutParams(dp(40), dp(36)));
+        top.addView(fsb, lp(dp(40), dp(36), 0, 0, full ? 6 : 0, 0));
+        if (full) {
+            View mo = ibtn("ellipsis", "More");
+            mo.setOnClickListener(v -> openMore());
+            top.addView(mo, new LinearLayout.LayoutParams(dp(40), dp(36)));
+        }
         ctl.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
         // centre: -10, play / pause, +10
