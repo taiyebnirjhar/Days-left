@@ -97,8 +97,10 @@ final class NoteBar extends LinearLayout {
             if (editId != 0) host.edit(editId, t); else host.save(t, stampMs >= 0 ? stampMs : (long) (host.pos() * 1000));
             close();
         });
-        actions.addView(cancel, lp(d, 0, 10));
-        actions.addView(save);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
+        cp.rightMargin = Math.round(10 * d);
+        actions.addView(cancel, cp);                                   // Cancel and Save share the full width, like the editors
+        actions.addView(save, new LinearLayout.LayoutParams(0, -2, 1f));
         actions.setVisibility(GONE);
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, -2);
         ap.topMargin = Math.round(8 * d);
@@ -171,7 +173,7 @@ final class NoteBar extends LinearLayout {
         stamp.setText((editId != 0 ? "Edit note" : "Note") + (stampMs >= 0 ? " · " + JournalUi.fmtMs(stampMs) : ""));
         stamp.setVisibility(VISIBLE);
         actions.setVisibility(VISIBLE);
-        in.setMinLines(2);
+        in.setMinLines(3);
         host.mode(true);
     }
 
