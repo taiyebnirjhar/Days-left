@@ -6,7 +6,7 @@ Plain Java, no androidx, all views built in code. Keep it that way. Package `com
 ## Build
 - `gradle assembleDebug --no-daemon -q` (AGP 8.10.1, compileSdk 36, minSdk 26, NDK 27.2.12479018, cmake 3.22.1, abi arm64-v8a only)
 - Set `ANDROID_HOME` first. APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.51 (164).
+- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.52 (165).
 - Dependency: `com.tom-roush:pdfbox-android:2.0.27.0`. whisper.cpp is vendored in `app/src/main/cpp/whisper` (CPU only), wrapped by `cpp/jni.cpp`.
 
 ## Features
@@ -229,6 +229,8 @@ Countdowns (status bar, notification, overlay) + Library: eye-friendly PDF reade
 - v4.50 UNDERLINE ONLY (user: 'no need to color the text, underline is enough'): the spoken transcript line is only underlined now (no orange, no bold). NOT verified on the phone.
 
 - v4.51 ORANGE UNDERLINE (user: 'underline can be colored, like on the books'): the spoken transcript line keeps its text colour and gets an orange underline DRAWN under it (`TranscriptView.Marked.onDraw`, a 2 dp rounded bar per line of the range, like the book marker), not an UnderlineSpan (a span cannot take its own colour on API 26+ without hidden APIs); moving it costs a repaint, no layout. Tests read `Marked.marked()`. NOT verified on the phone.
+
+- v4.52 INFINITE-SCROLL FEEL IN THE TRANSCRIPT (user: 'on top or bottom, if we need to load more, show text as loading, like infinite scroll in e-commerce'). The transcript card has a 'Loading earlier…' row above and a 'Loading more…' row below the text while lines exist beyond the shown window (hidden at the true ends); reaching the top/bottom (within 40 dp) loads the next stretch after a short beat, keeping the place. Indices/anchors now account for the row above the text. NOT verified on the phone.
 
 ## Open problems (as of v3.17)
 1. NATIVE CRASH in `Whisper.nRun` (no_timestamps + single_segment, 12 s clip) ~1.7 s after model load on the device. Removing `audio_ctx` did not fix it. v3.17 routes `Whisper.transcribe` through `nRunSegs` instead (the path the sync used successfully). UNVERIFIED on device. Real fix needs a repro: build the JNI/whisper for x86_64 on the host, run both paths with the real model (ggml-base.en-q5_1.bin from huggingface) on a 12 s clip, use gdb/ASan.

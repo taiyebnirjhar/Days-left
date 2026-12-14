@@ -32,6 +32,9 @@ final class TranscriptView extends LinearLayout {
     private final Host host;
     private final TextView stat;
     private final Marked text;
+    private final TextView headMore, footMore;   // 'Loading earlier…' / 'Loading more…' rows at the ends while more lines wait
+    private final LinearLayout col;
+    private boolean loadingMore;
     private final ScrollView scroll;
     private final EditText find;
     private Transcript tr = new Transcript();
@@ -87,7 +90,14 @@ final class TranscriptView extends LinearLayout {
         text.setPadding(dp(16), dp(14), dp(16), dp(14));
         text.setHint("The words appear here, with the one being said underlined.");
         text.setHintTextColor(MainActivity.SUB);
-        scroll.addView(text, new ViewGroup.LayoutParams(-1, -2));
+        col = new LinearLayout(c);
+        col.setOrientation(VERTICAL);
+        headMore = more("Loading earlier…");
+        footMore = more("Loading more…");
+        col.addView(headMore, new LayoutParams(-1, -2));
+        col.addView(text, new LayoutParams(-1, -2));
+        col.addView(footMore, new LayoutParams(-1, -2));
+        scroll.addView(col, new ViewGroup.LayoutParams(-1, -2));
         GestureDetector gd = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
             @Override public boolean onSingleTapUp(MotionEvent e) { int i = lineAt(e); if (i >= 0) playFrom(i); return true; }
@@ -100,12 +110,23 @@ final class TranscriptView extends LinearLayout {
             if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) v.getParent().requestDisallowInterceptTouchEvent(false);
             return gd.onTouchEvent(ev);
         });
-        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {   // the reader scrolled to the end of what is shown: bring the next stretch in
-            if (text.getLayout() == null || shownN == 0 || System.currentTimeMillis() - manual > 1500) return;
-            if (y < dp(60) && base > 0) render(base);
-            else if (y + scroll.getHeight() > text.getHeight() - dp(60) && base + shownN < tr.size()) render(base + shownN);
+        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {   // the reader reached the end of what is shown: the loading row is already there, bring the next stretch in
+            if (text.getLayout() == null || shownN == 0 || loadingMore || System.currentTimeMillis() - manual > 1500) return;
+            boolean top = y < dp(40) && base > 0, bottom = y + scroll.getHeight() > col.getHeight() - dp(40) && base + shownN < tr.size();
+            if (!top && !bottom) return;
+            loadingMore = true;
+            final int centre = top ? base : base + shownN;
+            postDelayed(() -> { loadingMore = false; render(centre); }, 260);   // a beat, so the row is seen like an infinite list
         });
         addView(scroll, new LayoutParams(-1, 0, 1f));   // takes all the room that is left
+    }
+
+    private TextView more(String s) {
+        TextView t = tv(s, 13, MainActivity.SUB, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(12), 0, dp(12));
+        t.setVisibility(GONE);
+        return t;
     }
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -178,12 +199,12 @@ final class TranscriptView extends LinearLayout {
         // anchor: the line at the top of the view and how far it is scrolled, so a new window does not make the text jump
         int anchor = -1, delta = 0;
         if (text.getLayout() != null && st.length > 0) {
-            int ln = text.getLayout().getLineForVertical(scroll.getScrollY());
+            int ln = text.getLayout().getLineForVertical(Math.max(0, scroll.getScrollY() - text.getTop()));
             int off = text.getLayout().getLineStart(ln);
             int a = 0;
             while (a + 1 < st.length && st[a + 1] <= off) a++;
             anchor = base + a;
-            delta = scroll.getScrollY() - text.getLayout().getLineTop(text.getLayout().getLineForOffset(st[a]));
+            delta = scroll.getScrollY() - text.getTop() - text.getLayout().getLineTop(text.getLayout().getLineForOffset(st[a]));
         }
         SpannableStringBuilder sb = new SpannableStringBuilder();
         int cnt = hi - lo;
@@ -196,11 +217,13 @@ final class TranscriptView extends LinearLayout {
             en[i - lo] = sb.length();
         }
         base = lo; shownN = cnt;
+        headMore.setVisibility(lo > 0 ? VISIBLE : GONE);
+        footMore.setVisibility(hi < n ? VISIBLE : GONE);
         text.setText(sb, TextView.BufferType.SPANNABLE);
         cur = -1; text.setMark(-1, -1);
         if (anchor >= lo && anchor < hi) {
             final int ai = anchor - lo, dl = delta;
-            text.post(() -> { if (text.getLayout() != null && ai < st.length) scroll.scrollTo(0, Math.max(0, text.getLayout().getLineTop(text.getLayout().getLineForOffset(st[ai])) + dl)); });
+            text.post(() -> { if (text.getLayout() != null && ai < st.length) scroll.scrollTo(0, Math.max(0, text.getTop() + text.getLayout().getLineTop(text.getLayout().getLineForOffset(st[ai])) + dl)); });
         }
     }
 
@@ -256,7 +279,7 @@ final class TranscriptView extends LinearLayout {
             mark(idx);
             if (idx >= 0 && !reader && text.getLayout() != null) {
                 int ln = text.getLayout().getLineForOffset(st[idx - base]);
-                int y = Math.max(0, text.getLayout().getLineTop(ln) - scroll.getHeight() / 3);
+                int y = Math.max(0, text.getTop() + text.getLayout().getLineTop(ln) - scroll.getHeight() / 3);
                 if (moved) scroll.scrollTo(0, y); else scroll.smoothScrollTo(0, y);
             }
         }
