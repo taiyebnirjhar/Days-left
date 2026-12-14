@@ -649,6 +649,16 @@ public class MainActivity extends Activity {
         if (screen == 3) learn.showPlan(learn.curPlan);
     }
 
+    @Override protected void onStop() {
+        super.onStop();
+        if (journal != null) journal.onStop();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (journal != null) journal.onStart();
+    }
+
     @Override protected void onPause() {
         super.onPause();
         h.removeCallbacks(refresher);
@@ -695,6 +705,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int rc, int res, Intent d) {
         super.onActivityResult(rc, res, d);
+        if (rc == 78) { journal.unlockResult(res == RESULT_OK); return; }
+        if (rc == 79) { if (res == RESULT_OK && d != null && d.getData() != null) journal.exportTo(d.getData()); return; }
         if (rc != 77 || res != RESULT_OK || d == null || d.getData() == null || pickCb == null) return;
         Uri u = d.getData();
         try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) {}
@@ -1383,6 +1395,10 @@ public class MainActivity extends Activity {
         c.addView(switchRow("Keep pinned", "Brings it back if you swipe it away", Store.flag(this, "pin", true), v -> { Store.setFlag(this, "pin", v); sync(); }), lp(-1, -2, 0, 0, 0, 10));
         c.addView(switchRow("Progress bar", "Show progress inside the notification", Store.flag(this, "progress", true), v -> { Store.setFlag(this, "progress", v); sync(); }), lp(-1, -2, 0, 0, 0, 10));
         c.addView(switchRow("Show on lock screen", "Off hides the details when the phone is locked", Store.flag(this, "lock", true), v -> { Store.setFlag(this, "lock", v); sync(); }), lp(-1, -2, 0, 0, 0, 10));
+
+        c.addView(label("Journal"));
+        c.addView(switchRow("Lock the journal", "Ask for your fingerprint, face or PIN to open it", journal.lockOn(), v -> { if (!journal.setLock(v)) showSettings(); }), lp(-1, -2, 0, 0, 0, 10));
+        c.addView(row("Export journal", "Save every entry as one Markdown file", null, v -> journal.export()), lp(-1, -2, 0, 0, 0, 10));
 
         c.addView(label("Learning"));
         c.addView(switchRow("Daily nudge", "One “Up next” reminder a day from your plans and inbox", Store.flag(this, "nudge", true), v -> { Store.setFlag(this, "nudge", v); NudgeReceiver.schedule(this); sync(); }), lp(-1, -2, 0, 0, 0, 10));

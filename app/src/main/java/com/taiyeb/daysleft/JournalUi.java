@@ -33,10 +33,97 @@ final class JournalUi {
 
     JournalUi(MainActivity a) { this.a = a; }
 
+    // ====================== lock ======================
+    boolean unlocked, authing;
+    long stoppedAt;
+    static final long GRACE_MS = 120_000L;   // leaving the app for less than this does not lock it again
+
+    boolean lockOn() { return Store.flag(a, "jLock", false); }
+
+    boolean locked() { return lockOn() && !unlocked; }
+
+    /** The phone has a PIN, pattern, password or fingerprint set. */
+    boolean canLock() {
+        android.app.KeyguardManager km = a.getSystemService(android.app.KeyguardManager.class);
+        return km != null && km.isDeviceSecure();
+    }
+
+    /** Settings switch. Turning it on needs a screen lock on the phone (the phone's own unlock does the asking). */
+    boolean setLock(boolean on) {
+        if (on && !canLock()) {
+            Toast.makeText(a, "Set a screen lock (PIN, pattern or fingerprint) in the phone's settings first", Toast.LENGTH_LONG).show();
+            return false;
+        }
+        Store.setFlag(a, "jLock", on);
+        unlocked = on;   // you are the one who just turned it on
+        return true;
+    }
+
+    void unlock() {
+        android.app.KeyguardManager km = a.getSystemService(android.app.KeyguardManager.class);
+        Intent i = km == null || !km.isDeviceSecure() ? null : km.createConfirmDeviceCredentialIntent("Journal", "Unlock your journal");
+        if (i == null) { Toast.makeText(a, "The phone has no screen lock any more. Turn the journal lock off in Settings.", Toast.LENGTH_LONG).show(); return; }
+        authing = true;
+        try { a.startActivityForResult(i, 78); } catch (Exception e) { authing = false; Toast.makeText(a, "Can't ask for the phone's unlock", Toast.LENGTH_SHORT).show(); }
+    }
+
+    void unlockResult(boolean ok) {
+        authing = false;
+        if (ok) unlocked = true;
+        if (a.screen == 0) a.renderList();
+    }
+
+    void onStop() { if (!authing) stoppedAt = System.currentTimeMillis(); }
+
+    /** Back in the app: after a long absence the lock is back, and an open entry is saved and closed. */
+    void onStart() {
+        if (authing || !lockOn()) return;
+        if (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > GRACE_MS) unlocked = false;
+        if (locked() && a.screen == 6) { saveNow(); editing = false; cur = null; Store.setNum(a, "tab", 4); a.showHome(); }
+        else if (locked() && a.screen == 0 && a.tab() == 4) a.renderList();
+    }
+
+    void lockScreen(LinearLayout box) {
+        LinearLayout e = a.col();
+        e.setGravity(Gravity.CENTER_HORIZONTAL);
+        e.addView(a.emptyMark());
+        TextView t = a.tv("Your journal is locked", 22, MainActivity.TXT, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, a.dp(18), 0, a.dp(6));
+        e.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        TextView s = a.tv("Use your phone's fingerprint, face or PIN to open it.", 15, MainActivity.SUB, false);
+        s.setGravity(Gravity.CENTER);
+        s.setPadding(a.dp(16), 0, a.dp(16), a.dp(18));
+        e.addView(s, new LinearLayout.LayoutParams(-1, -2));
+        TextView u = a.button("Unlock", Ds.ORANGE, Ds.INK);
+        u.setOnClickListener(v -> unlock());
+        e.addView(u, new LinearLayout.LayoutParams(-2, -2));
+        box.addView(e, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    // ====================== export ======================
+    /** Settings: pick where to save the Markdown file (the phone's own file picker, nothing is uploaded). */
+    void export() {
+        if (Journal.all(a).isEmpty()) { Toast.makeText(a, "Nothing to export yet", Toast.LENGTH_SHORT).show(); return; }
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Lockin-journal.md");
+        try { a.startActivityForResult(i, 79); } catch (Exception e) { Toast.makeText(a, "No file picker found", Toast.LENGTH_SHORT).show(); }
+    }
+
+    void exportTo(android.net.Uri u) {
+        String md = Journal.toMarkdown(Journal.all(a), id -> { Item it = Learn.item(a, id); return it == null ? null : it.title; });
+        try (java.io.OutputStream o = a.getContentResolver().openOutputStream(u)) {
+            o.write(md.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            Toast.makeText(a, "Journal saved (" + Journal.all(a).size() + " entries)", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(a, "Couldn't save the file", Toast.LENGTH_LONG).show();
+        }
+    }
+
     LocalDate today() { return LocalDate.now(); }
 
     // ====================== the tab ======================
     void tab(LinearLayout box) {
+        if (locked()) { lockScreen(box); return; }
         List<Entry> all = Journal.all(a);
         EditText search = new EditText(a);
         search.setHint("Search your journal");

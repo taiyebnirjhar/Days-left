@@ -243,4 +243,77 @@ public class JournalE2ETest {
         assertTrue(Ui.has(root(), "Journal, last 14 days"));
         assertTrue(Ui.texts(root()).toString().contains("day streak · 2 entries this week"));
     }
+
+    android.app.KeyguardManager keyguard(boolean secure) {
+        android.app.KeyguardManager km = a.getSystemService(android.app.KeyguardManager.class);
+        org.robolectric.Shadows.shadowOf(km).setIsDeviceSecure(secure);
+        return km;
+    }
+
+    @Test public void theLockNeedsAScreenLockOnThePhone() {
+        keyguard(false);
+        assertFalse(a.journal.setLock(true));
+        assertFalse(Store.flag(a, "jLock", false));
+        keyguard(true);
+        assertTrue(a.journal.setLock(true));
+        assertTrue(Store.flag(a, "jLock", false));
+    }
+
+    @Test public void aLockedJournalHidesTheEntriesUntilThePhoneUnlocks() {
+        Entry e = new Entry(); e.title = "Secret plan"; e.body = "x"; Journal.put(a, e);
+        keyguard(true);
+        a.journal.setLock(true);
+        Store.setNum(a, "tab", 4); a.renderList();
+        assertTrue("you just turned it on, so it is open", Ui.has(root(), "Secret plan"));
+        // away for a short while: still open
+        a.journal.stoppedAt = System.currentTimeMillis() - 30_000; a.journal.onStart();
+        assertTrue(Ui.has(root(), "Secret plan"));
+        // away for a long while: locked
+        a.journal.stoppedAt = System.currentTimeMillis() - 10 * 60_000; a.journal.onStart();
+        assertTrue(Ui.has(root(), "Your journal is locked"));
+        assertFalse(Ui.has(root(), "Secret plan"));
+        Ui.tap(root(), "Unlock");
+        assertNotNull(org.robolectric.Shadows.shadowOf(a).getNextStartedActivityForResult());
+        a.journal.unlockResult(false);
+        assertTrue(Ui.has(root(), "Your journal is locked"));
+        a.journal.unlockResult(true);
+        assertTrue(Ui.has(root(), "Secret plan"));
+    }
+
+    @Test public void anOpenEntryIsSavedAndClosedWhenTheLockComesBack() {
+        keyguard(true);
+        a.journal.setLock(true);
+        write("Half written", "still typing");
+        a.journal.stoppedAt = System.currentTimeMillis() - 10 * 60_000;
+        a.journal.onStart();
+        assertEquals(0, a.screen);
+        assertTrue(Ui.has(root(), "Your journal is locked"));
+        assertEquals("still typing", Journal.all(a).get(0).body);
+    }
+
+    @Test public void theLeavingToTheLockScreenOfThePhoneDoesNotRelockWhileAsking() {
+        keyguard(true);
+        a.journal.setLock(true);
+        a.journal.unlocked = false;
+        a.journal.authing = true;      // the phone's unlock screen is on top
+        a.journal.onStop();
+        assertEquals(0, a.journal.stoppedAt);
+        a.journal.onStart();
+        a.journal.authing = false;
+    }
+
+    @Test public void theJournalCanBeExportedAsMarkdown() throws Exception {
+        Entry e = new Entry(); e.title = "Export me"; e.body = "☐ a\n☑ b"; e.labels.add("Life"); Journal.put(a, e);
+        java.io.File f = java.io.File.createTempFile("journal", ".md");
+        a.journal.exportTo(android.net.Uri.fromFile(f));
+        String md = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
+        assertTrue(md, md.startsWith("# Journal") && md.contains("# Export me") && md.contains("- [ ] a") && md.contains("- [x] b") && md.contains("#Life"));
+        f.delete();
+    }
+
+    @Test public void settingsHasTheJournalLockAndExport() {
+        a.showSettings();
+        assertTrue(Ui.has(root(), "Lock the journal"));
+        assertTrue(Ui.has(root(), "Export journal"));
+    }
 }
