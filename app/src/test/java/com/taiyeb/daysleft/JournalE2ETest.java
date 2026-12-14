@@ -315,4 +315,19 @@ public class JournalE2ETest {
         assertTrue(Ui.has(root(), "Lock the journal"));
         assertTrue(Ui.has(root(), "Export journal"));
     }
+
+    @Test public void anEmptyJournalOffersPresetsAndNothingElse() {
+        Store.setNum(a, "tab", 4); a.renderList();
+        assertTrue(Ui.has(root(), "Free write") && Ui.has(root(), "Gratitude") && Ui.has(root(), "Checklist"));
+        assertFalse(Ui.texts(root()).toString().contains("Search your journal"));
+        Ui.tap(Ui.text(root(), "Gratitude"));
+        assertTrue(Ui.texts(root()).toString().contains("Three things I") || a.screen == 6);
+    }
+
+    @Test public void picturesStayWithTheEntry() {
+        Entry e = new Entry(); e.title = "Trip"; e.images.add("img_1.jpg"); e.images.add("img_2.jpg");
+        Journal.put(a, e);
+        Entry back = Journal.all(a).get(0);
+        assertEquals(java.util.Arrays.asList("img_1.jpg", "img_2.jpg"), back.images);
+    }
 }

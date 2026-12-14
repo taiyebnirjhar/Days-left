@@ -3,6 +3,7 @@ package com.taiyeb.daysleft;
 import android.app.Dialog;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.text.*;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
@@ -29,6 +30,7 @@ final class JournalUi {
     LinearLayout labelBox, quoteBox;
     TextView countF;
     TextView pinBtn;
+    LinearLayout imgBox;
     final Runnable saver = this::saveNow;
 
     JournalUi(MainActivity a) { this.a = a; }
@@ -85,6 +87,7 @@ final class JournalUi {
 
     void lockScreen(LinearLayout box) {
         LinearLayout e = a.col();
+        e.setTag("empty");
         e.setGravity(Gravity.CENTER_HORIZONTAL);
         e.addView(a.emptyMark());
         TextView t = a.tv("Your journal is locked", 22, MainActivity.TXT, true);
@@ -270,6 +273,7 @@ final class JournalUi {
 
     void empty(LinearLayout out) {
         LinearLayout e = a.col();
+        e.setTag("empty");
         e.setGravity(Gravity.CENTER_HORIZONTAL);
         e.addView(a.emptyMark());
         TextView t = a.tv("Your journal starts here", 22, MainActivity.TXT, true);
@@ -278,11 +282,12 @@ final class JournalUi {
         e.addView(t, new LinearLayout.LayoutParams(-1, -2));
         TextView s = a.tv("Write what you learned, what you did, what you want to remember. Add labels, pin, search, and save quotes from your books.", 15, MainActivity.SUB, false);
         s.setGravity(Gravity.CENTER);
-        s.setPadding(a.dp(16), 0, a.dp(16), a.dp(18));
+        s.setPadding(a.dp(16), 0, a.dp(16), 0);
         e.addView(s, new LinearLayout.LayoutParams(-1, -2));
-        TextView w = a.button("Write your first entry", Ds.ORANGE, Ds.INK);
-        w.setOnClickListener(v -> newEntry("", null));
-        e.addView(w, new LinearLayout.LayoutParams(-2, -2));
+        e.addView(a.learn.actionRow("✍️", "Free write", "A blank page", () -> newEntry("", null), true), a.lp(-1, -2, 0, 14, 0, 10));
+        e.addView(a.learn.actionRow("💡", "Today's prompt", Journal.prompt(today()), () -> newEntry(Journal.prompt(today()) + "\n\n", null), true), a.lp(-1, -2, 0, 0, 0, 10));
+        e.addView(a.learn.actionRow("🙏", "Gratitude", "Three things you're thankful for", () -> newEntry("Three things I'm grateful for today:\n1. ", null), true), a.lp(-1, -2, 0, 0, 0, 10));
+        e.addView(a.learn.actionRow("☑️", "Checklist", "A to-do list for the day", () -> newEntry("☐ ", null), true), a.lp(-1, -2, 0, 0, 0, 10));
         out.addView(e, new LinearLayout.LayoutParams(-1, -2));
     }
 
@@ -314,6 +319,24 @@ final class JournalUi {
             b.setEllipsize(TextUtils.TruncateAt.END);
             b.setPadding(0, a.dp(6), 0, 0);
             c.addView(b);
+        }
+        if (!e.images.isEmpty()) {
+            LinearLayout tr = a.hrow();
+            for (int i = 0; i < Math.min(3, e.images.size()); i++) {
+                android.widget.ImageView iv = new android.widget.ImageView(a);
+                iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                iv.setBackground(a.rr(MainActivity.CARD2, 12));
+                iv.setClipToOutline(true);
+                iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), a.dp(12)); }
+                });
+                android.graphics.Bitmap bm = JournalImages.thumb(a, e.images.get(i), 240);
+                if (bm != null) iv.setImageBitmap(bm);
+                tr.addView(iv, a.lp(a.dp(64), a.dp(64), 0, 0, 6, 0));
+            }
+            if (e.images.size() > 3) tr.addView(a.tv("+" + (e.images.size() - 3), 13, MainActivity.SUB, true));
+            tr.setPadding(0, a.dp(8), 0, 0);
+            c.addView(tr);
         }
         LinearLayout meta = a.hrow();
         int tot = Journal.checkTotal(e.body);
@@ -437,6 +460,7 @@ final class JournalUi {
         back.setOnClickListener(v -> close());
         bar.addView(back, new LinearLayout.LayoutParams(a.dp(44), a.dp(44)));
         bar.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1f));   // a spacer: a wrap-content View would take the whole screen height
+        bar.addView(roundBtn("🖼", "Add picture", this::pickImage), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
         bar.addView(roundBtn("☐", "Checklist", this::addCheckbox), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
         bar.addView(roundBtn("#", "Add label", this::labelSheet), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
         bar.addView(roundBtn("🎯", "Link countdown", this::pickCountdown), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
@@ -482,6 +506,10 @@ final class JournalUi {
         bodyF.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         c.addView(bodyF, new LinearLayout.LayoutParams(-1, -2));
         bodyF.setSelection(bodyF.getText().length());
+
+        imgBox = a.col();
+        c.addView(imgBox, a.lp(-1, -2, 0, 10, 0, 0));
+        paintImages();
 
         labelBox = a.col();
         c.addView(labelBox, a.lp(-1, -2, 0, 14, 0, 0));
@@ -637,6 +665,68 @@ final class JournalUi {
         labelBox.addView(hs, new LinearLayout.LayoutParams(-1, -2));
     }
 
+    void pickImage() {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+        try { a.startActivityForResult(i, 80); } catch (Exception ex) { Toast.makeText(a, "No picture picker found", Toast.LENGTH_SHORT).show(); }
+    }
+
+    void imagePicked(Uri u) {
+        if (cur == null) return;
+        String f = JournalImages.save(a, u);
+        if (f == null) { Toast.makeText(a, "Couldn't open that picture", Toast.LENGTH_SHORT).show(); return; }
+        cur.images.add(f);
+        paintImages();
+        changed();
+    }
+
+    /** The entry's pictures as a row of thumbnails; tap one to see it large (and remove it). */
+    void paintImages() {
+        if (imgBox == null) return;
+        imgBox.removeAllViews();
+        if (cur.images.isEmpty()) return;
+        HorizontalScrollView hs = new HorizontalScrollView(a);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(a);
+        hs.addView(row);
+        for (String name : new ArrayList<>(cur.images)) {
+            android.widget.ImageView iv = new android.widget.ImageView(a);
+            iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            iv.setBackground(a.rr(MainActivity.CARD, 16));
+            iv.setClipToOutline(true);
+            iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), a.dp(16)); }
+            });
+            iv.setContentDescription("Picture");
+            android.graphics.Bitmap b = JournalImages.thumb(a, name, 400);
+            if (b != null) iv.setImageBitmap(b);
+            iv.setOnClickListener(v -> viewImage(name));
+            row.addView(iv, a.lp(a.dp(120), a.dp(120), 0, 0, 8, 0));
+        }
+        imgBox.addView(hs, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    void viewImage(String name) {
+        Dialog[] d = new Dialog[1];
+        LinearLayout b = a.col();
+        android.widget.ImageView iv = new android.widget.ImageView(a);
+        iv.setAdjustViewBounds(true);
+        iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        android.graphics.Bitmap bm = JournalImages.thumb(a, name, 1400);
+        if (bm != null) iv.setImageBitmap(bm);
+        b.addView(iv, new LinearLayout.LayoutParams(-1, a.dp(380)));
+        TextView rm = a.button("Remove picture", a.alpha(Ds.DANGER, 0x22), Ds.DANGER);
+        rm.setOnClickListener(v -> {
+            cur.images.remove(name);
+            JournalImages.delete(a, name);
+            paintImages();
+            changed();
+            d[0].dismiss();
+        });
+        b.addView(rm, a.lp(-1, -2, 0, 14, 0, 0));
+        d[0] = a.sheet("Picture", b);
+        d[0].show();
+    }
+
     /** A small sheet: type a label, or tap one you used before. */
     void labelSheet() {
         Dialog[] d = new Dialog[1];
@@ -695,6 +785,7 @@ final class JournalUi {
     void delete() {
         a.confirm("Delete this entry?", "It will be gone for good.", "Delete", () -> {
             a.h.removeCallbacks(saver);
+            for (String im : cur.images) JournalImages.delete(a, im);
             if (cur.id != 0) Journal.delete(a, cur.id);
             editing = false;
             cur = null;
@@ -715,7 +806,7 @@ final class JournalUi {
         return cur;
     }
 
-    boolean blank(Entry e) { return e.title.isEmpty() && e.body.trim().isEmpty() && e.quote.isEmpty(); }
+    boolean blank(Entry e) { return e.title.isEmpty() && e.body.trim().isEmpty() && e.quote.isEmpty() && e.images.isEmpty(); }
 
     void saveNow() {
         a.h.removeCallbacks(saver);

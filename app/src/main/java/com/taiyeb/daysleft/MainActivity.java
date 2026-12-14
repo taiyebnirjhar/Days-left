@@ -706,6 +706,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int rc, int res, Intent d) {
         super.onActivityResult(rc, res, d);
         if (rc == 78) { journal.unlockResult(res == RESULT_OK); return; }
+        if (rc == 80) { if (res == RESULT_OK && d != null && d.getData() != null) journal.imagePicked(d.getData()); return; }
         if (rc == 79) { if (res == RESULT_OK && d != null && d.getData() != null) journal.exportTo(d.getData()); return; }
         if (rc != 77 || res != RESULT_OK || d == null || d.getData() == null || pickCb == null) return;
         Uri u = d.getData();
@@ -884,7 +885,15 @@ public class MainActivity extends Activity {
         if (navHolder != null) { navHolder.removeAllViews(); navHolder.addView(buildNav()); }
     }
 
+    /** A lone empty-state block is centred in the screen; lists start at the top. */
     void renderList() {
+        renderList0();
+        boolean lone = listBox.getChildCount() == 1 && "empty".equals(listBox.getChildAt(0).getTag());
+        listBox.setGravity(Gravity.TOP);
+        if (lone) listBox.getChildAt(0).setPadding(0, dp(28), 0, 0);
+    }
+
+    void renderList0() {
         listBox.removeAllViews();
         refreshChrome();
         List<Cd> l = Store.load(this);
@@ -896,6 +905,7 @@ public class MainActivity extends Activity {
         if (tb == 4) { journal.tab(listBox); return; }
         if (l.isEmpty()) {
             LinearLayout e = col();
+            e.setTag("empty");
             e.setGravity(Gravity.CENTER_HORIZONTAL);
             e.addView(emptyMark());
             TextView t = tv("Nothing counting down yet", 22, TXT, true);

@@ -12,11 +12,12 @@ final class Entry {
     String title = "", body = "", quote = "";
     List<String> labels = new ArrayList<>();
     boolean pinned;
+    List<String> images = new ArrayList<>();   // file names in filesDir/journal (see JournalImages)
 
     JSONObject toJson() throws JSONException {
         return new JSONObject().put("id", id).put("created", created).put("updated", updated).put("title", title).put("body", body)
                 .put("quote", quote).put("labels", new JSONArray(labels)).put("pinned", pinned).put("book", book).put("page", page)
-                .put("audioMs", audioMs).put("cd", cd);
+                .put("audioMs", audioMs).put("cd", cd).put("images", new JSONArray(images));
     }
 
     static Entry from(JSONObject o) {
@@ -27,6 +28,8 @@ final class Entry {
         e.audioMs = o.optLong("audioMs", -1); e.cd = o.optInt("cd");
         JSONArray a = o.optJSONArray("labels");
         if (a != null) for (int i = 0; i < a.length(); i++) { String s = a.optString(i); if (!s.isEmpty()) e.labels.add(s); }
+        JSONArray im = o.optJSONArray("images");
+        if (im != null) for (int i = 0; i < im.length(); i++) { String s = im.optString(i); if (!s.isEmpty()) e.images.add(s); }
         return e;
     }
 

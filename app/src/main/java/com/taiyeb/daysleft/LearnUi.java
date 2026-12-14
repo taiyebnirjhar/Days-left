@@ -329,8 +329,9 @@ final class LearnUi {
         for (Item i : inbox(all)) if (!Learn.isBook(i)) saved.add(i);
         if (ps.isEmpty() && saved.isEmpty()) {
             LinearLayout e = a.col();
+            e.setTag("empty");
             e.setGravity(Gravity.CENTER_HORIZONTAL);
-            e.addView(a.emptyMark(), a.lp(a.dp(84), a.dp(84), 0, 24, 0, 0));
+            e.addView(a.emptyMark());
             TextView t = a.tv("No learning plans yet", 22, MainActivity.TXT, true);
             t.setGravity(Gravity.CENTER);
             t.setPadding(0, a.dp(18), 0, a.dp(6));
@@ -340,6 +341,7 @@ final class LearnUi {
             s.setPadding(a.dp(16), 0, a.dp(16), 0);
             e.addView(s, new LinearLayout.LayoutParams(-1, -2));
             e.addView(actionRow("📚", "Learning plan", "Many items with one deadline", () -> showPlanEditor(newPlan(), true), true), a.lp(-1, -2, 0, 26, 0, 10));
+            e.addView(actionRow("📥", "Save for later", "A link or title to get to soon", this::saveOne, true), a.lp(-1, -2, 0, 0, 0, 10));
             box.addView(e, new LinearLayout.LayoutParams(-1, -2));
             return;
         }
@@ -459,6 +461,7 @@ final class LearnUi {
 
     void emptyLibrary(LinearLayout box) {
         LinearLayout e = a.col();
+        e.setTag("empty");
         e.setGravity(Gravity.CENTER_HORIZONTAL);
         e.addView(a.emptyMark());
         TextView t = a.tv("Your library is empty", 22, MainActivity.TXT, true);
@@ -470,6 +473,8 @@ final class LearnUi {
         s.setPadding(a.dp(16), 0, a.dp(16), 0);
         e.addView(s, new LinearLayout.LayoutParams(-1, -2));
         e.addView(actionRow("📖", "Read a book", "Open a PDF or EPUB, add its audiobook link", this::newBook, true), a.lp(-1, -2, 0, 26, 0, 10));
+        e.addView(actionRow("🎧", "Book with its audiobook", "Sync the audio to the pages", this::newBook, true), a.lp(-1, -2, 0, 0, 0, 10));
+        e.addView(actionRow("🔊", "Read it aloud for me", "No audiobook? The app reads it to you", this::newBook, true), a.lp(-1, -2, 0, 0, 0, 10));
         box.addView(e, new LinearLayout.LayoutParams(-1, -2));
     }
 
