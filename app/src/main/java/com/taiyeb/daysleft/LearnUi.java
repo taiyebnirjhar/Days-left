@@ -208,7 +208,8 @@ final class LearnUi {
     String lq = "", lf = "All";   // library search text and filter (kept while the app runs)
 
     void library(LinearLayout box) {
-        List<Item> all = Learn.items(a);
+        List<Item> all = new ArrayList<>();
+        for (Item i : Learn.items(a)) if (Learn.isBook(i)) all.add(i);
         if (all.isEmpty()) { emptyLibrary(box); return; }
 
         EditText search = new EditText(a);
@@ -247,7 +248,8 @@ final class LearnUi {
         };
         fill[0] = () -> {
             results.removeAllViews();
-            List<Item> now = Learn.items(a);
+            List<Item> now = new ArrayList<>();
+            for (Item i : Learn.items(a)) if (Learn.isBook(i)) now.add(i);
             if (lq.trim().isEmpty() && lf.equals("All")) libraryBody(results, now);
             else searchResults(results, now);
         };
@@ -281,21 +283,25 @@ final class LearnUi {
         View rc = readingCard();
         if (rc != null) box.addView(rc, a.lp(-1, -2, 0, 0, 0, 6));
 
-        // saved for later: the items themselves, not a summary
-        List<Item> saved = inbox(all);
+        listItems(box, all, "Books", false, "");
+    }
+
+    /** A titled list of items (open ones first, finished behind a toggle). */
+    void listItems(LinearLayout box, List<Item> saved, String title, boolean paste, String none) {
         LinearLayout hdr = a.hrow();
-        TextView lbl = a.label("Saved for later");
-        hdr.addView(lbl, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView paste = a.tv("Paste a list", 13, Ds.ORANGE, true);
-        paste.setPadding(a.dp(10), a.dp(18), a.dp(4), a.dp(4));
-        paste.setOnClickListener(v -> pasteSheet(0, a::renderList));
-        hdr.addView(paste);
+        hdr.addView(a.label(title), new LinearLayout.LayoutParams(0, -2, 1f));
+        if (paste) {
+            TextView pt = a.tv("Paste a list", 13, Ds.ORANGE, true);
+            pt.setPadding(a.dp(10), a.dp(18), a.dp(4), a.dp(4));
+            pt.setOnClickListener(v -> pasteSheet(0, a::renderList));
+            hdr.addView(pt);
+        }
         box.addView(hdr);
 
         int open = 0, done = 0;
         for (Item i : saved) { if (i.done) done++; else open++; }
         if (saved.isEmpty()) {
-            TextView t = a.tv("Nothing here yet. Tap Add, or share a link from YouTube, Spotify or your browser.", 14, MainActivity.SUB, false);
+            TextView t = a.tv(none, 14, MainActivity.SUB, false);
             t.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
             box.addView(t);
             return;
@@ -319,7 +325,9 @@ final class LearnUi {
     void plans(LinearLayout box) {
         List<Plan> ps = Learn.plans(a);
         List<Item> all = Learn.items(a);
-        if (ps.isEmpty()) {
+        List<Item> saved = new ArrayList<>();
+        for (Item i : inbox(all)) if (!Learn.isBook(i)) saved.add(i);
+        if (ps.isEmpty() && saved.isEmpty()) {
             LinearLayout e = a.col();
             e.setGravity(Gravity.CENTER_HORIZONTAL);
             e.addView(a.emptyMark(), a.lp(a.dp(84), a.dp(84), 0, 24, 0, 0));
@@ -337,6 +345,7 @@ final class LearnUi {
         }
         ps.sort((x, y) -> Long.compare(x.deadline, y.deadline));
         for (Plan p : ps) box.addView(planCard(p, Learn.inPlan(all, p.id)), a.lp(-1, -2, 0, 0, 0, 14));
+        if (!saved.isEmpty()) listItems(box, saved, "Saved for later", true, "");
     }
 
     View statCard(String big, String label, int numColor) {
@@ -456,13 +465,11 @@ final class LearnUi {
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, a.dp(18), 0, a.dp(6));
         e.addView(t, new LinearLayout.LayoutParams(-1, -2));
-        TextView s = a.tv("Keep the books, podcasts and videos you mean to get to, then actually finish them.", 15, MainActivity.SUB, false);
+        TextView s = a.tv("Open a PDF or EPUB, add its audiobook or let the app read it aloud.", 15, MainActivity.SUB, false);
         s.setGravity(Gravity.CENTER);
         s.setPadding(a.dp(16), 0, a.dp(16), 0);
         e.addView(s, new LinearLayout.LayoutParams(-1, -2));
         e.addView(actionRow("📖", "Read a book", "Open a PDF or EPUB, add its audiobook link", this::newBook, true), a.lp(-1, -2, 0, 26, 0, 10));
-        e.addView(actionRow("📚", "Learning plan", "Many items with one deadline", () -> showPlanEditor(newPlan(), true), true), a.lp(-1, -2, 0, 0, 0, 10));
-        e.addView(actionRow("📥", "Save for later", "A link or title to get to soon", this::saveOne, true), a.lp(-1, -2, 0, 0, 0, 10));
         box.addView(e, new LinearLayout.LayoutParams(-1, -2));
     }
 

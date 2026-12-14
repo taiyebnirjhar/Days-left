@@ -121,7 +121,7 @@ public class JournalCheck {
         ok(Learn.search(its, pls, "", "Reading").size() == 2, "reading = books not finished");
         ok(Learn.search(its, pls, "", "Finished").size() == 1 && Learn.search(its, pls, "", "Finished").get(0).id == 2, "finished");
         ok(Learn.search(its, pls, "", "With audio").size() == 2, "audio file or read aloud");
-        ok(Learn.search(its, pls, "", "Saved").size() == 1 && Learn.search(its, pls, "", "Saved").get(0).id == 3, "saved = not a book, not done");
+        
         ok(Learn.search(its, pls, "", "All").get(3).id == 2, "unfinished first, finished last");
         ok(Learn.search(its, pls, "zzz", "All").isEmpty() && Learn.search(its, pls, "deep", "Finished").isEmpty(), "no match");
 

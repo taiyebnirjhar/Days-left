@@ -49,7 +49,7 @@ public class LibrarySearchE2ETest {
     }
 
     @Test public void typingFiltersAcrossPlansAndTheInbox() {
-        assertTrue(Ui.has(root(), "SAVED FOR LATER"));
+        assertTrue(Ui.has(root(), "BOOKS"));
         search().setText("work");
         assertTrue(Ui.has(root(), "Deep Work"));
         assertFalse(Ui.has(root(), "Essentialism"));
@@ -59,18 +59,16 @@ public class LibrarySearchE2ETest {
         search().setText("zzz");
         assertTrue(Ui.texts(root()).toString().contains("Nothing matches"));
         search().setText("");
-        assertTrue("the normal library is back", Ui.has(root(), "SAVED FOR LATER"));
+        assertTrue("the normal library is back", Ui.has(root(), "BOOKS"));
     }
 
     @Test public void filterChipsNarrowTheList() {
         Ui.tap(Ui.text(root(), "Finished"));
         assertTrue(Ui.has(root(), "Atomic Habits"));
         assertFalse(Ui.has(root(), "Deep Work"));
-        Ui.tap(Ui.text(root(), "Saved"));
-        assertTrue(Ui.has(root(), "A podcast about sleep"));
-        assertFalse(Ui.has(root(), "Deep Work"));
+        assertFalse("saved links live in Learn, not here", Ui.has(root(), "A podcast about sleep"));
         Ui.tap(Ui.text(root(), "All"));
-        assertTrue(Ui.has(root(), "SAVED FOR LATER"));
+        assertTrue(Ui.has(root(), "BOOKS"));
     }
 
     @Test public void aFilterAndTextWorkTogether() {

@@ -1278,7 +1278,8 @@ public class MainActivity extends Activity {
                 sync();
                 showHome();
             }));
-            bottom.addView(del, lp(-2, -2, 0, 0, 10, 0));
+            bottom.addView(del, new LinearLayout.LayoutParams(0, -2, 1f));
+            bottom.addView(new View(this), new LinearLayout.LayoutParams(dp(10), 1));
         }
         TextView save = button(isNew ? "Create countdown" : "Save changes", Ds.ORANGE, DARK);
         save.setOnClickListener(v -> {

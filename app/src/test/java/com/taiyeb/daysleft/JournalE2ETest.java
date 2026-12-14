@@ -89,7 +89,7 @@ public class JournalE2ETest {
         a.journal.close();
         Entry e = Journal.all(a).get(0);
         a.journal.open(e);
-        edit("Write here…").setText("first, then more");
+        edit("Note").setText("first, then more");
         a.onBackPressed();   // back = save and close
         assertEquals(1, Journal.all(a).size());
         assertEquals("first, then more", Journal.all(a).get(0).body);
@@ -135,7 +135,7 @@ public class JournalE2ETest {
         Entry older = null;
         for (Entry e : Journal.all(a)) if (e.title.equals("Older")) older = e;
         a.journal.open(older);
-        Ui.tap(Ui.text(root(), "Pin"));
+        Ui.tap(Ui.byDesc(root(), "Pin"));
         a.journal.close();
         java.util.List<Entry> s = Journal.query(Journal.all(a), "", null, false);
         assertEquals("Older", s.get(0).title);
@@ -146,7 +146,7 @@ public class JournalE2ETest {
 
     @Test public void aChecklistContinuesAndTheBoxToggles() {
         a.journal.newEntry("☐ milk", null);
-        EditText b = edit("Write here…");
+        EditText b = edit("Note");
         b.setSelection(b.getText().length());
         b.getText().insert(b.getText().length(), "\n");
         assertEquals("☐ milk\n☐ ", b.getText().toString());
@@ -157,9 +157,9 @@ public class JournalE2ETest {
         // the Checklist tool adds and removes a box on the current line
         b.setText("eggs");
         b.setSelection(4);
-        Ui.tap(Ui.text(root(), "☐ Checklist"));
+        Ui.tap(Ui.byDesc(root(), "Checklist"));
         assertEquals("☐ eggs", b.getText().toString());
-        Ui.tap(Ui.text(root(), "☐ Checklist"));
+        Ui.tap(Ui.byDesc(root(), "Checklist"));
         assertEquals("eggs", b.getText().toString());
         a.journal.close();
     }
@@ -189,7 +189,7 @@ public class JournalE2ETest {
 
     @Test public void deleteAsksAndThenRemovesTheEntry() {
         write("Gone soon", "x");
-        Ui.tap(Ui.text(root(), "🗑 Delete"));
+        Ui.tap(Ui.text(root(), "Delete"));
         Ui.tap(Ui.dialogRoot(), "Delete");
         assertEquals(0, Journal.all(a).size());
         assertEquals(0, a.screen);
@@ -200,7 +200,7 @@ public class JournalE2ETest {
         Cd c = new Cd(); c.id = 5; c.label = "Exam"; c.emoji = "📝"; c.target = today + 30; c.start = today;
         Store.save(a, java.util.Collections.singletonList(c));
         write("Study", "chapter 3");
-        Ui.tap(Ui.text(root(), "🎯 Countdown"));
+        Ui.tap(Ui.byDesc(root(), "Link countdown"));
         Ui.tap(Ui.dialogRoot(), "Exam");
         a.journal.close();
         assertEquals(5, Journal.all(a).get(0).cd);

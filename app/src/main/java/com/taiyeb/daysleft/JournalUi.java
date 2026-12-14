@@ -125,6 +125,7 @@ final class JournalUi {
     void tab(LinearLayout box) {
         if (locked()) { lockScreen(box); return; }
         List<Entry> all = Journal.all(a);
+        if (all.isEmpty()) { empty(box); return; }
         LinearLayout srow = a.hrow();
         EditText search = new EditText(a);
         search.setHint("Search your journal");
@@ -435,14 +436,12 @@ final class JournalUi {
         back.setContentDescription("Back");
         back.setOnClickListener(v -> close());
         bar.addView(back, new LinearLayout.LayoutParams(a.dp(44), a.dp(44)));
-        TextView when = a.tv(e.id == 0 ? "New entry" : Journal.stamp(e.created, today()), 16, MainActivity.TXT, true);
-        bar.addView(when, a.lp(-2, -2, 4, 0, 0, 0));
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, 1, 1f);
-        bar.addView(new View(a), sp);   // a spacer: a wrap-content View would take the whole screen height
-        pinBtn = a.tv("", 13, Ds.ORANGE, true);
-        pinBtn.setPadding(a.dp(14), a.dp(9), a.dp(14), a.dp(9));
-        pinBtn.setOnClickListener(v -> { cur.pinned = !cur.pinned; paintPin(); changed(); });
-        bar.addView(pinBtn);
+        bar.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1f));   // a spacer: a wrap-content View would take the whole screen height
+        bar.addView(roundBtn("☐", "Checklist", this::addCheckbox), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
+        bar.addView(roundBtn("#", "Add label", this::labelSheet), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
+        bar.addView(roundBtn("🎯", "Link countdown", this::pickCountdown), a.lp(a.dp(42), a.dp(42), 0, 0, 8, 0));
+        pinBtn = roundBtn("📌", "Pin", () -> { cur.pinned = !cur.pinned; paintPin(); changed(); });
+        bar.addView(pinBtn, new LinearLayout.LayoutParams(a.dp(42), a.dp(42)));
         page.addView(bar);
 
         ScrollView sv = new ScrollView(a);
@@ -469,7 +468,7 @@ final class JournalUi {
         paintQuote();
 
         bodyF = new EditText(a);
-        bodyF.setHint("Write here…");
+        bodyF.setHint("Note");
         bodyF.setText(e.body);
         bodyF.setTextSize(16);
         bodyF.setLineSpacing(a.dp(3), 1f);
@@ -495,21 +494,20 @@ final class JournalUi {
 
         sv.addView(c, new ViewGroup.LayoutParams(-1, -2));
         page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
-        // tools: a fixed bar at the bottom, so Checklist is always under the thumb (and rides above the keyboard)
-        LinearLayout tools = a.hrow();
-        tools.setBackground(a.rr(MainActivity.CARD, 24));
-        tools.setPadding(a.dp(6), a.dp(6), a.dp(6), a.dp(6));
-        String[] tn = {"☐ Checklist", "⤴ Share", "🗑 Delete"};
-        Runnable[] tr = {this::addCheckbox, this::share, this::delete};
-        for (int i = 0; i < 3; i++) {
-            final Runnable go = tr[i];
-            TextView t = a.tv(tn[i], 14, i == 2 ? Ds.DANGER : MainActivity.TXT, true);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(0, a.dp(12), 0, a.dp(12));
-            t.setOnClickListener(v -> go.run());
-            tools.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        // bottom bar like the countdown editor: Delete and Save share the width
+        LinearLayout bottom = a.hrow();
+        bottom.setBackgroundColor(MainActivity.BG);
+        bottom.setPadding(a.dp(20), a.dp(10), a.dp(20), a.dp(14));
+        {
+            TextView del = a.button("Delete", a.alpha(Ds.DANGER, 0x22), Ds.DANGER);
+            del.setOnClickListener(v -> delete());
+            bottom.addView(del, new LinearLayout.LayoutParams(0, -2, 1f));
+            bottom.addView(new View(a), new LinearLayout.LayoutParams(a.dp(10), 1));
         }
-        page.addView(tools, a.lp(-1, -2, 16, 6, 16, 12));
+        TextView save = a.button("Save", Ds.ORANGE, Ds.INK);
+        save.setOnClickListener(v -> close());
+        bottom.addView(save, new LinearLayout.LayoutParams(0, -2, 1f));
+        page.addView(bottom);
         a.root.addView(page, new FrameLayout.LayoutParams(-1, -1));
         paintPin();
 
@@ -548,7 +546,20 @@ final class JournalUi {
         if (e.id == 0 && e.body.isEmpty()) titleF.requestFocus();
     }
 
-    void paintPin() { pinBtn.setText(cur.pinned ? "📌 Pinned" : "Pin"); pinBtn.setBackground(a.rr(a.alpha(Ds.ORANGE, 0x22), 14)); }
+    void paintPin() {
+        pinBtn.setBackground(a.rr(cur.pinned ? a.alpha(Ds.ORANGE, 0x44) : MainActivity.CARD, 21));
+        pinBtn.setContentDescription(cur.pinned ? "Unpin" : "Pin");
+    }
+
+    /** A round tool button in the top bar (Keep-style): one glyph, no words. */
+    TextView roundBtn(String glyph, String desc, Runnable go) {
+        TextView t = a.tv(glyph, 17, MainActivity.TXT, true);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(a.rr(MainActivity.CARD, 21));
+        t.setContentDescription(desc);
+        t.setOnClickListener(v -> go.run());
+        return t;
+    }
 
     void paintCount() {
         if (countF == null) return;
@@ -603,9 +614,12 @@ final class JournalUi {
         quoteBox.addView(q);
     }
 
-    /** One quiet row under the text: the labels, "+ Label" and the countdown link. */
+    /** Under the text, only what is set: the labels and the linked countdown (tap = remove / change). */
     void paintLabels() {
         labelBox.removeAllViews();
+        String name = null;
+        for (Cd d : Store.load(a)) if (d.id == cur.cd) name = d.emoji + " " + d.label;
+        if (cur.labels.isEmpty() && name == null) return;
         LinearLayout wrap = new LinearLayout(a);
         wrap.setGravity(Gravity.CENTER_VERTICAL);
         HorizontalScrollView hs = new HorizontalScrollView(a);
@@ -619,10 +633,7 @@ final class JournalUi {
             t.setOnClickListener(v -> { cur.labels.remove(l); paintLabels(); changed(); });
             wrap.addView(t, a.lp(-2, -2, 0, 0, 8, 0));
         }
-        wrap.addView(chip("+ Label", false, this::labelSheet), a.lp(-2, -2, 0, 0, 8, 0));
-        String name = null;
-        for (Cd d : Store.load(a)) if (d.id == cur.cd) name = d.emoji + " " + d.label;
-        wrap.addView(chip(name == null ? "🎯 Countdown" : name, name != null, this::pickCountdown), a.lp(-2, -2, 0, 0, 0, 0));
+        if (name != null) wrap.addView(chip(name, true, this::pickCountdown), a.lp(-2, -2, 0, 0, 0, 0));
         labelBox.addView(hs, new LinearLayout.LayoutParams(-1, -2));
     }
 
@@ -679,14 +690,6 @@ final class JournalUi {
         b.addView(sv, new LinearLayout.LayoutParams(-1, Math.min(a.dp(380), (int) (a.getResources().getDisplayMetrics().heightPixels * 0.5f))));
         d[0] = a.sheet("Link to a countdown", b);
         d[0].show();
-    }
-
-    void share() {
-        Entry e = snapshot();
-        Item it = e.book != 0 ? Learn.item(a, e.book) : null;
-        String md = Journal.toMarkdown(e, it == null ? null : it.title);
-        Intent s = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, md).putExtra(Intent.EXTRA_SUBJECT, e.title.isEmpty() ? "Journal entry" : e.title);
-        try { a.startActivity(Intent.createChooser(s, "Share entry")); } catch (Exception ex) { Toast.makeText(a, "Nothing to share with", Toast.LENGTH_SHORT).show(); }
     }
 
     void delete() {

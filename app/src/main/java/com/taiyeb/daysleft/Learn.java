@@ -53,7 +53,7 @@ final class Learn {
     static final Pattern URL = Pattern.compile("https?://\\S+");
 
     // ---------- search ----------
-    static final String[] FILTERS = {"All", "Reading", "Finished", "With audio", "Saved"};
+    static final String[] FILTERS = {"All", "Reading", "Finished", "With audio"};
 
     /** Items matching the text (title, file names, link, plan name, type; every word must appear) and one of FILTERS. Unfinished first, then newest. */
     static List<Item> search(List<Item> all, List<Plan> plans, String q, String filter) {
@@ -68,7 +68,6 @@ final class Learn {
                 case "Reading": ok = book && !i.done; break;
                 case "Finished": ok = i.done; break;
                 case "With audio": ok = !i.audio.isEmpty() || i.speak; break;
-                case "Saved": ok = !book && !i.done; break;
                 default: ok = true;
             }
             if (!ok) continue;
@@ -282,6 +281,8 @@ final class Learn {
     }
 
     /** Books in the library: items with a PDF/EPUB, an audio file or read-aloud (not saved links). */
+    static boolean isBook(Item i) { return !i.pdf.isEmpty() || !i.audio.isEmpty() || i.speak; }
+
     static int books(Context c) {
         int n = 0;
         for (Item i : items(c)) if (!i.pdf.isEmpty() || !i.audio.isEmpty() || i.speak) n++;
