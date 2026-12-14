@@ -28,6 +28,7 @@ public class MediaActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private VideoView video;
     private boolean audioMode;
+    private String curKind = "", curUri = "";   // what is loaded now: "v" a video, "a" an audio file, "" nothing to play (links only)
     private SeekBar bar;
     private TextView timeL, playBtn;
     private boolean dragging;
@@ -56,7 +57,10 @@ public class MediaActivity extends Activity {
         item = Learn.item(this, getIntent().getIntExtra("id", -1));
         if (item == null) { finish(); return; }
         Player.readerOpen = true;
-        audioMode = item.video.isEmpty();
+        int start = -1;
+        for (int i = 0; i < item.media.size(); i++) if (!item.media.get(i).k.equals("l")) { start = i; break; }
+        if (start >= 0) select(item.media.get(start), false);
+        audioMode = !curKind.equals("v");
         long goMs = getIntent().getLongExtra("goMs", -1);
         if (goMs >= 0) { item.apos = (int) (goMs / 1000); Learn.setAudio(this, item.id, item.apos, null); }
         build();
@@ -90,18 +94,13 @@ public class MediaActivity extends Activity {
             mc.setAnchorView(box);
             video.setMediaController(mc);
             Player.release(this);   // one thing at a time: the video's own sound
-            video.setVideoURI(Uri.parse(item.video));
+            video.setVideoURI(Uri.parse(curUri));
             video.setOnPreparedListener(m -> {
                 if (item.apos > 0) video.seekTo(item.apos * 1000);
                 video.start();
             });
             video.setOnErrorListener((m, w, e) -> { Toast.makeText(this, "Couldn't play this video", Toast.LENGTH_LONG).show(); return true; });
-            if (!item.audio.isEmpty()) {
-                TextView listen = pill("Listen instead (keeps playing in the background)", false);
-                listen.setOnClickListener(v -> { saveVideo(); video.stopPlayback(); audioMode = true; build(); });
-                root.addView(listen, lp(-1, -2, 0, 12, 0, 0));
-            }
-        } else if (!item.audio.isEmpty()) {
+        } else if (curKind.equals("a")) {
             LinearLayout mid = new LinearLayout(this);
             mid.setOrientation(LinearLayout.VERTICAL);
             mid.setGravity(Gravity.CENTER);
@@ -138,22 +137,45 @@ public class MediaActivity extends Activity {
                 sp.setText(speedLabel(Player.speed));
             });
             mid.addView(sp, lp(-2, -2, 0, 16, 0, 0));
-            if (!item.video.isEmpty()) {
-                TextView watch = pill("Watch the video instead", false);
-                watch.setOnClickListener(v -> { Player.pause(this); audioMode = false; build(); });
-                mid.addView(watch, lp(-2, -2, 0, 16, 0, 0));
-            }
         } else {
             root.addView(new View(this), new LinearLayout.LayoutParams(-1, dp(12)));
         }
 
-        if (!item.url.isEmpty()) {
-            TextView link = pill("Open the link", false);
-            link.setOnClickListener(v -> {
-                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(item.url))); }
-                catch (Exception e) { Toast.makeText(this, "Can't open that link", Toast.LENGTH_SHORT).show(); }
-            });
-            root.addView(link, lp(-1, -2, 0, 12, 0, 0));
+        if (item.media.size() > 1 || curKind.isEmpty()) {
+            TextView ph = text("IN THIS ITEM", 12, MainActivity.SUB, true);
+            ph.setLetterSpacing(0.08f);
+            root.addView(ph, lp(-2, -2, 4, 20, 0, 8));
+            for (Media m : item.media) {
+                boolean now = m.u.equals(curUri) && m.k.equals(curKind);
+                LinearLayout r = new LinearLayout(this);
+                r.setGravity(Gravity.CENTER_VERTICAL);
+                r.setPadding(dp(16), dp(12), dp(16), dp(12));
+                GradientDrawable g = new GradientDrawable();
+                g.setCornerRadius(dp(18));
+                g.setColor(now ? 0x33F55313 : MainActivity.CARD);
+                r.setBackground(g);
+                String icon = m.k.equals("v") ? "▶️" : m.k.equals("a") ? "🎧" : "🔗";
+                String name = m.n.isEmpty() ? Learn.hostOf(m.u) : m.n;
+                TextView t = text(icon + "  " + name, 15, now ? Ds.ORANGE : MainActivity.TXT, true);
+                t.setMaxLines(2);
+                t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                r.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+                r.addView(text(m.k.equals("l") ? "Open" : now ? "Playing" : "Play", 13, Ds.ORANGE, true));
+                r.setOnClickListener(v -> {
+                    if (m.k.equals("l")) {
+                        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(m.u))); }
+                        catch (Exception e) { Toast.makeText(this, "Can't open that link", Toast.LENGTH_SHORT).show(); }
+                        return;
+                    }
+                    if (now) return;
+                    if (!audioMode) saveVideo();
+                    if (video != null) { try { video.stopPlayback(); } catch (Exception ignored) {} }
+                    select(m, true);
+                    audioMode = !curKind.equals("v");
+                    build();
+                });
+                root.addView(r, lp(-1, -2, 0, 0, 0, 8));
+            }
         }
 
         notes = new LinearLayout(this);
@@ -164,11 +186,19 @@ public class MediaActivity extends Activity {
 
     private LinearLayout notes;
 
+    /** Loads this entry of the item: a video, or an audio file (the Player is told about it through item.audio). */
+    private void select(Media m, boolean fresh) {
+        curKind = m.k;
+        curUri = m.u;
+        if (m.k.equals("a")) { item.audio = m.u; Player.release(this); }
+        if (fresh) { item.apos = 0; Learn.setAudio(this, item.id, 0, null); }
+    }
+
     private long nowMs() {
         try {
             if (!audioMode && video != null) return video.getCurrentPosition();
         } catch (Exception ignored) {}
-        return audioMode && !item.audio.isEmpty() ? (long) (Player.pos() * 1000) : -1;
+        return audioMode && curKind.equals("a") ? (long) (Player.pos() * 1000) : -1;
     }
 
     private void note(int entryId) {

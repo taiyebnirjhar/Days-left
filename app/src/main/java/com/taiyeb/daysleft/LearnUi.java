@@ -81,6 +81,25 @@ final class LearnUi {
         return Learn.CATS;
     }
 
+    /** One attached file or link in the item sheet, with a remove button. */
+    View mediaRow(Media m, java.util.List<Media> list, Runnable redraw) {
+        LinearLayout r = a.hrow();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setBackground(a.rr(MainActivity.CARD2, 18));
+        r.setPadding(a.dp(16), a.dp(12), a.dp(8), a.dp(12));
+        String icon = m.k.equals("v") ? "▶️" : m.k.equals("a") ? "🎧" : "🔗";
+        TextView t = a.tv(icon + "  " + (m.n.isEmpty() ? host(m.u) : m.n), 15, MainActivity.TXT, false);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        r.addView(t, a.wt(0, 0, 8, 0));
+        TextView x = a.tv("✕", 16, Ds.DANGER, true);
+        x.setContentDescription("Remove");
+        x.setPadding(a.dp(12), a.dp(6), a.dp(12), a.dp(6));
+        x.setOnClickListener(v -> { list.remove(m); redraw.run(); });
+        r.addView(x);
+        return r;
+    }
+
     String host(String url) { return Learn.hostOf(url); }
 
     void open(String url) {
@@ -948,46 +967,63 @@ final class LearnUi {
         if (mode == 1) a.h.post(() -> a.pickAudio((uri, name) -> { aud[0] = uri; audName[0] = name; drawAud[0].run(); }));
         b.addView(abox, a.lp(-1, -2, 0, 10, 0, 0));
 
-        // Podcast: audio file (plays in the background) and/or a video; Tutorial: a video. Both can also keep a link.
-        String[] vid = {it.video}, vidName = {it.videoName};
-        LinearLayout vbox = a.col();
-        Runnable[] drawVid = new Runnable[1];
-        drawVid[0] = () -> {
-            vbox.removeAllViews();
-            boolean has = !vid[0].isEmpty();
-            TextView val = a.tv(has ? "Change" : "Attach", 14, Ds.ORANGE, true);
-            LinearLayout row = a.row("Video from your phone", has ? vidName[0] : "Watch it in the player here. mp4, mkv, webm", val, v -> a.pickFile("video/*", (uri, name) -> {
-                vid[0] = uri;
-                vidName[0] = name;
-                if (title.getText().toString().trim().isEmpty()) title.setText(name.replaceFirst("(?i)\\.[a-z0-9]{2,4}$", "").replace('_', ' '));
-                drawVid[0].run();
-            }));
-            row.setBackground(a.rr(MainActivity.CARD2, 18));
-            vbox.addView(row);
-            if (has) {
-                TextView rm = a.tv("Remove video", 13, Ds.DANGER, true);
-                rm.setPadding(a.dp(4), a.dp(10), a.dp(4), a.dp(2));
-                rm.setOnClickListener(v -> { vid[0] = ""; vidName[0] = ""; drawVid[0].run(); });
-                vbox.addView(rm);
+        // Podcast: any number of audio files, videos and links. Tutorial: any number of videos and links. (Book: the PDF/audio rows above.)
+        java.util.List<Media> ml = new java.util.ArrayList<>(it.media);
+        LinearLayout lbox = a.col();
+        Runnable[] drawM = new Runnable[1];
+        java.util.function.BiConsumer<String, String> addPicked = (kind, mime) -> a.pickFile(mime, (uri, name) -> {
+            ml.add(new Media(kind, uri, name));
+            if (title.getText().toString().trim().isEmpty()) title.setText(name.replaceFirst("(?i)\\.[a-z0-9]{2,4}$", "").replace('_', ' '));
+            drawM[0].run();
+        });
+        drawM[0] = () -> {
+            lbox.removeAllViews();
+            int c = Learn.catOf(type[0]);
+            if (c == 0) return;
+            String[][] kinds = c == 1 ? new String[][]{{"a", "Audio files", "Add an audio file", "audio/*"}, {"v", "Videos", "Add a video", "video/*"}}
+                    : new String[][]{{"v", "Videos", "Add a video", "video/*"}};
+            for (String[] kd : kinds) {
+                boolean any = false;
+                for (Media m : ml) if (m.k.equals(kd[0])) any = true;
+                if (any) lbox.addView(a.tv(kd[1], 13, MainActivity.SUB, true), a.lp(-1, -2, 4, 14, 0, 6));
+                for (Media m : ml) if (m.k.equals(kd[0])) lbox.addView(mediaRow(m, ml, drawM[0]), a.lp(-1, -2, 0, 0, 0, 6));
+                TextView plus = a.tv("+", 20, Ds.ORANGE, true);
+                LinearLayout row = a.row(kd[2], kd[0].equals("v") ? "From your phone: mp4, mkv, webm. Add as many as you like" : "From your phone. Add as many as you like", plus, v -> addPicked.accept(kd[0], kd[3]));
+                row.setBackground(a.rr(MainActivity.CARD2, 18));
+                lbox.addView(row, a.lp(-1, -2, 0, any ? 0 : 10, 0, 0));
             }
+            boolean anyL = false;
+            for (Media m : ml) if (m.k.equals("l")) anyL = true;
+            if (anyL) lbox.addView(a.tv("Links", 13, MainActivity.SUB, true), a.lp(-1, -2, 4, 14, 0, 6));
+            for (Media m : ml) if (m.k.equals("l")) lbox.addView(mediaRow(m, ml, drawM[0]), a.lp(-1, -2, 0, 0, 0, 6));
         };
-        drawVid[0].run();
-        b.addView(vbox, a.lp(-1, -2, 0, 10, 0, 0));
+        b.addView(lbox, a.lp(-1, -2, 0, 0, 0, 0));
         TextView linkHead = a.tv("Link", 13, MainActivity.SUB, true);
         b.addView(linkHead, a.lp(-1, -2, 4, 14, 0, 6));
         b.addView(url, new LinearLayout.LayoutParams(-1, a.dp(52)));
+        TextView addLink = a.button("+ Add link", MainActivity.CARD2, Ds.ORANGE);
+        Runnable doAddLink = () -> {
+            String u = fixUrl(url.getText().toString());
+            if (u.isEmpty()) return;
+            ml.add(new Media("l", u, ""));
+            url.setText("");
+            drawM[0].run();
+        };
+        addLink.setOnClickListener(v -> doAddLink.run());
+        b.addView(addLink, a.lp(-1, -2, 0, 8, 0, 0));
         applyCat[0] = () -> {
             int c = Learn.catOf(type[0]);
             pbox.setVisibility(c == 0 ? View.VISIBLE : View.GONE);
-            vbox.setVisibility(c != 0 ? View.VISIBLE : View.GONE);
-            // Book: PDF + audiobook or read aloud. Podcast: audio. Tutorial: no audio file (a video).
-            abox.setVisibility(c <= 1 ? View.VISIBLE : View.GONE);
+            abox.setVisibility(c == 0 ? View.VISIBLE : View.GONE);   // the PDF's audiobook / read aloud; podcasts use the lists below
             if (c != 0) cancelPrepR[0].run();
             drawAud[0].run();
+            drawM[0].run();
             boolean showUrl = !(c == 0 && url.getText().toString().trim().isEmpty());
             url.setVisibility(showUrl ? View.VISIBLE : View.GONE);
             linkHead.setVisibility(showUrl ? View.VISIBLE : View.GONE);
-            url.setHint(c == 1 ? "Paste the episode link (Spotify, YouTube, a website…)" : c == 2 ? "Paste the video link (YouTube, a course site…)" : "Link to save (optional)");
+            addLink.setVisibility(c != 0 ? View.VISIBLE : View.GONE);
+            url.setHint(c != 0 ? "Paste a link (YouTube, Spotify, a course site…)" : "Link to save (optional)");
+            linkHead.setText(c != 0 ? "Add a link" : "Link");
         };
         applyCat[0].run();
 
@@ -1016,16 +1052,25 @@ final class LearnUi {
             if (prepping[0]) return;
             String ti = title.getText().toString().trim(), u = fixUrl(url.getText().toString());
             if (ti.isEmpty() && !u.isEmpty()) ti = host(u);
+            if (ti.isEmpty() && Learn.catOf(type[0]) != 0) for (Media m : ml) if (!m.n.isEmpty()) { ti = m.n.replaceFirst("(?i)\\.[a-z0-9]{2,4}$", ""); break; }
             if (ti.isEmpty()) { Toast.makeText(a, "Add a title", Toast.LENGTH_SHORT).show(); return; }
             it.title = ti;
             it.url = u;
             it.type = type[0];
             int cat = Learn.catOf(type[0]);
-            if (cat != 0) { pdf[0] = ""; pdfName[0] = ""; speak[0] = false; }
-            if (cat == 2) { aud[0] = ""; audName[0] = ""; }
-            if (cat == 0) { vid[0] = ""; vidName[0] = ""; }
-            it.video = vid[0];
-            it.videoName = vidName[0];
+            if (cat != 0) {
+                pdf[0] = ""; pdfName[0] = ""; speak[0] = false;
+                doAddLink.run();   // a link typed but not added yet is kept
+                if (cat == 2) ml.removeIf(m -> m.k.equals("a"));
+                it.media = new java.util.ArrayList<>(ml);
+                it.syncPrimary();
+                aud[0] = it.audio; audName[0] = it.audioName;
+                u = it.url;
+                if (ti.isEmpty() && !u.isEmpty()) { ti = host(u); it.title = ti; }
+            } else {
+                it.media = new java.util.ArrayList<>();
+                it.video = ""; it.videoName = "";
+            }
             it.mins = mins[0];
             it.planId = pid[0];
             boolean changedPdf = !pdf[0].equals(it.pdf);

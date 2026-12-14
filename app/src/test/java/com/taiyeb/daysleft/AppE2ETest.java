@@ -322,13 +322,29 @@ public class AppE2ETest {
         assertTrue(shows(v, "Book to read here (PDF or EPUB)") && shows(v, "Audio file from your phone") && shows(v, "Read it aloud for me"));
         assertFalse(shows(v, "Video from your phone"));
         Ui.tap(v, "🎙️ Podcast");
-        assertTrue(shows(v, "Audio file from your phone") && shows(v, "Video from your phone"));
+        // two links in a row, both kept
+        android.widget.EditText link = null;
+        for (View x : Ui.all(v)) if (x instanceof android.widget.EditText && "Paste a link (YouTube, Spotify, a course site…)".contentEquals(((android.widget.EditText) x).getHint())) link = (android.widget.EditText) x;
+        assertNotNull(link);
+        link.setText("https://youtu.be/one");
+        Ui.tap(v, "+ Add link");
+        link.setText("https://youtu.be/two");
+        Ui.tap(v, "+ Add link");
+        assertTrue(Ui.has(v, "🔗  youtu.be") );
+        assertTrue(shows(v, "Add an audio file") && shows(v, "Add a video") && shows(v, "Add a link"));
         assertFalse(shows(v, "Book to read here (PDF or EPUB)"));
         assertFalse(shows(v, "Read it aloud for me"));
         Ui.tap(v, "▶️ Tutorial");
-        assertTrue(shows(v, "Video from your phone"));
-        assertFalse(shows(v, "Audio file from your phone"));
+        assertTrue(shows(v, "Add a video") && shows(v, "Add a link"));
+        assertFalse(shows(v, "Add an audio file"));
         assertFalse(shows(v, "Book to read here (PDF or EPUB)"));
+        Ui.tap(v, "Save");
+        Item saved = null;
+        for (Item x : Learn.items(a)) if ("x".equals(x.title)) saved = x;
+        assertNotNull(saved);
+        assertEquals(2, saved.media.size());
+        assertEquals("https://youtu.be/one", saved.url);
+        assertEquals(2, Item.from(saved.toJsonSafe()).media.size());
     }
 
     // ---------------------------------------------------------------- everything that downloads runs in the background service
