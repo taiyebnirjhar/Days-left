@@ -21,6 +21,7 @@ class Player {
     static String uri = "";
     static String title = "";
     static float speed = 1f;
+    static Runnable onComplete;       // set by the media screen: the file ended (go to the next one)
     static Runnable onReady;          // set by the reader while it is open
     static boolean readerOpen;
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -70,7 +71,7 @@ class Player {
                     if (playWhenReady) { playWhenReady = false; play(app); }
                 });
             });
-            mp.setOnCompletionListener(m -> { saveNow(app); PlaybackService.sync(app); });
+            mp.setOnCompletionListener(m -> { saveNow(app); PlaybackService.sync(app); if (onComplete != null) main.post(onComplete); });
             mp.setOnErrorListener((m, w, e) -> {
                 boolean was = ready;
                 ready = false;

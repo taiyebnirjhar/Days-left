@@ -362,9 +362,26 @@ final class LearnUi {
             box.addView(e, new LinearLayout.LayoutParams(-1, -2));
             return;
         }
+        continueRow(box, all);
         ps.sort((x, y) -> Long.compare(x.deadline, y.deadline));
         for (Plan p : ps) box.addView(planCard(p, Learn.inPlan(all, p.id)), a.lp(-1, -2, 0, 0, 0, 14));
         if (!saved.isEmpty()) listItems(box, saved, "Saved for later", true, "");
+    }
+
+    /** Podcasts and tutorials that are pinned or already started: one tap carries on where they stopped. */
+    void continueRow(LinearLayout box, List<Item> all) {
+        List<Item> c = new ArrayList<>();
+        for (Item i : all) if (!i.done && Learn.hasMedia(i) && (i.pinned || Learn.started(i))) c.add(i);
+        if (c.isEmpty()) return;
+        c.sort((x, y) -> x.pinned != y.pinned ? (x.pinned ? -1 : 1) : Long.compare(y.played, x.played));
+        box.addView(a.label("Continue"), a.lp(-1, -2, 0, 0, 0, 0));
+        for (int k = 0; k < Math.min(3, c.size()); k++) {
+            Item it = c.get(k);
+            Media m = it.mcur >= 0 && it.mcur < it.media.size() ? it.media.get(it.mcur) : null;
+            String where = m != null && !m.k.equals("l") && m.pos > 5 ? "Continue from " + (m.pos >= 3600 ? m.pos / 3600 + ":" + String.format("%02d:%02d", m.pos / 60 % 60, m.pos % 60) : m.pos / 60 + ":" + String.format("%02d", m.pos % 60)) : Learn.TYPES[it.type % 6];
+            box.addView(actionRow(it.pinned ? "📌" : Learn.EMO[it.type % 6], it.title, where, () -> a.startActivity(new Intent(a, MediaActivity.class).putExtra("id", it.id)), true), a.lp(-1, -2, 0, 0, 0, 8));
+        }
+        box.addView(new View(a), new LinearLayout.LayoutParams(-1, a.dp(8)));
     }
 
     /** Makes a card tappable with a light press effect. */
@@ -788,7 +805,7 @@ final class LearnUi {
         TextView t = a.tv(it.title, 16, it.done ? MainActivity.SUB : MainActivity.TXT, false);
         if (it.done) t.setPaintFlags(t.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
         n.addView(t);
-        String sub = Learn.TYPES[it.type % 6] + " · about " + Learn.fmtMins(it.mins);
+        String sub = (it.pinned ? "📌 " : "") + Learn.TYPES[it.type % 6] + " · about " + Learn.fmtMins(it.mins);
         if (it.pages > 0) sub += " · page " + (it.page + 1) + " of " + it.pages;
         else if (!it.url.isEmpty()) sub += " · " + host(it.url);
         TextView s = a.tv(sub, 12, MainActivity.SUB, false);

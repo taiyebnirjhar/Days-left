@@ -631,7 +631,7 @@ public class MainActivity extends Activity {
         int item = i.getIntExtra("noteItem", 0), entry = i.getIntExtra("noteEntry", 0);
         long ms = i.getLongExtra("noteMs", -1);
         i.removeExtra("noteItem");
-        journal.editItemNote(item, entry, ms);
+        journal.editItemNote(item, entry, ms, i.getIntExtra("noteMedia", 0), i.getStringExtra("noteBody"));
     }
 
     /** The update notification was tapped: download and install that version at once. */

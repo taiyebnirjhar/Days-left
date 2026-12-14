@@ -858,12 +858,16 @@ final class JournalUi {
     }
 
     /** Opens the journal editor for a note on this item (entryId 0 = a new one, stamped with the playback time) and comes back to the player on Back / Save / Delete. */
-    void editItemNote(int itemId, int entryId, long ms) {
+    void editItemNote(int itemId, int entryId, long ms) { editItemNote(itemId, entryId, ms, 0, ""); }
+
+    void editItemNote(int itemId, int entryId, long ms, int media, String body) {
         Entry e = entryId != 0 ? Journal.get(a, entryId) : null;
         if (e == null) {
             e = new Entry();
             e.book = itemId;
             e.audioMs = ms;
+            e.media = media;
+            e.body = body == null ? "" : body;
             Item it = Learn.item(a, itemId);
             if (it != null && it.planId != 0) e.plan = it.planId;
             e.labels.add(Learn.catOf(it == null ? 0 : it.type) == 1 ? "Podcast" : "Tutorial");

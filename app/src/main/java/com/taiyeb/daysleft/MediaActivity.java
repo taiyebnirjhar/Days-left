@@ -40,15 +40,16 @@ public class MediaActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private String curKind = "", curUri = "";
     private boolean audioMode;                 // an audio file (or nothing to play); false = a video
-    private boolean dragging, boost;
+    private boolean dragging, boost, dark;
     private float speedBeforeBoost = 1f;
     private long hideAt;
 
     private Stage stage;
     private SurfaceView surf;
     private FrameLayout ctl;
-    private TextView playBtn, timeL, durL, speedChip, bgChip, flash;
-    private SeekBar bar;
+    private TextView playBtn, timeL, durL, speedChip, bgChip, flash, pinChip, notesChip;
+    private MarkBar bar;
+    private Runnable doneCb;
     private LinearLayout notes;
     private Runnable readyCb;
 
@@ -77,6 +78,30 @@ public class MediaActivity extends Activity {
     }
 
     private boolean landscape() { return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE; }
+
+    /** A seek bar that shows where notes (white) and bookmarks (amber) were taken in the file that is playing. */
+    private static final class MarkBar extends SeekBar {
+        int[] notes = new int[0], marks = new int[0];   // seconds
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final float d;
+
+        MarkBar(android.content.Context c) { super(c); d = c.getResources().getDisplayMetrics().density; }
+
+        @Override protected synchronized void onDraw(android.graphics.Canvas cv) {
+            super.onDraw(cv);
+            int max = getMax();
+            if (max <= 1) return;
+            float l = getPaddingLeft() + d * 2, w = getWidth() - getPaddingLeft() - getPaddingRight() - d * 4, cy = getHeight() / 2f;
+            for (int pass = 0; pass < 2; pass++) {
+                int[] a = pass == 0 ? notes : marks;
+                p.setColor(pass == 0 ? 0xFFFFFFFF : 0xFFFFC107);
+                for (int sec : a) {
+                    float x = l + w * Math.min(1f, sec / (float) max);
+                    cv.drawRoundRect(x - d * 1.5f, cy - d * 8, x + d * 1.5f, cy + d * 8, d, d, p);
+                }
+            }
+        }
+    }
 
     // ------------------------------------------------------------------ the picture area
     /** Black area for the video: full width at the video's own shape (capped), or the whole screen on its side. */
@@ -109,6 +134,7 @@ public class MediaActivity extends Activity {
         // the same look as the rest of the app, also when this screen is the first one opened (from the player notification)
         int th = Store.num(this, "theme", 0);
         boolean dk = th == 2 || (th == 0 && (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
+        dark = dk;
         Ds.apply(dk);
         MainActivity.refreshTokens();
         setTheme(dk ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
@@ -126,6 +152,8 @@ public class MediaActivity extends Activity {
             if (Player.has(item)) Player.seekMs((int) goMs);
             else { item.apos = (int) (goMs / 1000); Learn.setAudio(this, item.id, item.apos, null); }
         }
+        doneCb = this::autoNext;
+        Player.onComplete = doneCb;
         if (!audioMode && !Player.has(item)) Player.playWhenOpened();   // a video starts at once, an audio file waits for Play
         build();
         h.post(tick);
@@ -150,6 +178,7 @@ public class MediaActivity extends Activity {
     @Override protected void onDestroy() {
         h.removeCallbacksAndMessages(null);
         if (readyCb != null && Player.onReady == readyCb) Player.onReady = null;
+        if (doneCb != null && Player.onComplete == doneCb) Player.onComplete = null;
         Player.readerOpen = false;
         super.onDestroy();
     }
@@ -179,7 +208,7 @@ public class MediaActivity extends Activity {
         int pos = (int) Player.pos();
         Item f = Learn.item(this, item.id);
         if (f == null) return;
-        for (Media m : f.media) if (m.u.equals(curUri) && m.k.equals(curKind)) { m.pos = pos; Learn.upsert(this, f); return; }
+        for (Media m : f.media) if (m.u.equals(curUri) && m.k.equals(curKind)) { m.pos = pos; if (pos > 0) f.played = System.currentTimeMillis(); Learn.upsert(this, f); return; }
     }
 
     // ------------------------------------------------------------------ the screen
@@ -218,7 +247,16 @@ public class MediaActivity extends Activity {
             back.setOnClickListener(v -> finish());
             body.addView(back);
         }
-        body.addView(text(item.title, 22, MainActivity.TXT, true), lp(-1, -2, 0, video ? 6 : 14, 0, 4));
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        titleRow.addView(text(item.title, 22, MainActivity.TXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView pinB = text(item.pinned ? "📌" : "📍", 22, MainActivity.TXT, false);
+        pinB.setContentDescription("Pin to Continue");
+        pinB.setPadding(dp(12), dp(4), dp(4), dp(4));
+        pinB.setAlpha(item.pinned ? 1f : 0.45f);
+        pinB.setOnClickListener(v -> { togglePin(); pinB.setText(item.pinned ? "📌" : "📍"); pinB.setAlpha(item.pinned ? 1f : 0.45f); });
+        titleRow.addView(pinB);
+        body.addView(titleRow, lp(-1, -2, 0, video ? 6 : 14, 0, 4));
         body.addView(text(Learn.TYPES[item.type % 6] + (item.url.isEmpty() ? "" : " · " + Learn.hostOf(item.url)), 13, MainActivity.SUB, false));
 
         if (curKind.equals("a")) audioPanel(body);
@@ -241,7 +279,7 @@ public class MediaActivity extends Activity {
         mid.setPadding(0, dp(28), 0, dp(20));
         root.addView(mid, lp(-1, -2, 0, 0, 0, 0));
         Player.open(this, item);
-        bar = new SeekBar(this);
+        bar = new MarkBar(this);
         tint(bar);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean user) { if (user) timeL.setText(fmt(p) + " / " + fmt(s.getMax())); }
@@ -384,6 +422,7 @@ public class MediaActivity extends Activity {
         TextView title = text(item.title, 15, 0xFFFFFFFF, true);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setVisibility(full ? View.VISIBLE : View.INVISIBLE);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         TextView rot = chip("⟳  Rotate");
         rot.setContentDescription("Rotate");
@@ -417,6 +456,7 @@ public class MediaActivity extends Activity {
         speedChip.setContentDescription("Speed");
         speedChip.setOnClickListener(v -> { cycleSpeed(); speedChip.setText(speedLabel(Player.speed)); keepShown(); });
         bgChip = chip("");
+        bgChip.setContentDescription("Background play");
         paintBg();
         bgChip.setOnClickListener(v -> {
             Store.setFlag(this, "mdBg", !Store.flag(this, "mdBg", true));
@@ -424,14 +464,27 @@ public class MediaActivity extends Activity {
             Toast.makeText(this, Store.flag(this, "mdBg", true) ? "Keeps playing when you leave this screen" : "Pauses when you leave this screen", Toast.LENGTH_SHORT).show();
             keepShown();
         });
-        chips.addView(speedChip, lp(-2, -2, 0, 0, 8, 0));
-        chips.addView(bgChip);
+        TextView mark = chip("🔖");
+        mark.setContentDescription("Bookmark this moment");
+        mark.setOnClickListener(v -> { saveQuickNote("", nowMs(), true); keepShown(); });
+        notesChip = chip("📝");
+        notesChip.setContentDescription("Notes");
+        notesChip.setOnClickListener(v -> { notesDialog(); });
+        pinChip = chip("📌");
+        pinChip.setContentDescription("Pin to Continue");
+        pinChip.setOnClickListener(v -> { togglePin(); keepShown(); });
+        paintPin();
+        chips.addView(speedChip, lp(-2, -2, 0, 0, 6, 0));
+        chips.addView(bgChip, lp(-2, -2, 0, 0, 6, 0));
+        chips.addView(mark, lp(-2, -2, 0, 0, 6, 0));
+        chips.addView(notesChip, lp(-2, -2, 0, 0, 6, 0));
+        chips.addView(pinChip);
         bot.addView(chips);
         LinearLayout seek = new LinearLayout(this);
         seek.setGravity(Gravity.CENTER_VERTICAL);
         timeL = text("0:00", 12, 0xFFFFFFFF, true);
         durL = text("0:00", 12, 0xFFFFFFFF, true);
-        bar = new SeekBar(this);
+        bar = new MarkBar(this);
         tint(bar);
         bar.setProgressBackgroundTintList(ColorStateList.valueOf(0x88FFFFFF));   // a visible track on the black picture
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -449,7 +502,9 @@ public class MediaActivity extends Activity {
     }
 
     private void paintBg() {
-        bgChip.setText(Store.flag(this, "mdBg", true) ? "🎧 Plays in background" : "🎧 Stops in background");
+        boolean on = Store.flag(this, "mdBg", true);
+        bgChip.setText(on ? "🎧 On" : "🎧 Off");
+        bgChip.setBackground(round(on ? 0x99F55313 : 0x66000000, 16));
     }
 
     private void keepShown() {
@@ -569,11 +624,185 @@ public class MediaActivity extends Activity {
         return curKind.isEmpty() || !Player.has(item) ? -1 : (long) (Player.pos() * 1000);
     }
 
-    private void note(int entryId) {
-        long ms = nowMs();
+    /** The full journal editor for a note (entryId 0 = new, stamped with ms, carrying the text typed so far). */
+    private void note(int entryId, long ms, String body) {
         saveMediaPos();
         startActivity(new Intent(this, MainActivity.class).putExtra("noteItem", item.id).putExtra("noteEntry", entryId).putExtra("noteMs", ms)
+                .putExtra("noteMedia", item.mcur + 1).putExtra("noteBody", body == null ? "" : body)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP));
+    }
+
+    /** Is this entry about the file that is loaded? (notes made before files were numbered belong to the first one) */
+    private boolean forCurrent(Entry e) {
+        if (e.audioMs < 0) return false;
+        int first = -1;
+        for (int i = 0; first < 0 && i < item.media.size(); i++) if (!item.media.get(i).k.equals("l")) first = i;
+        return (e.media == 0 ? first : e.media - 1) == item.mcur;
+    }
+
+    /** Saves a note or a bookmark without leaving the player. */
+    void saveQuickNote(String text, long ms, boolean bookmark) {
+        Entry e = new Entry();
+        e.book = item.id;
+        e.media = item.mcur + 1;
+        e.audioMs = ms;
+        if (bookmark) { e.title = "Bookmark" + (ms >= 0 ? " at " + JournalUi.fmtMs(ms) : ""); e.labels.add("Bookmark"); }
+        else { e.body = text.trim(); e.labels.add(Learn.catOf(item.type) == 1 ? "Podcast" : "Tutorial"); }
+        if (item.planId != 0) e.plan = item.planId;
+        Journal.put(this, e);
+        refreshMarks();
+        paintNotes();
+        Toast.makeText(this, bookmark ? "Bookmarked" + (ms >= 0 ? " at " + JournalUi.fmtMs(ms) : "") : "Note saved", Toast.LENGTH_SHORT).show();
+    }
+
+    private void refreshMarks() {
+        if (bar == null) return;
+        java.util.List<Integer> n = new java.util.ArrayList<>(), m = new java.util.ArrayList<>();
+        for (Entry e : Journal.all(this)) if (e.book == item.id && e.quote.isEmpty() && forCurrent(e)) (e.labels.contains("Bookmark") ? m : n).add((int) (e.audioMs / 1000));
+        bar.notes = new int[n.size()]; for (int i = 0; i < n.size(); i++) bar.notes[i] = n.get(i);
+        bar.marks = new int[m.size()]; for (int i = 0; i < m.size(); i++) bar.marks[i] = m.get(i);
+        bar.invalidate();
+    }
+
+    /** Goes to the moment (and the file) a note was taken at, and plays from there. */
+    private void jumpTo(Entry e) {
+        if (e.audioMs < 0) { note(e.id, -1, ""); return; }
+        int idx = e.media > 0 ? e.media - 1 : -1;
+        for (int i = 0; idx < 0 && i < item.media.size(); i++) if (!item.media.get(i).k.equals("l")) idx = i;
+        if (idx < 0 || idx >= item.media.size() || item.media.get(idx).k.equals("l")) return;
+        if (idx != item.mcur || !Player.has(item)) {
+            select(idx, true);
+            item.apos = (int) (e.audioMs / 1000);
+            Learn.setAudio(this, item.id, item.apos, null);
+            audioMode = !curKind.equals("v");
+            Player.playWhenOpened();
+            build();
+        } else {
+            Player.seekMs((int) e.audioMs);
+            if (!Player.isPlaying()) Player.play(this);
+        }
+    }
+
+    private void autoNext() {
+        if (isFinishing()) return;
+        for (int i = item.mcur + 1; i < item.media.size(); i++) {
+            if (item.media.get(i).k.equals("l")) continue;
+            saveMediaPosAt(0);
+            select(i, true);
+            audioMode = !curKind.equals("v");
+            Player.playWhenOpened();
+            build();
+            return;
+        }
+        Toast.makeText(this, "Finished", Toast.LENGTH_SHORT).show();
+        saveMediaPosAt(0);
+    }
+
+    private void saveMediaPosAt(int pos) {
+        Item f = Learn.item(this, item.id);
+        if (f == null) return;
+        for (Media m : f.media) if (m.u.equals(curUri) && m.k.equals(curKind)) { m.pos = pos; Learn.upsert(this, f); return; }
+    }
+
+    private void togglePin() {
+        Item f = Learn.item(this, item.id);
+        if (f == null) return;
+        f.pinned = !f.pinned;
+        Learn.upsert(this, f);
+        item.pinned = f.pinned;
+        paintPin();
+        Toast.makeText(this, f.pinned ? "Pinned. It stays in Continue on the Learn tab." : "Unpinned", Toast.LENGTH_SHORT).show();
+    }
+
+    private void paintPin() {
+        if (pinChip != null) pinChip.setBackground(round(item.pinned ? 0x99F55313 : 0x66000000, 16));
+    }
+
+    /** A small sheet over the picture (works on its side too): the note is stamped with the moment it was opened; the video pauses while you type. */
+    private void noteDialog() {
+        final long ms = nowMs();
+        final boolean resume = Player.isPlaying() && Store.flag(this, "mdNotePause", true);
+        if (resume) Player.pause(this);
+        android.app.Dialog d = new android.app.Dialog(this, dark ? android.R.style.Theme_Material_Dialog_NoActionBar : android.R.style.Theme_Material_Light_Dialog_NoActionBar);
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(18), dp(16), dp(18), dp(16));
+        b.setBackground(round(MainActivity.BG, 24));
+        b.addView(text(ms >= 0 ? "Note at " + JournalUi.fmtMs(ms) : "Note", 17, MainActivity.TXT, true));
+        android.widget.EditText in = new android.widget.EditText(this);
+        in.setHint("What matters here?");
+        in.setHintTextColor(MainActivity.SUB);
+        in.setTextColor(MainActivity.TXT);
+        in.setTextSize(16);
+        in.setMinLines(3);
+        in.setGravity(Gravity.TOP);
+        in.setBackground(round(MainActivity.CARD, 16));
+        in.setPadding(dp(14), dp(12), dp(14), dp(12));
+        in.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        b.addView(in, lp(-1, -2, 0, 12, 0, 0));
+        LinearLayout row = new LinearLayout(this);
+        TextView full = pill("Open editor", false), save = pill("Save", true);
+        full.setOnClickListener(v -> { d.dismiss(); note(0, ms, in.getText().toString()); });
+        save.setOnClickListener(v -> {
+            if (in.getText().toString().trim().isEmpty()) { Toast.makeText(this, "Write something first", Toast.LENGTH_SHORT).show(); return; }
+            saveQuickNote(in.getText().toString(), ms, false);
+            d.dismiss();
+        });
+        row.addView(full, new LinearLayout.LayoutParams(0, -2, 1f));
+        row.addView(new View(this), new LinearLayout.LayoutParams(dp(10), 1));
+        row.addView(save, new LinearLayout.LayoutParams(0, -2, 1f));
+        b.addView(row, lp(-1, -2, 0, 12, 0, 0));
+        d.setContentView(b);
+        d.setOnDismissListener(x -> { if (resume && !isFinishing()) Player.play(this); });
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels, dp(520)), ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.BOTTOM);
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        }
+        d.show();
+    }
+
+    /** Every note and bookmark of this item, in a list that works over the picture: tap one to go to that moment. */
+    private void notesDialog() {
+        android.app.Dialog d = new android.app.Dialog(this, dark ? android.R.style.Theme_Material_Dialog_NoActionBar : android.R.style.Theme_Material_Light_Dialog_NoActionBar);
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(18), dp(16), dp(18), dp(16));
+        b.setBackground(round(MainActivity.BG, 24));
+        b.addView(text("Notes and bookmarks", 17, MainActivity.TXT, true));
+        java.util.List<Entry> mine = new java.util.ArrayList<>();
+        for (Entry e : Journal.all(this)) if (e.book == item.id && e.quote.isEmpty()) mine.add(e);
+        mine.sort((x, y) -> Long.compare(x.audioMs, y.audioMs));
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        if (mine.isEmpty()) list.addView(text("Nothing yet. Tap 🔖 to bookmark a moment or write a note.", 14, MainActivity.SUB, false), lp(-1, -2, 0, 10, 0, 0));
+        for (Entry e : mine) {
+            boolean bm = e.labels.contains("Bookmark");
+            String first = !e.title.isEmpty() ? e.title : e.body.trim().split("\n")[0];
+            TextView t = text((e.audioMs >= 0 ? JournalUi.fmtMs(e.audioMs) + "   " : "") + (bm ? "🔖 " : "") + first, 15, MainActivity.TXT, false);
+            t.setMaxLines(2);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            t.setPadding(dp(14), dp(12), dp(14), dp(12));
+            t.setBackground(round(MainActivity.CARD, 16));
+            t.setOnClickListener(v -> { d.dismiss(); jumpTo(e); });
+            list.addView(t, lp(-1, -2, 0, 8, 0, 0));
+        }
+        ScrollView sc = new ScrollView(this);
+        sc.addView(list);
+        b.addView(sc, new LinearLayout.LayoutParams(-1, -2));
+        TextView add = pill("✍️  Write a note", true);
+        add.setOnClickListener(v -> { d.dismiss(); noteDialog(); });
+        b.addView(add, lp(-1, -2, 0, 14, 0, 0));
+        d.setContentView(b);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels, dp(520)), Math.min(getResources().getDisplayMetrics().heightPixels - dp(40), dp(480)));
+            w.setGravity(Gravity.BOTTOM);
+        }
+        d.show();
     }
 
     /** Journal-style notes about this item: the entries written from here (Entry.book = item), each stamped with the time it was taken. */
@@ -606,13 +835,18 @@ public class MediaActivity extends Activity {
             }
             String meta = (e.audioMs >= 0 ? "at " + JournalUi.fmtMs(e.audioMs) : "") + (e.labels.isEmpty() ? "" : (e.audioMs >= 0 ? " · " : "") + "#" + String.join(" #", e.labels));
             if (!meta.isEmpty()) c.addView(text(meta, 12, Ds.ORANGE, true), lp(-2, -2, 0, 4, 0, 0));
-            c.setOnClickListener(v -> note(e.id));
+            c.setOnClickListener(v -> jumpTo(e));
+            TextView edit = text("Edit", 13, Ds.ORANGE, true);
+            edit.setPadding(dp(4), dp(6), dp(4), dp(2));
+            edit.setOnClickListener(v -> note(e.id, e.audioMs, ""));
+            c.addView(edit);
             notes.addView(c, lp(-1, -2, 0, 0, 0, 8));
         }
         long ms = nowMs();
         TextView add = pill(ms >= 0 ? "✍️  Write a note at " + JournalUi.fmtMs(ms) : "✍️  Write a note", true);
-        add.setOnClickListener(v -> note(0));
+        add.setOnClickListener(v -> noteDialog());
         notes.addView(add, lp(-1, -2, 0, 4, 0, 0));
+        refreshMarks();
     }
 
     // ------------------------------------------------------------------ small helpers
