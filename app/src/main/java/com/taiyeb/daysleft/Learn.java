@@ -27,12 +27,13 @@ final class Plan {
 /** One thing attached to a podcast or tutorial: k = "v" video file, "a" audio file, "l" link; u = uri or url; n = shown name. */
 final class Media {
     String k = "l", u = "", n = "";
+    int pos;   // seconds: where playback of this file stopped
     Media() {}
     Media(String k, String u, String n) { this.k = k; this.u = u; this.n = n == null ? "" : n; }
 }
 
 final class Item {
-    int id, planId, type, mins, page, pages, apos;
+    int id, planId, type, mins, page, pages, apos, mcur;   // mcur: index in media of the file last played
     String title = "", url = "", pdf = "", pdfName = "", sync = "", audio = "", audioName = "";
     String video = "", videoName = "";
     java.util.List<Media> media = new java.util.ArrayList<>();   // podcasts and tutorials: any number of videos, audio files and links (video/audio/url hold the first of each)
@@ -42,14 +43,14 @@ final class Item {
     JSONObject toJson() throws JSONException {
         return new JSONObject().put("id", id).put("plan", planId).put("type", type).put("mins", mins).put("title", title)
                 .put("url", url).put("done", done).put("added", added).put("doneAt", doneAt)
-                .put("pdf", pdf).put("pdfName", pdfName).put("page", page).put("pages", pages).put("apos", apos).put("sync", sync).put("audio", audio).put("audioName", audioName).put("speak", speak).put("video", video).put("videoName", videoName).put("media", mediaJson());
+                .put("pdf", pdf).put("pdfName", pdfName).put("page", page).put("pages", pages).put("apos", apos).put("sync", sync).put("audio", audio).put("audioName", audioName).put("speak", speak).put("video", video).put("videoName", videoName).put("media", mediaJson()).put("mcur", mcur);
     }
 
     JSONObject toJsonSafe() { try { return toJson(); } catch (JSONException e) { return new JSONObject(); } }
 
     org.json.JSONArray mediaJson() throws JSONException {
         org.json.JSONArray a = new org.json.JSONArray();
-        for (Media m : media) a.put(new JSONObject().put("k", m.k).put("u", m.u).put("n", m.n));
+        for (Media m : media) a.put(new JSONObject().put("k", m.k).put("u", m.u).put("n", m.n).put("p", m.pos));
         return a;
     }
 
@@ -70,9 +71,9 @@ final class Item {
         i.id = o.optInt("id"); i.planId = o.optInt("plan"); i.type = o.optInt("type"); i.mins = o.optInt("mins");
         i.title = o.optString("title"); i.url = o.optString("url"); i.done = o.optBoolean("done");
         i.added = o.optLong("added"); i.doneAt = o.optLong("doneAt");
-        i.pdf = o.optString("pdf"); i.pdfName = o.optString("pdfName"); i.page = o.optInt("page"); i.pages = o.optInt("pages"); i.apos = o.optInt("apos"); i.sync = o.optString("sync"); i.audio = o.optString("audio"); i.audioName = o.optString("audioName"); i.speak = o.optBoolean("speak"); i.video = o.optString("video"); i.videoName = o.optString("videoName");
+        i.pdf = o.optString("pdf"); i.pdfName = o.optString("pdfName"); i.page = o.optInt("page"); i.pages = o.optInt("pages"); i.apos = o.optInt("apos"); i.sync = o.optString("sync"); i.audio = o.optString("audio"); i.audioName = o.optString("audioName"); i.speak = o.optBoolean("speak"); i.video = o.optString("video"); i.videoName = o.optString("videoName"); i.mcur = o.optInt("mcur");
         org.json.JSONArray ma = o.optJSONArray("media");
-        if (ma != null) for (int k = 0; k < ma.length(); k++) { JSONObject m = ma.optJSONObject(k); if (m != null) i.media.add(new Media(m.optString("k"), m.optString("u"), m.optString("n"))); }
+        if (ma != null) for (int k = 0; k < ma.length(); k++) { JSONObject m = ma.optJSONObject(k); if (m != null) { Media mm = new Media(m.optString("k"), m.optString("u"), m.optString("n")); mm.pos = m.optInt("p"); i.media.add(mm); } }
         else if (Learn.catOf(i.type) != 0) {   // saved before lists existed
             if (!i.video.isEmpty()) i.media.add(new Media("v", i.video, i.videoName));
             if (!i.audio.isEmpty()) i.media.add(new Media("a", i.audio, i.audioName));

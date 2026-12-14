@@ -86,6 +86,9 @@ class Player {
         }
     }
 
+    /** The next file that finishes opening starts playing by itself (a video the user just opened or switched to). */
+    static void playWhenOpened() { playWhenReady = true; }
+
     static boolean isPlaying() {
         if (virtual) return ready && spk != null && spk.playing();
         try { return mp != null && ready && mp.isPlaying(); } catch (Exception e) { return false; }
