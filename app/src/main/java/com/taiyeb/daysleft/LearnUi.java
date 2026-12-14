@@ -466,6 +466,49 @@ final class LearnUi {
             box.addView(tappable(jc, () -> goTab(4, null)), a.lp(-1, -2, 0, 0, 0, 10));
         }
 
+        // learning plans: one row per plan, nearest deadline first (progress, pace, days left, notes written, items finished this week)
+        List<Plan> pls = Learn.plans(a);
+        if (!pls.isEmpty()) {
+            pls.sort((x, y) -> Long.compare(x.deadline, y.deadline));
+            LinearLayout pc = a.col();
+            pc.setBackground(a.rr(MainActivity.CARD, 24));
+            pc.setPadding(a.dp(18), a.dp(16), a.dp(18), a.dp(8));
+            pc.addView(a.tv("Learning plans", 14, MainActivity.SUB, true));
+            LocalDate today = LocalDate.now();
+            for (int i = 0; i < Math.min(4, pls.size()); i++) {
+                Plan pl = pls.get(i);
+                List<Item> its = Learn.inPlan(all, pl.id);
+                Learn.Pace k = Learn.pace(pl, its, today);
+                int notes = 0;
+                for (Entry e : Journal.all(a)) if (e.plan == pl.id) notes++;
+                int wk = 0;
+                for (Item it : its) if (it.done && it.doneAt > 0 && startToday + dayMs - 1 - it.doneAt < 7 * dayMs) wk++;
+                int acc = k.complete ? MainActivity.OK : k.overdue ? Ds.DANGER : ACC[pl.color % ACC.length];
+                LinearLayout row = a.col();
+                row.setPadding(0, a.dp(14), 0, a.dp(6));
+                LinearLayout top = a.hrow();
+                top.addView(a.tv(pl.emoji + "  " + pl.name, 16, MainActivity.TXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+                top.addView(a.tv(k.done + "/" + k.total, 15, acc, true));
+                row.addView(top);
+                MainActivity.Bar pb = new MainActivity.Bar(a);
+                pb.set(k.frac, acc);
+                row.addView(pb, a.lp(-1, a.dp(8), 0, 10, 0, 8));
+                String status = k.complete ? "Done 🎉" : k.overdue ? "Past the deadline" : k.total == 0 ? "No items yet" : (k.behind >= 1 ? "Behind by " + k.behind : "On track") + " · " + k.daysLeft + (k.daysLeft == 1 ? " day left" : " days left");
+                String extra = (wk > 0 ? " · " + wk + " this week" : "") + (notes > 0 ? " · " + notes + (notes == 1 ? " note" : " notes") : "");
+                row.addView(a.tv(status + extra, 12, k.behind >= 1 && !k.complete ? Ds.DANGER : MainActivity.SUB, false));
+                final int pid = pl.id;
+                tappable(row, () -> showPlan(pid));
+                pc.addView(row);
+            }
+            if (pls.size() > 4) {
+                TextView more = a.tv("All " + pls.size() + " plans", 13, Ds.ORANGE, true);
+                more.setPadding(0, a.dp(10), 0, a.dp(6));
+                tappable(more, () -> goTab(2, null));
+                pc.addView(more);
+            }
+            box.addView(pc, a.lp(-1, -2, 0, 0, 0, 10));
+        }
+
         // next up: the three nearest countdowns
         java.util.List<Cd> cds2 = new java.util.ArrayList<>(Store.load(a));
         java.time.LocalDateTime nowT = java.time.LocalDateTime.now();

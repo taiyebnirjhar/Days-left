@@ -395,4 +395,18 @@ public class JournalE2ETest {
         new Reminders().onReceive(a, new android.content.Intent(Reminders.A_FIRE).putExtra("id", e.id));
         assertEquals(1, org.robolectric.Shadows.shadowOf(a.getSystemService(android.app.NotificationManager.class)).getAllNotifications().size());
     }
+
+    @Test public void insightsListsTheLearningPlansWithTheirProgress() {
+        Plan p = new Plan(); p.id = 3; p.name = "AI Engineering"; p.emoji = "📚"; p.start = java.time.LocalDate.now().toEpochDay() - 5; p.deadline = java.time.LocalDate.now().toEpochDay() + 20;
+        Learn.savePlans(a, new java.util.ArrayList<>(java.util.Arrays.asList(p)));
+        Item x = new Item(); x.id = 1; x.title = "RAG"; x.planId = 3; x.type = 3; x.mins = 20; x.done = true; x.doneAt = System.currentTimeMillis();
+        Item y = new Item(); y.id = 2; y.title = "Vector DB"; y.planId = 3; y.type = 3; y.mins = 20;
+        Learn.upsert(a, x); Learn.upsert(a, y);
+        Store.setNum(a, "tab", 3);
+        a.showHome();
+        View root = a.root;
+        assertTrue(Ui.texts(root).toString(), Ui.has(root, "Learning plans"));
+        assertTrue(Ui.has(root, "📚  AI Engineering"));
+        assertTrue(Ui.has(root, "1/2"));
+    }
 }
