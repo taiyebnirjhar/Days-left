@@ -42,6 +42,8 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
     private FrameLayout stage;
     private TranscriptView tv;
     private NoteBar nb;
+    private Zoomable zoom;
+    private int stageFixed;
     private boolean pausedByNote, theater;
     private TextView status, subView;
     private Transcript tr = new Transcript();
@@ -193,6 +195,9 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         stage = new FrameLayout(this);
         stage.setBackgroundColor(0xFF000000);
         stage.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        stage.setClipChildren(true);
+        zoom = new Zoomable(this, stage, web);
+        web.setOnTouchListener((v, ev) -> zoom.touch(ev));   // two fingers zoom the picture, one finger is YouTube's own
         subView = null;
         if (full) {
             subView = text("", 17, 0xFFFFFFFF, true);
@@ -247,7 +252,21 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         outer.setFitsSystemWindows(true);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         int w = getResources().getDisplayMetrics().widthPixels;
-        outer.addView(stage, new LinearLayout.LayoutParams(-1, w * 9 / 16));
+        int sh = getResources().getDisplayMetrics().heightPixels, pct = Store.num(this, "mdStagePct", 0);
+        stageFixed = pct > 0 ? sh * pct / 100 : 0;
+        outer.addView(stage, new LinearLayout.LayoutParams(-1, stageFixed > 0 ? stageFixed : w * 9 / 16));
+        outer.addView(new Grabber(this, new Grabber.Host() {
+            @Override public int height() { return stage.getHeight(); }
+            @Override public void set(int px) {
+                stageFixed = Math.max(dp(140), Math.min((int) (sh * 0.66f), px));
+                stage.getLayoutParams().height = stageFixed;
+                stage.requestLayout();
+            }
+            @Override public void done(int px, boolean tap) {
+                if (tap) { stageFixed = stageFixed > 0 ? 0 : (int) (sh * 0.5f); stage.getLayoutParams().height = stageFixed > 0 ? stageFixed : w * 9 / 16; stage.requestLayout(); }
+                Store.setNum(YoutubeActivity.this, "mdStagePct", stageFixed <= 0 ? 0 : Math.round(stageFixed * 100f / sh));
+            }
+        }), new LinearLayout.LayoutParams(-1, dp(18)));
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(4), dp(2), dp(6), 0);
@@ -285,6 +304,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
     private void openMore() {
         boolean sub = Store.flag(this, "mdSub", true);
         List<MoreSheet.Row> r = MoreSheet.rows();
+        if (zoom != null && zoom.zoomed()) r.add(new MoreSheet.Row("maximize", "Reset zoom", String.format(java.util.Locale.US, "%.1fx", zoom.zoom()), true, () -> zoom.reset()));
         r.add(new MoreSheet.Row("gauge", "Speed", (rate == (int) rate ? String.valueOf((int) rate) : String.valueOf(rate)) + "x", false, this::speedSheet));
         r.add(new MoreSheet.Row("captions", "Subtitles in full screen", onOff(sub), sub, () -> Store.setFlag(this, "mdSub", !Store.flag(this, "mdSub", true))));
         r.add(new MoreSheet.Row("pin", "Pin to Continue", onOff(item.pinned), item.pinned, this::togglePin));

@@ -56,6 +56,7 @@ public class MediaActivity extends Activity {
     private Runnable doneCb;
     private LinearLayout notes;
     private Runnable readyCb;
+    private Zoomable zoom;
     private TranscriptView tv;           // the transcript of the video screen (fills the room under the picture)
     private NoteBar nb;                  // the slim note bar at the bottom
     private boolean pausedByNote;
@@ -117,7 +118,7 @@ public class MediaActivity extends Activity {
     // ------------------------------------------------------------------ the picture area
     /** Black area for the video: full width at the video's own shape (capped), or the whole screen on its side. */
     private static final class Stage extends FrameLayout {
-        int vw = 16, vh = 9, maxH = 1 << 20;
+        int vw = 16, vh = 9, maxH = 1 << 20, fixedH;
         boolean full;
         View picture;
 
@@ -126,6 +127,7 @@ public class MediaActivity extends Activity {
         @Override protected void onMeasure(int ws, int hs) {
             int w = MeasureSpec.getSize(ws), hh;
             if (full) hh = MeasureSpec.getSize(hs);
+            else if (fixedH > 0) hh = fixedH;
             else hh = Math.max(w * 9 / 16, Math.min(maxH, (int) ((long) w * vh / Math.max(1, vw))));
             setMeasuredDimension(w, hh);
             for (int i = 0; i < getChildCount(); i++) {
@@ -231,7 +233,7 @@ public class MediaActivity extends Activity {
 
     // ------------------------------------------------------------------ the screen
     private void build() {
-        tv = null; nb = null; subView = null; tbox = null; ttext = null; tscroll = null; tfind = null; tstat = null; tver = -1; tcur = -1; bar = null; playBtn = null; playIcon = null; fsIcon = null; lockBtn = null; timeL = null; durL = null; ctl = null; stage = null; surf = null; notes = null; flash = null;
+        zoom = null; tv = null; nb = null; subView = null; tbox = null; ttext = null; tscroll = null; tfind = null; tstat = null; tver = -1; tcur = -1; bar = null; playBtn = null; playIcon = null; fsIcon = null; lockBtn = null; timeL = null; durL = null; ctl = null; stage = null; surf = null; notes = null; flash = null;
         boolean video = !audioMode;
         boolean full = video && (landscape() || fs || inPip);
         split = video && landscape() && !theater && !fs && !inPip;
@@ -316,6 +318,20 @@ public class MediaActivity extends Activity {
         outer.setFitsSystemWindows(true);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         outer.addView(stage, new LinearLayout.LayoutParams(-1, -2));
+        outer.addView(new Grabber(this, new Grabber.Host() {
+            @Override public int height() { return stage.getHeight(); }
+            @Override public void set(int px) {
+                int sh = getResources().getDisplayMetrics().heightPixels;
+                stage.fixedH = Math.max(dp(140), Math.min((int) (sh * 0.66f), px));
+                stage.requestLayout();
+            }
+            @Override public void done(int px, boolean tap) {
+                int sh = getResources().getDisplayMetrics().heightPixels;
+                if (tap) stage.fixedH = stage.fixedH > 0 ? 0 : (int) (sh * 0.5f);   // tap: natural size <-> big
+                stage.requestLayout();
+                Store.setNum(MediaActivity.this, "mdStagePct", stage.fixedH <= 0 ? 0 : Math.round(stage.fixedH * 100f / sh));
+            }
+        }), new LinearLayout.LayoutParams(-1, dp(18)));
         pane(outer, true);
         setContentView(outer);
         refreshMarks();
@@ -416,6 +432,7 @@ public class MediaActivity extends Activity {
         boolean bg = Store.flag(this, "mdBg", true), sub = Store.flag(this, "mdSub", true), tr = trOn();
         java.util.List<MoreSheet.Row> r = MoreSheet.rows();
         r.add(new MoreSheet.Row("gauge", "Speed", speedLabel(Player.speed), false, this::speedSheet));
+        if (zoom != null && zoom.zoomed()) r.add(new MoreSheet.Row("maximize", "Reset zoom", String.format(java.util.Locale.US, "%.1fx", zoom.zoom()), true, () -> zoom.reset()));
         if (!curKind.isEmpty() && !curKind.equals("l")) r.add(new MoreSheet.Row("layout_list", "Transcript", onOff(tr), tr, () -> {
             boolean on = !trOn();
             Store.setFlag(this, "trOn_" + item.id, on);
@@ -587,6 +604,10 @@ public class MediaActivity extends Activity {
         });
         stage.picture = surf;
         stage.addView(surf, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        zoom = new Zoomable(this, stage, surf);
+        zoom.onChange(z -> say(z <= 1.001f ? "Fit" : String.format(java.util.Locale.US, "%.1fx", z)));
+        int pct = Store.num(this, "mdStagePct", 0);
+        if (!full && pct > 0) stage.fixedH = getResources().getDisplayMetrics().heightPixels * pct / 100;
         buildControls(full);
         stage.addView(ctl, new FrameLayout.LayoutParams(-1, -1));
         subView = null;
@@ -782,7 +803,7 @@ public class MediaActivity extends Activity {
                 if (ctl.getVisibility() == View.VISIBLE && Player.isPlaying()) ctl.setVisibility(View.GONE); else keepShown();
                 return true;
             }
-            @Override public boolean onDoubleTap(MotionEvent e) { skip(e.getX() < stage.getWidth() / 2f ? -10 : 10); return true; }
+            @Override public boolean onDoubleTap(MotionEvent e) { if (zoom != null && zoom.zoomed()) { zoom.reset(); return true; } skip(e.getX() < stage.getWidth() / 2f ? -10 : 10); return true; }
             @Override public void onLongPress(MotionEvent e) {
                 if (e.getX() > stage.getWidth() / 2f && !boost && Player.isPlaying()) {
                     boost = true;
@@ -793,6 +814,7 @@ public class MediaActivity extends Activity {
                 }
             }
             @Override public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
+                if (zoom != null && zoom.zoomed()) { zoom.pan(dx, dy); return true; }   // zoomed in: a drag moves the picture
                 if (e1 == null || Math.abs(e2.getY() - e1.getY()) < Math.abs(e2.getX() - e1.getX()) || stage.getHeight() == 0) return false;
                 float delta = (e1.getY() - e2.getY()) / stage.getHeight();
                 if (e1.getX() < stage.getWidth() / 2f) {
@@ -814,6 +836,7 @@ public class MediaActivity extends Activity {
         stage.setOnTouchListener((v, ev) -> {
             if (inPip) return false;
             if (locked) { if (ev.getActionMasked() == MotionEvent.ACTION_UP) showLockBtn(); return true; }
+            if (zoom != null && zoom.touch(ev)) { gd.onTouchEvent(android.view.MotionEvent.obtain(ev.getDownTime(), ev.getEventTime(), MotionEvent.ACTION_CANCEL, 0, 0, 0)); return true; }
             boolean r = gd.onTouchEvent(ev);
             int a = ev.getActionMasked();
             if ((a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) && boost) {
