@@ -24,6 +24,19 @@ final class NoteBar extends LinearLayout {
         void edit(int id, String text);
         void list();
         int count();
+        void mode(boolean writing);   // the screen makes room: the picture stays, the rest steps aside
+    }
+
+    /** Keeps the screen above the keyboard and the system bars (Android 15 no longer resizes the window by itself). */
+    static void fitInsets(View v) {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            v.setOnApplyWindowInsetsListener((x, w) -> {
+                android.graphics.Insets b = w.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                android.graphics.Insets i = w.getInsets(android.view.WindowInsets.Type.ime());
+                x.setPadding(b.left, b.top, b.right, Math.max(b.bottom, i.bottom));
+                return android.view.WindowInsets.CONSUMED;
+            });
+        } else v.setFitsSystemWindows(true);
     }
 
     private final Host host;
@@ -63,6 +76,7 @@ final class NoteBar extends LinearLayout {
         in.setBackground(pill(MainActivity.CARD, 22, d));
         in.setPadding(Math.round(16 * d), Math.round(10 * d), Math.round(16 * d), Math.round(10 * d));
         in.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        in.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);   // sideways, the keyboard must not take the whole screen
         in.setOnFocusChangeListener((v, has) -> { if (has) open(); });
         line.addView(in, new LinearLayout.LayoutParams(0, -2, 1f));
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(Math.round(42 * d), Math.round(42 * d));
@@ -158,6 +172,7 @@ final class NoteBar extends LinearLayout {
         stamp.setVisibility(VISIBLE);
         actions.setVisibility(VISIBLE);
         in.setMinLines(2);
+        host.mode(true);
     }
 
     /** Put the bar in "writing" mode with text: from a transcript line, or to edit a note. */
@@ -184,6 +199,7 @@ final class NoteBar extends LinearLayout {
         if (m != null) m.hideSoftInputFromWindow(in.getWindowToken(), 0);
         in.clearFocus();
         if (paused) { paused = false; host.resumeAfterNote(); }
+        host.mode(false);
         refresh();
     }
 }

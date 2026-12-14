@@ -26,6 +26,30 @@ final class MoreSheet {
 
     static List<Row> rows() { return new ArrayList<>(); }
 
+    /** A small visible button (icon + short text) for things that must not hide in the menu, e.g. "1/3" files. */
+    static View pill(Context c, String icon, String text, Runnable go) {
+        float d = c.getResources().getDisplayMetrics().density;
+        LinearLayout p = new LinearLayout(c);
+        p.setGravity(Gravity.CENTER);
+        p.setPadding(Math.round(10 * d), 0, Math.round(12 * d), 0);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(MainActivity.CARD);
+        g.setCornerRadius(16 * d);
+        p.setBackground(g);
+        p.addView(Ic.view(c, icon, 16, Ds.ORANGE));
+        TextView t = new TextView(c);
+        t.setText(text);
+        t.setTextSize(13);
+        t.setTextColor(MainActivity.TXT);
+        t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.leftMargin = Math.round(6 * d);
+        p.addView(t, lp);
+        p.setContentDescription("Files in this item");
+        p.setOnClickListener(v -> go.run());
+        return p;
+    }
+
     static Dialog show(Context c, boolean dark, String title, List<Row> rows) {
         float d = c.getResources().getDisplayMetrics().density;
         Dialog dlg = new Dialog(c, dark ? android.R.style.Theme_Material_Dialog_NoActionBar : android.R.style.Theme_Material_Light_Dialog_NoActionBar);

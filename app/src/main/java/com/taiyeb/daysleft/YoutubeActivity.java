@@ -42,6 +42,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
     private FrameLayout stage;
     private TranscriptView tv;
     private NoteBar nb;
+    private View grabV, titleV;
     private Zoomable zoom;
     private int stageFixed;
     private boolean pausedByNote, theater;
@@ -66,7 +67,11 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
                 tv.setTranscript(tr);
                 tv.tick();
                 String s = fetching ? "Getting the transcript…" : !fetchError.isEmpty() ? fetchError : "";
-                if (ytError == 101 || ytError == 150 || ytError == 153) s = "This video can't be played here. Open it in YouTube.";
+                boolean embedErr = ytError == 101 || ytError == 150 || ytError == 152 || ytError == 153;
+                if (embedErr && !retried) {   // once more through YouTube's privacy-enhanced embed address
+                    retried = true; ytError = 0;
+                    web.loadDataWithBaseURL(BASE, page(vid, (int) Math.max(startAt, ytPos), true), "text/html", "utf-8", null);
+                } else if (embedErr) s = "This video can't be played here. Use Open in YouTube in the menu.";
                 tv.setStatus(s);
             }
             h.postDelayed(this, 300);
@@ -115,7 +120,8 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         ws.setMediaPlaybackRequiresUserGesture(false);
         web.setBackgroundColor(0xFF000000);
         web.addJavascriptInterface(new Bridge(), "Android");
-        web.loadDataWithBaseURL("https://www.youtube.com", page(vid, (int) start), "text/html", "utf-8", null);
+        startAt = (int) start;
+        web.loadDataWithBaseURL(BASE, page(vid, startAt, false), "text/html", "utf-8", null);
         tv = new TranscriptView(this, this);
         nb = new NoteBar(this, new NoteBar.Host() {
             @Override public double pos() { return YoutubeActivity.this.pos(); }
@@ -129,17 +135,23 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             @Override public void edit(int id, String text) { updateNote(id, text); }
             @Override public void list() { notesSheet(); }
             @Override public int count() { return mine().size(); }
+            @Override public void mode(boolean writing) { writingMode(writing); }
         });
         build();
         loadTranscript();
         h.post(tick);
     }
 
-    private static String page(String id, int start) {
+    // YouTube wants an embedding app to say who it is: the page's address is the app id (the documented way for an Android WebView)
+    private static final String BASE = "https://com.taiyeb.daysleft";
+    private int startAt;
+    private boolean retried;
+
+    private static String page(String id, int start, boolean nocookie) {
         return "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style></head><body><div id='p'></div>"
                 + "<script src='https://www.youtube.com/iframe_api'></script><script>var pl;"
-                + "function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{videoId:'" + id + "',width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,start:" + start + "},"
+                + "function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{videoId:'" + id + "',width:'100%',height:'100%'," + (nocookie ? "host:'https://www.youtube-nocookie.com'," : "") + "playerVars:{playsinline:1,rel:0,enablejsapi:1,origin:'" + BASE + "',start:" + start + "},"
                 + "events:{onStateChange:function(e){Android.state(e.data)},onError:function(e){Android.error(e.data)}}});}"
                 + "setInterval(function(){if(pl&&pl.getCurrentTime){Android.pos(pl.getCurrentTime(),pl.getDuration());}},250);</script></body></html>";
     }
@@ -213,13 +225,29 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             return;
         }
 
+        grabV = null; titleV = null;
         if (split) {   // landscape: a big picture on the left, transcript and notes beside it
             LinearLayout row = new LinearLayout(this);
             row.setBackgroundColor(MainActivity.BG);
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
                     | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
             getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            row.addView(stage, new LinearLayout.LayoutParams(0, -1, 0.62f));
+            NoteBar.fitInsets(row);
+            final int sw = getResources().getDisplayMetrics().widthPixels;
+            row.addView(stage, new LinearLayout.LayoutParams(sw * Math.max(35, Math.min(80, Store.num(this, "mdSplitPct", 62))) / 100, -1));
+            row.addView(new Grabber(this, true, new Grabber.Host() {
+                @Override public int size() { return stage.getWidth(); }
+                @Override public void set(int px) {
+                    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) stage.getLayoutParams();
+                    lp.width = Math.max((int) (sw * 0.35f), Math.min((int) (sw * 0.8f), px));
+                    stage.setLayoutParams(lp);
+                }
+                @Override public void done(int px, boolean tap) {
+                    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) stage.getLayoutParams();
+                    if (tap) { lp.width = sw * (lp.width > sw * 0.7f ? 62 : 78) / 100; stage.setLayoutParams(lp); }
+                    Store.setNum(YoutubeActivity.this, "mdSplitPct", Math.round(lp.width * 100f / sw));
+                }
+            }), new LinearLayout.LayoutParams(dp(16), -1));
             LinearLayout right = new LinearLayout(this);
             right.setOrientation(LinearLayout.VERTICAL);
             LinearLayout bar = new LinearLayout(this);
@@ -232,6 +260,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             tt.setSingleLine(true);
             tt.setEllipsize(android.text.TextUtils.TruncateAt.END);
             bar.addView(tt, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (item.media.size() > 1) bar.addView(MoreSheet.pill(this, "list_video", (mi + 1) + "/" + item.media.size(), this::filesSheet), lp(-2, dp(32), 0, 0, 4, 0));
             ImageView mo = Ic.view(this, "ellipsis", 22, MainActivity.TXT);
             mo.setPadding(dp(9), dp(9), dp(9), dp(9));
             mo.setOnClickListener(v -> openMore());
@@ -241,7 +270,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             tp2.setMargins(dp(8), 0, dp(12), 0);
             right.addView(tv, tp2);
             right.addView(nb, new LinearLayout.LayoutParams(-1, -2));
-            row.addView(right, new LinearLayout.LayoutParams(0, -1, 0.38f));
+            row.addView(right, new LinearLayout.LayoutParams(0, -1, 1f));
             setContentView(row);
             return;
         }
@@ -249,16 +278,18 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setBackgroundColor(MainActivity.BG);
-        outer.setFitsSystemWindows(true);
+        NoteBar.fitInsets(outer);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         int w = getResources().getDisplayMetrics().widthPixels;
         int sh = getResources().getDisplayMetrics().heightPixels, pct = Store.num(this, "mdStagePct", 40);
         stageFixed = pct > 0 ? sh * pct / 100 : 0;
+        // the player keeps one tall size and is centred, the frame around it grows and shrinks: dragging never re-lays-out the web page
+        web.setLayoutParams(new FrameLayout.LayoutParams(-1, (int) (sh * 0.66f), Gravity.CENTER));
         outer.addView(stage, new LinearLayout.LayoutParams(-1, stageFixed > 0 ? stageFixed : w * 9 / 16));
-        outer.addView(new Grabber(this, new Grabber.Host() {
-            @Override public int height() { return stage.getHeight(); }
+        grabV = new Grabber(this, false, new Grabber.Host() {
+            @Override public int size() { return stage.getHeight(); }
             @Override public void set(int px) {
-                stageFixed = Math.max(dp(140), Math.min((int) (sh * 0.66f), px));
+                stageFixed = Math.max(w * 9 / 16, Math.min((int) (sh * 0.66f), px));
                 stage.getLayoutParams().height = stageFixed;
                 stage.requestLayout();
             }
@@ -266,10 +297,12 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
                 if (tap) { stageFixed = stageFixed > 0 ? 0 : (int) (sh * 0.4f); stage.getLayoutParams().height = stageFixed > 0 ? stageFixed : w * 9 / 16; stage.requestLayout(); }
                 Store.setNum(YoutubeActivity.this, "mdStagePct", stageFixed <= 0 ? -1 : Math.round(stageFixed * 100f / sh));
             }
-        }), new LinearLayout.LayoutParams(-1, dp(18)));
+        });
+        outer.addView(grabV, new LinearLayout.LayoutParams(-1, dp(18)));
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(4), dp(2), dp(6), 0);
+        titleV = top;
         ImageView back = Ic.view(this, "chevron_left", 26, MainActivity.TXT);
         back.setPadding(dp(8), dp(8), dp(8), dp(8));
         back.setContentDescription("Back");
@@ -279,6 +312,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (item.media.size() > 1) top.addView(MoreSheet.pill(this, "list_video", (mi + 1) + "/" + item.media.size(), this::filesSheet), lp(-2, dp(34), 0, 0, 4, 0));
         ImageView more = Ic.view(this, "ellipsis", 22, MainActivity.TXT);
         more.setPadding(dp(10), dp(10), dp(10), dp(10));
         more.setContentDescription("More");
@@ -298,6 +332,18 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         super.onBackPressed();
     }
 
+    /** While you write: the picture stays at its natural size, the rest steps aside, so the note box and the picture are both above the keyboard. */
+    private void writingMode(boolean w) {
+        if (tv != null) tv.setVisibility(w ? View.GONE : View.VISIBLE);
+        if (titleV != null) titleV.setVisibility(w ? View.GONE : View.VISIBLE);
+        if (grabV != null) grabV.setVisibility(w ? View.GONE : View.VISIBLE);
+        if (stage != null && stage.getLayoutParams() instanceof LinearLayout.LayoutParams && grabV != null) {
+            int ww = getResources().getDisplayMetrics().widthPixels;
+            stage.getLayoutParams().height = w || stageFixed <= 0 ? ww * 9 / 16 : stageFixed;
+            stage.requestLayout();
+        }
+    }
+
     private static String onOff(boolean b) { return b ? "On" : "Off"; }
 
     /** The "..." menu: everything that is not needed every second. */
@@ -308,6 +354,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         r.add(new MoreSheet.Row("gauge", "Speed", (rate == (int) rate ? String.valueOf((int) rate) : String.valueOf(rate)) + "x", false, this::speedSheet));
         r.add(new MoreSheet.Row("captions", "Subtitles in full screen", onOff(sub), sub, () -> Store.setFlag(this, "mdSub", !Store.flag(this, "mdSub", true))));
         r.add(new MoreSheet.Row("pin", "Pin to Continue", onOff(item.pinned), item.pinned, this::togglePin));
+        if (item.media.size() > 1) r.add(new MoreSheet.Row("list_video", "Videos in this item", String.valueOf(item.media.size()), false, this::filesSheet));
         r.add(new MoreSheet.Row("notebook_pen", "Notes and bookmarks", String.valueOf(mine().size()), false, this::notesSheet));
         if (Build.VERSION.SDK_INT >= 26 && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE))
             r.add(new MoreSheet.Row("picture_in_picture_2", "Picture in picture", "", false, this::enterPip));
@@ -326,6 +373,30 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             r.add(new MoreSheet.Row("gauge", (sp == (int) sp ? String.valueOf((int) sp) : String.valueOf(sp)) + "x", on ? "Now" : "", on, () -> { rate = sp; js("pl.setPlaybackRate(" + sp + ");"); }));
         }
         MoreSheet.show(this, dark, "Speed", r);
+    }
+
+    /** Every video / link of the item: pick another one. */
+    private void filesSheet() {
+        List<MoreSheet.Row> r = MoreSheet.rows();
+        for (int i = 0; i < item.media.size(); i++) {
+            final int idx = i;
+            Media m = item.media.get(i);
+            boolean now = idx == mi;
+            String name = m.n.isEmpty() ? Learn.hostOf(m.u) : m.n;
+            r.add(new MoreSheet.Row(YoutubeCaptions.idOf(m.u) != null ? "monitor_play" : "link", name, now ? "Playing" : m.pos > 5 ? JournalUi.fmtMs(m.pos * 1000L) : "", now, () -> openMedia(idx)));
+        }
+        MoreSheet.show(this, dark, "In this item", r);
+    }
+
+    private void openMedia(int idx) {
+        if (idx == mi) return;
+        Media m = item.media.get(idx);
+        if (YoutubeCaptions.idOf(m.u) != null) {
+            startActivity(new Intent(this, YoutubeActivity.class).putExtra("id", item.id).putExtra("mi", idx));
+            finish();
+        } else {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(m.u))); } catch (Exception e) { Toast.makeText(this, "Can't open that link", Toast.LENGTH_SHORT).show(); }
+        }
     }
 
     private void notesSheet() {

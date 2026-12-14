@@ -31,5 +31,7 @@ public class WatchSplitTest {
         View root = m.getWindow().getDecorView();
         assertTrue("the note bar is beside the picture", has(root, "Write a note"));
         assertTrue("the transcript is beside the picture", has(root, "Find in the transcript"));
+        for (View v : Ui.all(root)) if (v instanceof EditText && "Write a note".contentEquals(((EditText) v).getHint()))
+            assertTrue("the keyboard must not go full screen over the picture", (((EditText) v).getImeOptions() & android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI) != 0);
     }
 }

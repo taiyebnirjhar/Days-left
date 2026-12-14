@@ -57,6 +57,7 @@ public class MediaActivity extends Activity {
     private LinearLayout notes;
     private Runnable readyCb;
     private Zoomable zoom;
+    private View grabV, titleV;
     private LinearLayout seekRow;        // upright: the seek bar lives under the picture, so nothing covers it
     private TranscriptView tv;           // the transcript of the video screen (fills the room under the picture)
     private NoteBar nb;                  // the slim note bar at the bottom
@@ -234,7 +235,7 @@ public class MediaActivity extends Activity {
 
     // ------------------------------------------------------------------ the screen
     private void build() {
-        seekRow = null; zoom = null; tv = null; nb = null; subView = null; tbox = null; ttext = null; tscroll = null; tfind = null; tstat = null; tver = -1; tcur = -1; bar = null; playBtn = null; playIcon = null; fsIcon = null; lockBtn = null; timeL = null; durL = null; ctl = null; stage = null; surf = null; notes = null; flash = null;
+        grabV = null; titleV = null; seekRow = null; zoom = null; tv = null; nb = null; subView = null; tbox = null; ttext = null; tscroll = null; tfind = null; tstat = null; tver = -1; tcur = -1; bar = null; playBtn = null; playIcon = null; fsIcon = null; lockBtn = null; timeL = null; durL = null; ctl = null; stage = null; surf = null; notes = null; flash = null;
         boolean video = !audioMode;
         boolean full = video && (landscape() || fs || inPip);
         split = video && landscape() && !theater && !fs && !inPip;
@@ -316,15 +317,15 @@ public class MediaActivity extends Activity {
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setBackgroundColor(MainActivity.BG);
-        outer.setFitsSystemWindows(true);
+        NoteBar.fitInsets(outer);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         outer.addView(stage, new LinearLayout.LayoutParams(-1, -2));
         if (seekRow != null) outer.addView(seekRow, new LinearLayout.LayoutParams(-1, dp(30)));
-        outer.addView(new Grabber(this, new Grabber.Host() {
-            @Override public int height() { return stage.getHeight(); }
+        grabV = new Grabber(this, false, new Grabber.Host() {
+            @Override public int size() { return stage.getHeight(); }
             @Override public void set(int px) {
                 int sh = getResources().getDisplayMetrics().heightPixels;
-                stage.fixedH = Math.max(dp(140), Math.min((int) (sh * 0.66f), px));
+                stage.fixedH = Math.max(dp(160), Math.min((int) (sh * 0.66f), px));
                 stage.requestLayout();
             }
             @Override public void done(int px, boolean tap) {
@@ -333,7 +334,8 @@ public class MediaActivity extends Activity {
                 stage.requestLayout();
                 Store.setNum(MediaActivity.this, "mdStagePct", stage.fixedH <= 0 ? -1 : Math.round(stage.fixedH * 100f / sh));
             }
-        }), new LinearLayout.LayoutParams(-1, dp(18)));
+        });
+        outer.addView(grabV, new LinearLayout.LayoutParams(-1, dp(18)));
         pane(outer, true);
         setContentView(outer);
         refreshMarks();
@@ -346,12 +348,27 @@ public class MediaActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setBackgroundColor(MainActivity.BG);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        row.addView(stage, new LinearLayout.LayoutParams(0, -1, 0.62f));
+        NoteBar.fitInsets(row);
+        final int sw = getResources().getDisplayMetrics().widthPixels;
+        row.addView(stage, new LinearLayout.LayoutParams(sw * Math.max(35, Math.min(80, Store.num(this, "mdSplitPct", 62))) / 100, -1));
+        row.addView(new Grabber(this, true, new Grabber.Host() {
+            @Override public int size() { return stage.getWidth(); }
+            @Override public void set(int px) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) stage.getLayoutParams();
+                lp.width = Math.max((int) (sw * 0.35f), Math.min((int) (sw * 0.8f), px));
+                stage.setLayoutParams(lp);
+            }
+            @Override public void done(int px, boolean tap) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) stage.getLayoutParams();
+                if (tap) { lp.width = sw * (lp.width > sw * 0.7f ? 62 : 78) / 100; stage.setLayoutParams(lp); }
+                Store.setNum(MediaActivity.this, "mdSplitPct", Math.round(lp.width * 100f / sw));
+            }
+        }), new LinearLayout.LayoutParams(dp(16), -1));
         LinearLayout right = new LinearLayout(this);
         right.setOrientation(LinearLayout.VERTICAL);
         right.setPadding(0, dp(8), 0, 0);
         pane(right, false);
-        row.addView(right, new LinearLayout.LayoutParams(0, -1, 0.38f));
+        row.addView(right, new LinearLayout.LayoutParams(0, -1, 1f));
         setContentView(row);
         refreshMarks();
         wirePlayer();
@@ -379,12 +396,13 @@ public class MediaActivity extends Activity {
             names.addView(sub);
         }
         titleRow.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (item.media.size() > 1) titleRow.addView(MoreSheet.pill(this, "list_video", (item.mcur + 1) + "/" + item.media.size(), this::filesSheet), lp(-2, dp(34), 0, 0, 4, 0));
         android.widget.ImageView more = Ic.view(this, "ellipsis", 22, MainActivity.TXT);
         more.setPadding(dp(10), dp(10), dp(10), dp(10));
         more.setContentDescription("More");
         more.setOnClickListener(v -> openMore());
         titleRow.addView(more, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        if (withTitle) outer.addView(titleRow, new LinearLayout.LayoutParams(-1, -2));
+        if (withTitle) { titleV = titleRow; outer.addView(titleRow, new LinearLayout.LayoutParams(-1, -2)); }
         if (!curKind.isEmpty() && !curKind.equals("l")) {
             tv = new TranscriptView(this, new TranscriptView.Host() {
                 @Override public double pos() { return testPos >= 0 ? testPos : Player.pos(); }
@@ -409,8 +427,21 @@ public class MediaActivity extends Activity {
             @Override public void edit(int id, String text) { updateNote(id, text); }
             @Override public void list() { notesSheet(); }
             @Override public int count() { return noteCount(); }
+            @Override public void mode(boolean writing) { writingMode(writing); }
         });
         outer.addView(nb, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** While you write: the picture stays (at its natural size), the title, handle and transcript step aside, so the note box and the picture are both visible above the keyboard. */
+    private void writingMode(boolean w) {
+        if (tv != null) tv.setVisibility(w ? View.GONE : View.VISIBLE);
+        if (titleV != null) titleV.setVisibility(w ? View.GONE : View.VISIBLE);
+        if (grabV != null) grabV.setVisibility(w ? View.GONE : View.VISIBLE);
+        if (stage != null && !split && !stage.full) {
+            int pct = Store.num(this, "mdStagePct", 40);
+            stage.fixedH = w || pct <= 0 ? 0 : getResources().getDisplayMetrics().heightPixels * pct / 100;
+            stage.requestLayout();
+        }
     }
 
     private int noteCount() {
@@ -691,6 +722,7 @@ public class MediaActivity extends Activity {
             paintCc(cc);
             cc.setOnClickListener(v -> { Store.setFlag(this, "mdSub", !Store.flag(this, "mdSub", true)); paintCc(cc); keepShown(); });
             top.addView(cc, lp(dp(40), dp(36), 0, 0, 6, 0));
+            if (item.media.size() > 1) top.addView(MoreSheet.pill(this, "list_video", (item.mcur + 1) + "/" + item.media.size(), this::filesSheet), lp(-2, dp(36), 0, 0, 6, 0));
             View mo = ibtn("ellipsis", "More");
             mo.setOnClickListener(v -> openMore());
             top.addView(mo, lp(dp(40), dp(36), 0, 0, 6, 0));
@@ -1082,6 +1114,7 @@ public class MediaActivity extends Activity {
         in.setTextColor(MainActivity.TXT);
         in.setTextSize(16);
         in.setMinLines(3);
+        in.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
         in.setGravity(Gravity.TOP);
         in.setBackground(round(MainActivity.CARD, 16));
         in.setPadding(dp(14), dp(12), dp(14), dp(12));
