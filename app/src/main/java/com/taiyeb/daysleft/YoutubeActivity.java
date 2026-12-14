@@ -198,7 +198,74 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
 
     private void detach(View v) { if (v != null && v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v); }
 
+    // ---- touch lock (same as the file player): every touch on the picture is swallowed, a tap shows an unlock padlock for 3 s
+    private boolean locked;
+    private View lockBtn;
+    private final Runnable hideLock = () -> { if (lockBtn != null) lockBtn.setVisibility(View.GONE); };
+
+    private void lockScreen() {
+        locked = true;
+        addLockOverlay();
+        Toast.makeText(this, "Screen locked. Tap, then the padlock, to unlock.", Toast.LENGTH_SHORT).show();
+    }
+
+    private void addLockOverlay() {
+        if (stage == null) return;
+        FrameLayout ov = new FrameLayout(this);
+        ov.setClickable(true);
+        LinearLayout b = new LinearLayout(this);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(round(0xAA000000, 28));
+        b.addView(Ic.view(this, "lock", 22, 0xFFFFFFFF));
+        b.setContentDescription("Unlock");
+        b.setVisibility(View.GONE);
+        b.setOnClickListener(v -> { locked = false; stage.removeView(ov); });
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.END | Gravity.CENTER_VERTICAL);
+        p.rightMargin = dp(24);
+        ov.addView(b, p);
+        ov.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) { b.setVisibility(View.VISIBLE); h.removeCallbacks(hideLock); h.postDelayed(hideLock, 3000); }
+            return true;
+        });
+        lockBtn = b;
+        stage.addView(ov, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private LinearLayout darkBtn(String icon, String desc, Runnable go) {
+        LinearLayout t = new LinearLayout(this);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(round(0x99333333, 16));
+        t.addView(Ic.view(this, icon, 18, 0xFFFFFFFF));
+        t.setContentDescription(desc);
+        t.setOnClickListener(v -> go.run());
+        return t;
+    }
+
+    /** A small sheet for a note when only the picture is shown: stamped with the moment it was opened, the video pauses meanwhile. */
+    private void noteDialog() {
+        final long ms = (long) (pos() * 1000);
+        final boolean resume = ytState == 1 && Store.flag(this, "mdNotePause", true);
+        if (resume) js("pl.pauseVideo();");
+        EditText in = new EditText(this);
+        in.setHint("What matters here?");
+        in.setMinLines(3);
+        in.setGravity(Gravity.TOP);
+        in.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
+        in.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        new android.app.AlertDialog.Builder(this, dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle("Note at " + JournalUi.fmtMs(ms)).setView(in)
+                .setPositiveButton("Save", (d, w) -> { if (!in.getText().toString().trim().isEmpty()) saveNote(in.getText().toString(), ms, false); })
+                .setNegativeButton("Cancel", null)
+                .setOnDismissListener(d -> { if (resume && !isFinishing()) js("pl.playVideo();"); })
+                .show();
+    }
+
     private void build() {
+        buildInner();
+        if (locked) addLockOverlay();
+    }
+
+    private void buildInner() {
         boolean split = landscape() && !theater && !pip;
         boolean full = (landscape() || pip) && !split;
         getWindow().getDecorView().setSystemUiVisibility(full ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -221,6 +288,18 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             sp.leftMargin = sp.rightMargin = dp(48);
             sp.topMargin = dp(14);
             stage.addView(subView, sp);   // at the top: YouTube's own controls use the bottom
+            if (!pip) {   // picture only: the few buttons that matter, in a column at the right edge (YouTube's own controls use the top and the bottom)
+                LinearLayout col = new LinearLayout(this);
+                col.setOrientation(LinearLayout.VERTICAL);
+                col.addView(darkBtn("pen_line", "Write a note", this::noteDialog), lp(dp(42), dp(40), 0, 0, 0, 8));
+                col.addView(darkBtn("bookmark", "Bookmark this moment", () -> saveNote("", (long) (pos() * 1000), true)), lp(dp(42), dp(40), 0, 0, 0, 8));
+                col.addView(darkBtn("lock", "Lock the screen", this::lockScreen), lp(dp(42), dp(40), 0, 0, 0, 8));
+                if (landscape()) col.addView(darkBtn("minimize", "Show the transcript", () -> { theater = false; build(); }), lp(dp(42), dp(40), 0, 0, 0, 8));
+                col.addView(darkBtn("ellipsis", "More", this::openMore), new LinearLayout.LayoutParams(dp(42), dp(40)));
+                FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL);
+                cp.rightMargin = dp(10);
+                stage.addView(col, cp);
+            }
             setContentView(stage);
             return;
         }
@@ -261,11 +340,21 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
             tt.setEllipsize(android.text.TextUtils.TruncateAt.END);
             bar.addView(tt, new LinearLayout.LayoutParams(0, -2, 1f));
             if (item.media.size() > 1) bar.addView(MoreSheet.pill(this, "list_video", (mi + 1) + "/" + item.media.size(), this::filesSheet), lp(-2, dp(32), 0, 0, 4, 0));
+            ImageView lk = Ic.view(this, "lock", 20, MainActivity.TXT);
+            lk.setPadding(dp(9), dp(9), dp(9), dp(9));
+            lk.setContentDescription("Lock the screen");
+            lk.setOnClickListener(v -> lockScreen());
+            bar.addView(lk, new LinearLayout.LayoutParams(dp(40), dp(40)));
             ImageView rot = Ic.view(this, "rotate_cw", 20, MainActivity.TXT);
             rot.setPadding(dp(9), dp(9), dp(9), dp(9));
             rot.setContentDescription("Turn upright");
             rot.setOnClickListener(v -> { forcedLand = false; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT); });
             bar.addView(rot, new LinearLayout.LayoutParams(dp(40), dp(40)));
+            ImageView po = Ic.view(this, "maximize", 20, MainActivity.TXT);
+            po.setPadding(dp(9), dp(9), dp(9), dp(9));
+            po.setContentDescription("Picture only");
+            po.setOnClickListener(v -> { theater = true; build(); });
+            bar.addView(po, new LinearLayout.LayoutParams(dp(40), dp(40)));
             ImageView mo = Ic.view(this, "ellipsis", 22, MainActivity.TXT);
             mo.setPadding(dp(9), dp(9), dp(9), dp(9));
             mo.setOnClickListener(v -> openMore());
@@ -335,6 +424,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
 
     /** Back steps out of the last state: a note being written, picture-only, a turned screen; only then it leaves. */
     private void goBack() {
+        if (locked) { if (lockBtn != null) { lockBtn.setVisibility(View.VISIBLE); h.removeCallbacks(hideLock); h.postDelayed(hideLock, 3000); } return; }
         if (nb != null && nb.writing()) { nb.close(); return; }
         if (landscape() && theater) { theater = false; build(); return; }
         if (landscape() && forcedLand) { forcedLand = false; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT); return; }
@@ -345,7 +435,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
 
     /** While you write: the picture stays at its natural size, the rest steps aside, so the note box and the picture are both above the keyboard. */
     private void writingMode(boolean w) {
-        if (tv != null) tv.setVisibility(w ? View.GONE : View.VISIBLE);
+        if (tv != null) tv.setVisibility(w && grabV != null ? View.GONE : View.VISIBLE);   // upright the room is needed; beside the picture the transcript stays
         if (titleV != null) titleV.setVisibility(w ? View.GONE : View.VISIBLE);
         if (grabV != null) grabV.setVisibility(w ? View.GONE : View.VISIBLE);
         if (stage != null && stage.getLayoutParams() instanceof LinearLayout.LayoutParams && grabV != null) {
@@ -364,6 +454,7 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         if (zoom != null && zoom.zoomed()) r.add(new MoreSheet.Row("maximize", "Reset zoom", String.format(java.util.Locale.US, "%.1fx", zoom.zoom()), true, () -> zoom.reset()));
         r.add(new MoreSheet.Row("gauge", "Speed", (rate == (int) rate ? String.valueOf((int) rate) : String.valueOf(rate)) + "x", false, this::speedSheet));
         r.add(new MoreSheet.Row("captions", "Subtitles in full screen", onOff(sub), sub, () -> Store.setFlag(this, "mdSub", !Store.flag(this, "mdSub", true))));
+        r.add(new MoreSheet.Row("lock", "Lock the screen", "", false, this::lockScreen));
         r.add(new MoreSheet.Row("pin", "Pin to Continue", onOff(item.pinned), item.pinned, this::togglePin));
         if (item.media.size() > 1) r.add(new MoreSheet.Row("list_video", "Videos in this item", String.valueOf(item.media.size()), false, this::filesSheet));
         r.add(new MoreSheet.Row("notebook_pen", "Notes and bookmarks", String.valueOf(mine().size()), false, this::notesSheet));

@@ -434,7 +434,7 @@ public class MediaActivity extends Activity {
 
     /** While you write: the picture stays (at its natural size), the title, handle and transcript step aside, so the note box and the picture are both visible above the keyboard. */
     private void writingMode(boolean w) {
-        if (tv != null) tv.setVisibility(w ? View.GONE : View.VISIBLE);
+        if (tv != null) tv.setVisibility(w && !split ? View.GONE : View.VISIBLE);   // upright the room is needed; beside the picture the transcript stays
         if (titleV != null) titleV.setVisibility(w ? View.GONE : View.VISIBLE);
         if (grabV != null) grabV.setVisibility(w ? View.GONE : View.VISIBLE);
         if (stage != null && !split && !stage.full) {
