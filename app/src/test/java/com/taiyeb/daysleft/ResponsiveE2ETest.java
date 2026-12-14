@@ -53,6 +53,14 @@ public class ResponsiveE2ETest {
         int w = a.getResources().getDisplayMetrics().widthPixels, h = a.getResources().getDisplayMetrics().heightPixels;
         String tag = q + " font " + fs;
         View root = a.getWindow().getDecorView();
+        Item it = new Item(); it.id = 1; it.title = "A very long book title that goes on and on, to see how a card copes with it"; it.pdf = "content://x";
+        Learn.saveItems(a, java.util.Collections.singletonList(it));
+        for (int i = 0; i < 3; i++) {
+            Entry e = new Entry(); e.title = "An entry with a rather long title that has to be cut somewhere " + i; e.body = "☐ first thing to do today\n☑ second thing that is done already\nand some more text to fill the card";
+            e.quote = "A quote from a book that is long enough to wrap onto several lines on a small phone screen."; e.labels.add("Reading"); e.labels.add("a-longer-label"); e.labels.add("third"); e.book = 1; e.page = 3;
+            Journal.put(a, e);
+        }
+        a.journal.mode = 1;   // the calendar view
         for (int t = 0; t < 5; t++) {
             Store.setNum(a, "tab", t);
             a.renderList();

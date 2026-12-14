@@ -52,6 +52,34 @@ final class Learn {
     static final int[] MINS = {360, 540, 45, 20, 10, 30};
     static final Pattern URL = Pattern.compile("https?://\\S+");
 
+    // ---------- search ----------
+    static final String[] FILTERS = {"All", "Reading", "Finished", "With audio", "Saved"};
+
+    /** Items matching the text (title, file names, link, plan name, type; every word must appear) and one of FILTERS. Unfinished first, then newest. */
+    static List<Item> search(List<Item> all, List<Plan> plans, String q, String filter) {
+        String[] words = q == null ? new String[0] : q.toLowerCase(Locale.ROOT).trim().split("\\s+");
+        Map<Integer, String> pn = new HashMap<>();
+        for (Plan p : plans) pn.put(p.id, p.name);
+        List<Item> out = new ArrayList<>();
+        for (Item i : all) {
+            boolean book = !i.pdf.isEmpty();
+            boolean ok;
+            switch (filter == null ? "All" : filter) {
+                case "Reading": ok = book && !i.done; break;
+                case "Finished": ok = i.done; break;
+                case "With audio": ok = !i.audio.isEmpty() || i.speak; break;
+                case "Saved": ok = !book && !i.done; break;
+                default: ok = true;
+            }
+            if (!ok) continue;
+            String hay = (i.title + " " + i.pdfName + " " + i.audioName + " " + i.url + " " + pn.getOrDefault(i.planId, "") + " " + TYPES[Math.max(0, Math.min(TYPES.length - 1, i.type))]).toLowerCase(Locale.ROOT);
+            for (String w : words) if (!w.isEmpty() && !hay.contains(w)) { ok = false; break; }
+            if (ok) out.add(i);
+        }
+        out.sort((x, y) -> x.done != y.done ? (x.done ? 1 : -1) : Long.compare(y.added, x.added));
+        return out;
+    }
+
     // ---------- storage ----------
     static List<Plan> plans(Context c) {
         List<Plan> out = new ArrayList<>();

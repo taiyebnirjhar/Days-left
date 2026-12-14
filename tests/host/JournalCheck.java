@@ -105,6 +105,26 @@ public class JournalCheck {
         ok(Journal.stamp(at(today.minusDays(1), 18), today).equals("Yesterday 18:00"), "stamp yesterday");
         ok(Journal.stamp(at(LocalDate.of(2025, 3, 2), 9), today).equals("2 Mar 2025"), "stamp other year");
 
+        // library search
+        List<Item> its = new ArrayList<>();
+        Item b1 = new Item(); b1.id = 1; b1.title = "Deep Work"; b1.pdf = "content://x"; b1.added = 10; its.add(b1);
+        Item b2 = new Item(); b2.id = 2; b2.title = "Atomic Habits"; b2.pdf = "content://y"; b2.audio = "content://a"; b2.done = true; b2.added = 20; its.add(b2);
+        Item b3 = new Item(); b3.id = 3; b3.title = "Some podcast"; b3.type = 2; b3.url = "https://example.com/ep"; b3.added = 30; its.add(b3);
+        Item b4 = new Item(); b4.id = 4; b4.title = "Essentialism"; b4.planId = 9; b4.pdf = "content://z"; b4.speak = true; b4.added = 5; its.add(b4);
+        Plan pl = new Plan(); pl.id = 9; pl.name = "Summer reading";
+        List<Plan> pls = Collections.singletonList(pl);
+        ok(Learn.search(its, pls, "", "All").size() == 4, "no query = all");
+        ok(Learn.search(its, pls, "deep", "All").size() == 1, "title word");
+        ok(Learn.search(its, pls, "HABITS atomic", "All").size() == 1, "every word, any order, any case");
+        ok(Learn.search(its, pls, "summer", "All").get(0).id == 4, "plan name matches");
+        ok(Learn.search(its, pls, "podcast", "All").size() == 1 && Learn.search(its, pls, "example.com", "All").size() == 1, "type and link");
+        ok(Learn.search(its, pls, "", "Reading").size() == 2, "reading = books not finished");
+        ok(Learn.search(its, pls, "", "Finished").size() == 1 && Learn.search(its, pls, "", "Finished").get(0).id == 2, "finished");
+        ok(Learn.search(its, pls, "", "With audio").size() == 2, "audio file or read aloud");
+        ok(Learn.search(its, pls, "", "Saved").size() == 1 && Learn.search(its, pls, "", "Saved").get(0).id == 3, "saved = not a book, not done");
+        ok(Learn.search(its, pls, "", "All").get(3).id == 2, "unfinished first, finished last");
+        ok(Learn.search(its, pls, "zzz", "All").isEmpty() && Learn.search(its, pls, "deep", "Finished").isEmpty(), "no match");
+
         System.out.println(fails == 0 ? "JournalCheck OK" : "JournalCheck FAILED " + fails);
         if (fails != 0) System.exit(1);
     }

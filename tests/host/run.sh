@@ -23,7 +23,7 @@ javac -cp "$OUT:$AJ" -d "$OUT" $SRC/VoiceFx.java tests/host/FxCheck.java
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.FxCheck
 javac -cp "$OUT:$AJ" -d "$OUT" $SRC/AmbientTexture.java tests/host/TextureCheck.java
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.TextureCheck
-javac -cp "$OUT:$AJ" -d "$OUT" $SRC/Journal.java $SRC/Store.java tests/host/JournalCheck.java
+javac -cp "$OUT:$AJ" -d "$OUT" $SRC/Journal.java $SRC/Learn.java $SRC/Store.java tests/host/JournalCheck.java
 java -cp "$OUT:$AJ" com.taiyeb.daysleft.JournalCheck
 javac -d "$OUT" $SRC/EpubToPdf.java tests/host/EpubCheck.java
 java -cp "$OUT" com.taiyeb.daysleft.EpubCheck

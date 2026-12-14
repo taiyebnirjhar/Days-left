@@ -205,9 +205,78 @@ final class LearnUi {
         return r;
     }
 
+    String lq = "", lf = "All";   // library search text and filter (kept while the app runs)
+
     void library(LinearLayout box) {
         List<Item> all = Learn.items(a);
         if (all.isEmpty()) { emptyLibrary(box); return; }
+
+        EditText search = new EditText(a);
+        search.setHint("Search your library");
+        search.setSingleLine(true);
+        search.setText(lq);
+        search.setTextColor(MainActivity.TXT);
+        search.setHintTextColor(MainActivity.SUB);
+        search.setTextSize(15);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        search.setBackground(a.rr(MainActivity.CARD, 20));
+        search.setPadding(a.dp(18), 0, a.dp(18), 0);
+        box.addView(search, a.lp(-1, a.dp(48), 0, 0, 0, 10));
+
+        HorizontalScrollView hs = new HorizontalScrollView(a);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = a.hrow();
+        hs.addView(chips);
+        box.addView(hs, a.lp(-1, -2, 0, 0, 0, 10));
+        LinearLayout results = a.col();
+        box.addView(results);
+
+        Runnable[] fill = new Runnable[1];
+        Runnable[] paint = new Runnable[1];
+        paint[0] = () -> {
+            chips.removeAllViews();
+            for (String f : Learn.FILTERS) {
+                boolean on = f.equals(lf);
+                TextView t = a.tv(f, 13, on ? Color.WHITE : MainActivity.TXT, true);
+                t.setBackground(a.rr(on ? Ds.PILL : MainActivity.CARD, 16));
+                t.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8));
+                t.setSingleLine(true);
+                t.setOnClickListener(v -> { lf = f; paint[0].run(); fill[0].run(); });
+                chips.addView(t, a.lp(-2, -2, 0, 0, 8, 0));
+            }
+        };
+        fill[0] = () -> {
+            results.removeAllViews();
+            List<Item> now = Learn.items(a);
+            if (lq.trim().isEmpty() && lf.equals("All")) libraryBody(results, now);
+            else searchResults(results, now);
+        };
+        paint[0].run();
+        fill[0].run();
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int st, int c, int af) {}
+            @Override public void onTextChanged(CharSequence s, int st, int b, int c) {}
+            @Override public void afterTextChanged(Editable s) { lq = s.toString(); fill[0].run(); }
+        });
+    }
+
+    /** Flat list of everything that matches, books first, whichever plan or the inbox it is in. */
+    void searchResults(LinearLayout out, List<Item> all) {
+        List<Plan> plans = Learn.plans(a);
+        List<Item> hit = Learn.search(all, plans, lq, lf);
+        if (hit.isEmpty()) {
+            TextView t = a.tv("Nothing matches. Try other words or the All filter.", 14, MainActivity.SUB, false);
+            t.setPadding(a.dp(4), a.dp(10), a.dp(4), a.dp(8));
+            out.addView(t);
+            return;
+        }
+        TextView n = a.tv(hit.size() + (hit.size() == 1 ? " result" : " results"), 12, MainActivity.SUB, true);
+        n.setPadding(a.dp(4), a.dp(2), 0, a.dp(8));
+        out.addView(n);
+        for (Item i : hit) out.addView(itemRow(i, Learn.plan(a, i.planId), a::renderList), a.lp(-1, -2, 0, 0, 0, 8));
+    }
+
+    void libraryBody(LinearLayout box, List<Item> all) {
 
         View rc = readingCard();
         if (rc != null) box.addView(rc, a.lp(-1, -2, 0, 0, 0, 6));

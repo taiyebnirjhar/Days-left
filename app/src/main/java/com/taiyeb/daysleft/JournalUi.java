@@ -455,7 +455,7 @@ final class JournalUi {
         back.setOnClickListener(v -> close());
         bar.addView(back, new LinearLayout.LayoutParams(a.dp(44), a.dp(44)));
         TextView when = a.tv(e.id == 0 ? "New entry" : Journal.stamp(e.created, today()), 16, MainActivity.TXT, true);
-        bar.addView(when, a.lp(0, -2, 4, 0, 0, 0));
+        bar.addView(when, a.lp(-2, -2, 4, 0, 0, 0));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, 1, 1f);
         bar.addView(new View(a), sp);   // a spacer: a wrap-content View would take the whole screen height
         pinBtn = a.tv("", 13, Ds.ORANGE, true);
