@@ -686,10 +686,16 @@ final class LearnUi {
     void fillList(LinearLayout box, List<Item> its, Plan p, Runnable refresh) {
         box.removeAllViews();
         if (its.isEmpty()) {
-            TextView t = a.tv("No items yet. Add one, or paste a whole list.", 14, MainActivity.SUB, false);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(0, a.dp(40), 0, 0);
-            box.addView(t);
+            final int pid = p == null ? 0 : p.id;
+            box.addView(a.learn.actionRow("➕", "Add an item", "A book, video or task for this plan", () -> {
+                Item it = new Item();
+                it.planId = pid;
+                it.type = 0;
+                it.mins = Learn.MINS[0];
+                itemSheet(it, true, refresh, false);
+            }, false), a.lp(-1, -2, 0, 4, 0, 8));
+            box.addView(a.learn.actionRow("📋", "Paste a list", "Many items at once, one per line",
+                    () -> pasteSheet(pid, refresh), false), a.lp(-1, -2, 0, 0, 0, 8));
             return;
         }
         boolean any = false;
