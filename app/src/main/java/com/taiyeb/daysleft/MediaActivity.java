@@ -235,6 +235,7 @@ public class MediaActivity extends Activity {
 
     // ------------------------------------------------------------------ the screen
     private void build() {
+        lockIcons.clear();
         grabV = null; titleV = null; seekRow = null; zoom = null; tv = null; nb = null; subView = null; tbox = null; ttext = null; tscroll = null; tfind = null; tstat = null; tver = -1; tcur = -1; bar = null; playBtn = null; playIcon = null; fsIcon = null; lockBtn = null; timeL = null; durL = null; ctl = null; stage = null; surf = null; notes = null; flash = null;
         boolean video = !audioMode;
         boolean full = video && (landscape() || fs || inPip);

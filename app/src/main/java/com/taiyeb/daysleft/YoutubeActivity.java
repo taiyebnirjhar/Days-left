@@ -292,10 +292,12 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
 
     private void build() {
         buildInner();
+        if (nb != null && nb.writing()) writingMode(true);   // a rotation while writing keeps the writing layout
         if (locked) addLockOverlay();
     }
 
     private void buildInner() {
+        lockIcons.clear();
         boolean split = landscape() && !theater && !pip;
         boolean full = (landscape() || pip) && !split;
         getWindow().getDecorView().setSystemUiVisibility(full ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN

@@ -127,4 +127,24 @@ public class MediaNotesTest {
         assertTrue(Ui.has(y.getWindow().getDecorView(), "2"));
         assertFalse("no list of notes under the transcript", Ui.has(y.getWindow().getDecorView(), "Chunking is the key step"));
     }
+
+    private static View byDesc(View root, String d) {
+        for (View v : Ui.all(root)) if (v instanceof android.widget.ImageView && v.hasOnClickListeners() && d.contentEquals(v.getContentDescription() == null ? "" : v.getContentDescription())) return v;
+        return null;
+    }
+
+    @Test public void theLockIconShowsWhetherTheScreenIsLocked() {
+        tutorial();
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        MediaActivity m = Robolectric.buildActivity(MediaActivity.class, new Intent(app, MediaActivity.class).putExtra("id", 4)).setup().get();
+        View root = m.getWindow().getDecorView();
+        View lock = byDesc(root, "Lock the screen");
+        assertNotNull("an open padlock beside full screen", lock);
+        assertNull(byDesc(root, "Unlock"));
+        lock.performClick();
+        assertNotNull("the same button now says it is locked", byDesc(root, "Unlock"));
+        assertNull(byDesc(root, "Lock the screen"));
+        byDesc(root, "Unlock").performClick();
+        assertNotNull(byDesc(root, "Lock the screen"));
+    }
 }
