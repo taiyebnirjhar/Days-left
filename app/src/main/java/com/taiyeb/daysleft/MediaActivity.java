@@ -403,10 +403,9 @@ public class MediaActivity extends Activity {
             fsT.setPadding(dp(10), dp(10), dp(10), dp(10));
             fsT.setContentDescription("Full screen");
             fsT.setOnClickListener(v -> enterFs());
-            android.widget.ImageView lkT = Ic.view(this, "lock", 20, MainActivity.TXT);
+            android.widget.ImageView lkT = trackLock(Ic.view(this, "lock_open", 20, MainActivity.TXT), MainActivity.TXT);
             lkT.setPadding(dp(10), dp(10), dp(10), dp(10));
-            lkT.setContentDescription("Lock the screen");
-            lkT.setOnClickListener(v -> lockScreen());
+            lkT.setOnClickListener(v -> toggleLock());
             titleRow.addView(lkT, new LinearLayout.LayoutParams(dp(40), dp(44)));
             titleRow.addView(fsT, new LinearLayout.LayoutParams(dp(40), dp(44)));
         }
@@ -738,8 +737,9 @@ public class MediaActivity extends Activity {
             cc.setOnClickListener(v -> { Store.setFlag(this, "mdSub", !Store.flag(this, "mdSub", true)); paintCc(cc); keepShown(); });
             top.addView(cc, lp(dp(40), dp(36), 0, 0, 6, 0));
         }
-        View lockB = ibtn("lock", "Lock the screen");
-        lockB.setOnClickListener(v -> lockScreen());
+        View lockB = ibtn("lock_open", "Lock the screen");
+        trackLock((android.widget.ImageView) ((LinearLayout) lockB).getChildAt(0), chipDark ? 0xFFFFFFFF : MainActivity.TXT);
+        lockB.setOnClickListener(v -> toggleLock());
         top.addView(lockB, lp(dp(40), dp(36), 0, 0, 6, 0));
         if (full) {
             View rot = ibtn("rotate_cw", "Rotate");
@@ -942,8 +942,37 @@ public class MediaActivity extends Activity {
     }
 
     // ---- lock, full screen, picture in picture
+    private void unlockNow() {
+        locked = false;
+        if (lockBtn != null) lockBtn.setVisibility(View.GONE);
+        paintLocks();
+        keepShown();
+        say("Unlocked");
+    }
+
+    // ---- lock icons show the state: an open padlock when free, a closed orange one while locked
+    private final java.util.List<android.widget.ImageView> lockIcons = new java.util.ArrayList<>();
+
+    private android.widget.ImageView trackLock(android.widget.ImageView v, int normal) {
+        v.setTag(normal);
+        lockIcons.add(v);
+        paintLock(v);
+        return v;
+    }
+
+    private void paintLock(android.widget.ImageView v) {
+        int normal = v.getTag() instanceof Integer ? (Integer) v.getTag() : MainActivity.TXT;
+        v.setImageDrawable(Ic.d(this, locked ? "lock" : "lock_open", locked ? Ds.ORANGE : normal));
+        v.setContentDescription(locked ? "Unlock" : "Lock the screen");
+    }
+
+    private void paintLocks() { for (android.widget.ImageView v : lockIcons) paintLock(v); }
+
+    private void toggleLock() { if (locked) unlockNow(); else lockScreen(); }
+
     private void lockScreen() {
         locked = true;
+        paintLocks();
         if (ctl != null) ctl.setVisibility(View.GONE);
         showLockBtn();
         Toast.makeText(this, "Screen locked. Tap the lock to unlock.", Toast.LENGTH_SHORT).show();
@@ -958,9 +987,9 @@ public class MediaActivity extends Activity {
             LinearLayout b = new LinearLayout(this);
             b.setGravity(Gravity.CENTER);
             b.setBackground(round(0xAA000000, 28));
-            b.addView(Ic.view(this, "lock", 22, 0xFFFFFFFF));
+            b.addView(Ic.view(this, "lock", 22, Ds.ORANGE));
             b.setContentDescription("Unlock");
-            b.setOnClickListener(v -> { locked = false; lockBtn.setVisibility(View.GONE); keepShown(); say("Unlocked"); });
+            b.setOnClickListener(v -> unlockNow());
             FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.END | Gravity.CENTER_VERTICAL);
             p.rightMargin = dp(24);
             stage.addView(b, p);
@@ -1000,7 +1029,7 @@ public class MediaActivity extends Activity {
     @Override public void onPictureInPictureModeChanged(boolean in, Configuration c) {
         super.onPictureInPictureModeChanged(in, c);
         inPip = in;
-        if (in) { locked = false; if (ctl != null) ctl.setVisibility(View.GONE); }
+        if (in) { locked = false; paintLocks(); if (ctl != null) ctl.setVisibility(View.GONE); }
         build();
     }
 
@@ -1134,46 +1163,7 @@ public class MediaActivity extends Activity {
         final long ms = nowMs();
         final boolean resume = Player.isPlaying() && Store.flag(this, "mdNotePause", true);
         if (resume) Player.pause(this);
-        android.app.Dialog d = new android.app.Dialog(this, dark ? android.R.style.Theme_Material_Dialog_NoActionBar : android.R.style.Theme_Material_Light_Dialog_NoActionBar);
-        LinearLayout b = new LinearLayout(this);
-        b.setOrientation(LinearLayout.VERTICAL);
-        b.setPadding(dp(18), dp(16), dp(18), dp(16));
-        b.setBackground(round(MainActivity.BG, 24));
-        b.addView(text(ms >= 0 ? "Note at " + JournalUi.fmtMs(ms) : "Note", 17, MainActivity.TXT, true));
-        android.widget.EditText in = new android.widget.EditText(this);
-        in.setHint("What matters here?");
-        in.setHintTextColor(MainActivity.SUB);
-        in.setTextColor(MainActivity.TXT);
-        in.setTextSize(16);
-        in.setMinLines(3);
-        in.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
-        in.setGravity(Gravity.TOP);
-        in.setBackground(round(MainActivity.CARD, 16));
-        in.setPadding(dp(14), dp(12), dp(14), dp(12));
-        in.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        b.addView(in, lp(-1, -2, 0, 12, 0, 0));
-        LinearLayout row = new LinearLayout(this);
-        TextView full = pill("Open editor", false), save = pill("Save", true);
-        full.setOnClickListener(v -> { d.dismiss(); note(0, ms, in.getText().toString()); });
-        save.setOnClickListener(v -> {
-            if (in.getText().toString().trim().isEmpty()) { Toast.makeText(this, "Write something first", Toast.LENGTH_SHORT).show(); return; }
-            saveQuickNote(in.getText().toString(), ms, false);
-            d.dismiss();
-        });
-        row.addView(full, new LinearLayout.LayoutParams(0, -2, 1f));
-        row.addView(new View(this), new LinearLayout.LayoutParams(dp(10), 1));
-        row.addView(save, new LinearLayout.LayoutParams(0, -2, 1f));
-        b.addView(row, lp(-1, -2, 0, 12, 0, 0));
-        d.setContentView(b);
-        d.setOnDismissListener(x -> { if (resume && !isFinishing()) Player.play(this); });
-        android.view.Window w = d.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
-            w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels, dp(520)), ViewGroup.LayoutParams.WRAP_CONTENT);
-            w.setGravity(Gravity.BOTTOM);
-            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-        }
-        d.show();
+        NoteDialog.show(this, dark, ms, t -> saveQuickNote(t, ms, false), t -> note(0, ms, t), () -> { if (resume && !isFinishing()) Player.play(this); });
     }
 
     private int editId = 0; private long stampMs = -1;
