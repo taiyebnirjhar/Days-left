@@ -402,6 +402,11 @@ public class MediaActivity extends Activity {
             fsT.setPadding(dp(10), dp(10), dp(10), dp(10));
             fsT.setContentDescription("Full screen");
             fsT.setOnClickListener(v -> enterFs());
+            android.widget.ImageView lkT = Ic.view(this, "lock", 20, MainActivity.TXT);
+            lkT.setPadding(dp(10), dp(10), dp(10), dp(10));
+            lkT.setContentDescription("Lock the screen");
+            lkT.setOnClickListener(v -> lockScreen());
+            titleRow.addView(lkT, new LinearLayout.LayoutParams(dp(40), dp(44)));
             titleRow.addView(fsT, new LinearLayout.LayoutParams(dp(40), dp(44)));
         }
         android.widget.ImageView more = Ic.view(this, "ellipsis_vertical", 22, MainActivity.TXT);

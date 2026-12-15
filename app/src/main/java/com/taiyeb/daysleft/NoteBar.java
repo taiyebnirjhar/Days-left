@@ -77,7 +77,7 @@ final class NoteBar extends LinearLayout {
         in.setPadding(Math.round(16 * d), Math.round(10 * d), Math.round(16 * d), Math.round(10 * d));
         in.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         in.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);   // sideways, the keyboard must not take the whole screen
-        in.setOnFocusChangeListener((v, has) -> { if (has) open(); });
+        in.setOnTouchListener((v, ev) -> { if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && !writing()) open(); return false; });   // only a real touch opens the note, never an initial focus after a rotation
         line.addView(in, new LinearLayout.LayoutParams(0, -2, 1f));
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(Math.round(42 * d), Math.round(42 * d));
         bp.leftMargin = Math.round(8 * d);

@@ -105,9 +105,7 @@ final class TranscriptView extends LinearLayout {
         });
         text.setOnTouchListener((v, ev) -> {
             int a = ev.getActionMasked();
-            if (a == MotionEvent.ACTION_DOWN) v.getParent().requestDisallowInterceptTouchEvent(true);
             if (a == MotionEvent.ACTION_MOVE) manual = System.currentTimeMillis();
-            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) v.getParent().requestDisallowInterceptTouchEvent(false);
             return gd.onTouchEvent(ev);
         });
         scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {   // the reader reached the end of what is shown: the loading row is already there, bring the next stretch in

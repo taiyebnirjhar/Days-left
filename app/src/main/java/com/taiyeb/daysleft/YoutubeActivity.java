@@ -441,6 +441,11 @@ public class YoutubeActivity extends Activity implements TranscriptView.Host {
         fsb.setPadding(dp(10), dp(10), dp(10), dp(10));
         fsb.setContentDescription("Full screen");
         fsb.setOnClickListener(v -> { forcedLand = true; setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); });
+        ImageView lkU = Ic.view(this, "lock", 20, MainActivity.TXT);
+        lkU.setPadding(dp(10), dp(10), dp(10), dp(10));
+        lkU.setContentDescription("Lock the screen");
+        lkU.setOnClickListener(v -> lockScreen());
+        top.addView(lkU, new LinearLayout.LayoutParams(dp(40), dp(44)));
         top.addView(fsb, new LinearLayout.LayoutParams(dp(40), dp(44)));
         ImageView more = Ic.view(this, "ellipsis_vertical", 22, MainActivity.TXT);
         more.setPadding(dp(10), dp(10), dp(10), dp(10));
