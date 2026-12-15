@@ -350,17 +350,18 @@ public class MediaActivity extends Activity {
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         NoteBar.fitInsets(row);
         final int sw = getResources().getDisplayMetrics().widthPixels;
-        row.addView(stage, new LinearLayout.LayoutParams(sw * Math.max(35, Math.min(80, Store.num(this, "mdSplitPct", 62))) / 100, -1));
+        final int maxW = Math.max((int) (sw * 0.35f), sw - dp(16) - dp(320));   // the side panel never gets narrower than 320 dp, so its buttons and note box keep their shape
+        row.addView(stage, new LinearLayout.LayoutParams(Math.min(maxW, sw * Math.max(35, Math.min(80, Store.num(this, "mdSplitPct", 62))) / 100), -1));
         row.addView(new Grabber(this, true, new Grabber.Host() {
             @Override public int size() { return stage.getWidth(); }
             @Override public void set(int px) {
                 LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) stage.getLayoutParams();
-                lp.width = Math.max((int) (sw * 0.35f), Math.min((int) (sw * 0.8f), px));
+                lp.width = Math.max((int) (sw * 0.35f), Math.min(maxW, px));
                 stage.setLayoutParams(lp);
             }
             @Override public void done(int px, boolean tap) {
                 LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) stage.getLayoutParams();
-                if (tap) { lp.width = sw * (lp.width > sw * 0.7f ? 62 : 78) / 100; stage.setLayoutParams(lp); }
+                if (tap) { lp.width = Math.min(maxW, sw * (lp.width > sw * 0.7f ? 62 : 78) / 100); stage.setLayoutParams(lp); }
                 Store.setNum(MediaActivity.this, "mdSplitPct", Math.round(lp.width * 100f / sw));
             }
         }), new LinearLayout.LayoutParams(dp(16), -1));

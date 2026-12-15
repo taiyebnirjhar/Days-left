@@ -6,7 +6,7 @@ Plain Java, no androidx, all views built in code. Keep it that way. Package `com
 ## Build
 - `gradle assembleDebug --no-daemon -q` (AGP 8.10.1, compileSdk 36, minSdk 26, NDK 27.2.12479018, cmake 3.22.1, abi arm64-v8a only)
 - Set `ANDROID_HOME` first. APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.53 (166).
+- Bump `versionCode`/`versionName` in `app/build.gradle` and the "Days Left X.Y" label in MainActivity.java each delivery. Current: 4.54 (167).
 - Dependency: `com.tom-roush:pdfbox-android:2.0.27.0`. whisper.cpp is vendored in `app/src/main/cpp/whisper` (CPU only), wrapped by `cpp/jni.cpp`.
 
 ## Features
@@ -232,6 +232,7 @@ Countdowns (status bar, notification, overlay) + Library: eye-friendly PDF reade
 
 - v4.52 INFINITE-SCROLL FEEL IN THE TRANSCRIPT (user: 'on top or bottom, if we need to load more, show text as loading, like infinite scroll in e-commerce'). The transcript card has a 'Loading earlier…' row above and a 'Loading more…' row below the text while lines exist beyond the shown window (hidden at the true ends); reaching the top/bottom (within 40 dp) loads the next stretch after a short beat, keeping the place. Indices/anchors now account for the row above the text. NOT verified on the phone.
 - v4.53 NOTE NO LONGER OPENS BY ITSELF, TRANSCRIPT SCROLLS, LOCK BESIDE FULL SCREEN (user screenshots: 'normal to full screen the note auto opens; rotated layout bit broken; lock beside full screen; make sure the transcript scrolls'). (1) `NoteBar` opened the note from `onFocusChange`; a freshly built bar (after a rotation) takes the first focus, so the note opened by itself and paused the video. Now only a touch on the field opens it (`setOnTouchListener`). (2) `TranscriptView` told the ScrollView not to intercept on DOWN, so dragging the transcript never scrolled it (taps and long-press still work through the gesture detector); removed. (3) Upright title rows of both players: lock icon next to full screen and the menu. The sideways split already has lock in its bar. NOT verified on the phone, in particular the crowded split bar and the transcript's scrolling against taps.
+- v4.54 SIDE PANEL KEEPS ITS WIDTH (user screenshot: the transcript and note box were squeezed into a thin column beside a wide picture). Sideways, the picture can take at most the screen width minus 336 dp (`maxW`, at least 35%), so the panel is never narrower than 320 dp, for the start width, the drag handle and its tap, in both players. The panel is still hidden/shown with 'Picture only' / 'Show the transcript'; NOT added: an always-visible edge toggle on the picture (the file player's controls auto-hide). NOT verified on the phone.
 
 ## Open problems (as of v3.17)
 1. NATIVE CRASH in `Whisper.nRun` (no_timestamps + single_segment, 12 s clip) ~1.7 s after model load on the device. Removing `audio_ctx` did not fix it. v3.17 routes `Whisper.transcribe` through `nRunSegs` instead (the path the sync used successfully). UNVERIFIED on device. Real fix needs a repro: build the JNI/whisper for x86_64 on the host, run both paths with the real model (ggml-base.en-q5_1.bin from huggingface) on a 12 s clip, use gdb/ASan.
