@@ -465,6 +465,8 @@ final class LearnUi {
         act.addView(ch, new LinearLayout.LayoutParams(-1, a.dp(72)));
         box.addView(tappable(act, () -> goTab(1, "Finished")), a.lp(-1, -2, 0, 0, 0, 10));
 
+        a.habits.insightsCard(box);
+
         // journal: entries per day, last 14 days, streak
         List<Entry> je = Journal.all(a);
         if (!je.isEmpty()) {

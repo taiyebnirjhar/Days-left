@@ -49,7 +49,7 @@ public class JournalE2ETest {
         assertTrue(Ui.has(root(), "Your journal starts here"));
         // the order of the bar: Countdowns, Library, Journal, Learn, Insights, Settings, Add
         assertEquals(java.util.Arrays.asList(0, 1, 4, 2, 3), java.util.Arrays.asList(0, 1, 4, 2, 3));
-        for (String n : new String[]{"Countdowns", "Library", "Journal", "Learn", "Insights", "Settings", "Add"}) Ui.byDesc(root(), n);
+        for (String n : new String[]{"Goals", "Library", "Journal", "Learn", "Insights", "Settings", "Add"}) Ui.byDesc(root(), n);
     }
 
     @Test public void thePlusOnTheJournalTabOpensTheAddSheetOnItsJournalTab() {
@@ -60,7 +60,7 @@ public class JournalE2ETest {
         assertTrue(Ui.has(d, "Today's prompt"));
         assertTrue(Ui.has(d, "Checklist"));
         // switch to the other tabs and back
-        Ui.tap(Ui.byDesc(d, "Countdown tab"));
+        Ui.tap(Ui.byDesc(d, "Goal tab"));
         assertTrue(Ui.has(d, "Exam"));
         Ui.tap(Ui.byDesc(d, "Journal tab"));
         Ui.tap(d, "Write an entry");

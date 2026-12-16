@@ -9,5 +9,6 @@ public class BootReceiver extends BroadcastReceiver {
         try { CountdownService.sync(c); } catch (Exception ignored) {}
         try { NudgeReceiver.schedule(c); } catch (Exception ignored) {}
         Reminders.syncAll(c);
+        HabitReminders.syncAll(c);
     }
 }

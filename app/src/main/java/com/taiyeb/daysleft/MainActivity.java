@@ -572,10 +572,12 @@ public class MainActivity extends Activity {
         NaturalVoice.migrateFx(this);   // once, at the first start of a new version: before the user can touch any voice control
         learn = new LearnUi(this);
         journal = new JournalUi(this);
+        habits = new HabitUi(this);
         showHome();
         if (!Store.flag(this, "toured", false)) showTour();
         NudgeReceiver.schedule(this);
         Reminders.syncAll(this);
+        HabitReminders.syncAll(this);
         UpdateWatch.schedule(this);
         showLastCrash();
         handleUpdateIntent(getIntent());
@@ -625,6 +627,12 @@ public class MainActivity extends Activity {
             i.removeExtra("openEntry");
             Entry e = Journal.get(this, id);
             if (e != null) { journal.backTo = null; journal.open(e); }
+            return;
+        }
+        if (i != null && i.hasExtra("openHabit")) {   // a habit reminder was tapped
+            int id = i.getIntExtra("openHabit", 0);
+            i.removeExtra("openHabit");
+            if (Habits.get(this, id) != null) habits.showPage(id);
             return;
         }
         if (i == null || !i.hasExtra("noteItem")) return;
@@ -686,7 +694,7 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (tour != null) return;
-        if (screen == 6) journal.close(); else if (screen == 5) showSettings(); else if (screen != 0) showHome(); else super.onBackPressed();
+        if (screen == 6) journal.close(); else if (screen == 5) showSettings(); else if (screen == 8) habits.editor.back(); else if (screen != 0) { if (screen == 7) { Store.setNum(this, "tab", 0); Store.setNum(this, "goalsView", 1); } showHome(); } else super.onBackPressed();
     }
 
     View topBar(String title) {
@@ -763,6 +771,7 @@ public class MainActivity extends Activity {
     }
     LearnUi learn;
     JournalUi journal;
+    HabitUi habits;
 
     /** Countdowns that have not passed yet (what the hourglass pill counts). */
     int activeCountdowns() {
@@ -819,7 +828,7 @@ public class MainActivity extends Activity {
     /** Tabs in the order the bar shows them. Ids stay as they were (0 Countdowns, 1 Library, 2 Learn, 3 Insights), 4 = Journal. */
     static final int[] NAV_TABS = {0, 1, 4, 2, 3};
     static final int[] NAV_ICONS = {6, 7, 11, 8, 9};
-    static final String[] NAV_NAMES = {"Countdowns", "Library", "Journal", "Learn", "Insights"};
+    static final String[] NAV_NAMES = {"Goals", "Library", "Journal", "Learn", "Insights"};
 
     /** Size of one bar item in dp: the bar always fits the screen (7 items), never bigger than 46 dp, never smaller than 34. */
     int navItemDp() {
@@ -907,9 +916,10 @@ public class MainActivity extends Activity {
     /** A lone empty-state block is centred in the screen; lists start at the top. */
     void renderList() {
         renderList0();
-        boolean lone = listBox.getChildCount() == 1 && "empty".equals(listBox.getChildAt(0).getTag());
+        int skip = listBox.getChildCount() > 0 && "goalsSwitch".equals(listBox.getChildAt(0).getTag()) ? 1 : 0;
+        boolean lone = listBox.getChildCount() == 1 + skip && "empty".equals(listBox.getChildAt(skip).getTag());
         listBox.setGravity(Gravity.TOP);
-        if (lone) listBox.getChildAt(0).setPadding(0, dp(28), 0, 0);
+        if (lone) listBox.getChildAt(skip).setPadding(0, dp(skip == 1 ? 18 : 28), 0, 0);
     }
 
     void renderList0() {
@@ -922,6 +932,8 @@ public class MainActivity extends Activity {
         if (tb == 2) { learn.plans(listBox); return; }
         if (tb == 3) { learn.insights(listBox); return; }
         if (tb == 4) { journal.tab(listBox); return; }
+        listBox.addView(habits.goalsSwitch(), lp(-1, -2, 0, 0, 0, 12));
+        if (habits.goalsView() == 1) { habits.view(listBox); return; }
         if (l.isEmpty()) {
             LinearLayout e = col();
             e.setTag("empty");
@@ -1074,7 +1086,7 @@ public class MainActivity extends Activity {
         LinearLayout seg = hrow();
         seg.setBackground(rr(CARD2, 18));
         seg.setPadding(dp(4), dp(4), dp(4), dp(4));
-        TextView[] tabs = {tv("Countdown", 15, TXT, true), tv("Library", 15, TXT, true), tv("Journal", 15, TXT, true)};
+        TextView[] tabs = {tv("Goal", 15, TXT, true), tv("Library", 15, TXT, true), tv("Journal", 15, TXT, true)};
         FrameLayout holder = new FrameLayout(this);
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
@@ -1098,7 +1110,7 @@ public class MainActivity extends Activity {
             final int idx = i;
             tabs[i].setGravity(Gravity.CENTER);
             tabs[i].setPadding(0, dp(11), 0, dp(11));
-            tabs[i].setContentDescription(i == 0 ? "Countdown tab" : i == 1 ? "Library tab" : "Journal tab");
+            tabs[i].setContentDescription(i == 0 ? "Goal tab" : i == 1 ? "Library tab" : "Journal tab");
             tabs[i].setOnClickListener(v -> { if (cur[0] != idx) { cur[0] = idx; show[0].run(); } });
             seg.addView(tabs[i], wt(i == 0 ? 0 : 2, 0, i == 2 ? 0 : 2, 0));
         }
@@ -1110,6 +1122,13 @@ public class MainActivity extends Activity {
     }
 
     void countdownRows(LinearLayout box, Dialog[] d) {
+        boolean habitsFirst = habits.goalsView() == 1;
+        if (habitsFirst) { box.addView(label("Habits"), lp(-1, -2, 0, -6, 0, 0)); habits.addRows(box, d); box.addView(label("Countdowns")); }
+        countdownRows0(box, d);
+        if (!habitsFirst) { box.addView(label("Habits")); habits.addRows(box, d); }
+    }
+
+    void countdownRows0(LinearLayout box, Dialog[] d) {
         String[][] t = {
                 {"📝", "Exam", "Days until your exam"},
                 {"🎂", "Birthday", "His / her birthday, repeats every year"},
@@ -1324,6 +1343,8 @@ public class MainActivity extends Activity {
     }
 
     // ====================== settings ======================
+    static int indexOf(int[] a, int v) { for (int i = 0; i < a.length; i++) if (a[i] == v) return i; return 0; }
+
     LinearLayout card() {
         LinearLayout l = col();
         l.setBackground(rr(CARD, 18));
@@ -1420,6 +1441,9 @@ public class MainActivity extends Activity {
         c.addView(switchRow("Progress bar", "Show progress inside the notification", Store.flag(this, "progress", true), v -> { Store.setFlag(this, "progress", v); sync(); }), lp(-1, -2, 0, 0, 0, 10));
         c.addView(switchRow("Show on lock screen", "Off hides the details when the phone is locked", Store.flag(this, "lock", true), v -> { Store.setFlag(this, "lock", v); sync(); }), lp(-1, -2, 0, 0, 0, 10));
 
+        c.addView(label("Habits"));
+        c.addView(choice("Day starts at", "Before this hour it still counts as yesterday. For late nights", new String[]{"Midnight", "3 am", "4 am", "5 am"}, indexOf(new int[]{0, 3, 4, 5}, Store.num(this, "hRoll", 0)), i -> { Store.setNum(this, "hRoll", new int[]{0, 3, 4, 5}[i]); }), lp(-1, -2, 0, 0, 0, 10));
+        c.addView(choice("Week starts on", "Week strip, calendars and 'times a week'", new String[]{"Phone", "Monday", "Sunday"}, Store.num(this, "hWeek", 0), i -> Store.setNum(this, "hWeek", i)), lp(-1, -2, 0, 0, 0, 10));
         c.addView(label("Journal"));
         c.addView(switchRow("Lock the journal", "Ask for your fingerprint, face or PIN to open it", journal.lockOn(), v -> { if (!journal.setLock(v)) showSettings(); }), lp(-1, -2, 0, 0, 0, 10));
         c.addView(row("Export journal", "Save every entry as one Markdown file", null, v -> journal.export()), lp(-1, -2, 0, 0, 0, 10));

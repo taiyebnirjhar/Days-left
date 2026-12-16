@@ -319,6 +319,10 @@ final class JournalUi {
             Plan pl = Learn.plan(a, e.plan);
             if (pl != null) meta.addView(a.tv(pl.emoji + " " + shortTitle(pl.name), 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
         }
+        if (e.habit != 0) {
+            Habit hb = Habits.get(a, e.habit);
+            if (hb != null) meta.addView(a.tv(hb.emoji + " " + shortTitle(hb.name), 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0));
+        }
         if (e.cd != 0) {
             for (Cd d : Store.load(a)) if (d.id == e.cd) { meta.addView(a.tv(d.emoji + " " + shortTitle(d.label), 12, MainActivity.SUB, true), a.lp(-2, -2, 0, 0, 10, 0)); break; }
         }
@@ -844,6 +848,31 @@ final class JournalUi {
             backTo = () -> a.learn.showPlan(planId);
             open(e);
         }, false), a.lp(-1, -2, 0, 4, 0, 0));
+    }
+
+    // ---------- notes on a habit ----------
+    /** The habit page's notes: this habit's entries and a 'Write a note' row. Back from the editor returns to the habit page. */
+    void habitNotes(LinearLayout box, int habitId) {
+        box.removeAllViews();
+        box.addView(a.label("Notes"), a.lp(-1, -2, 0, 14, 0, 0));
+        List<Entry> mine = new ArrayList<>();
+        for (Entry e : Journal.all(a)) if (e.habit == habitId) mine.add(e);
+        mine.sort((x, y) -> Long.compare(y.created, x.created));
+        for (Entry e : mine) {
+            View c = card(e, false);
+            c.setOnClickListener(v -> { backTo = () -> a.habits.showPage(habitId); open(e); });
+            box.addView(c, a.lp(-1, -2, 0, 0, 0, 8));
+        }
+        box.addView(a.learn.actionRow("✍️", "Write a note", mine.isEmpty() ? "How it went, what helped, a photo" : "Add another", () -> newHabitNote(habitId), false), a.lp(-1, -2, 0, 4, 0, 0));
+    }
+
+    void newHabitNote(int habitId) {
+        Entry e = new Entry();
+        e.habit = habitId;
+        Habit h = Habits.get(a, habitId);
+        if (h != null) { if (h.cd != 0) e.cd = h.cd; if (h.plan != 0) e.plan = h.plan; if (!h.priv) e.labels.add("Habit"); }
+        backTo = () -> a.habits.showPage(habitId);
+        open(e);
     }
 
     static String fmtMs(long ms) {

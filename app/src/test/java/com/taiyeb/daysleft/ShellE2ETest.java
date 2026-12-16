@@ -36,7 +36,7 @@ public class ShellE2ETest {
 
     @Test public void fourPlacesAreReachableFromTheFloatingBar() {
         View s = a.getWindow().getDecorView();
-        String[] names = {"Countdowns", "Library", "Learn", "Insights"};
+        String[] names = {"Goals", "Library", "Learn", "Insights"};
         for (int i = 0; i < 4; i++) {
             Ui.tap(byDesc(s, names[i]));
             assertEquals(i, a.tab());
@@ -78,7 +78,7 @@ public class ShellE2ETest {
         Ui.tap(Ui.byDesc(v, "Library tab"));
         assertTrue(Ui.has(v, "Read a book") && Ui.has(v, "Paste a list"));
         assertTrue(!Ui.has(v, "Exam"));
-        Ui.tap(Ui.byDesc(v, "Countdown tab"));
+        Ui.tap(Ui.byDesc(v, "Goal tab"));
         assertTrue(Ui.has(v, "Exam"));
         a.showAdd(1, false);
         assertTrue(Ui.has(org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView(), "Read a book"));
