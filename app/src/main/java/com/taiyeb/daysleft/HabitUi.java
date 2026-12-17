@@ -332,7 +332,7 @@ final class HabitUi {
                 });
                 line.addView(chip, a.wt(i % 3 == 0 ? 0 : 3, 0, i % 3 == 2 ? 0 : 3, 0));
             }
-            if (h.parts.size() % 3 != 0) for (int k = h.parts.size() % 3; k < 3; k++) line.addView(new View(a), a.wt(3, 0, k == 2 ? 0 : 3, 0));
+            if (h.parts.size() % 3 != 0) for (int k = h.parts.size() % 3; k < 3; k++) { LinearLayout.LayoutParams fp = a.wt(3, 0, k == 2 ? 0 : 3, 0); fp.height = 1; line.addView(new View(a), fp); }
         }
         card.setOnClickListener(v -> showPage(h.id));
         return card;

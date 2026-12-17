@@ -72,6 +72,19 @@ public class ResponsiveE2ETest {
             assertEquals(7, ((ViewGroup) nav).getChildCount());
             for (int i = 0; i < 7; i++) assertTrue(tag + ": button " + i + " is at least 30 dp", ((ViewGroup) nav).getChildAt(i).getWidth() >= 30 * d - 1);
         }
+        // habits: the list with every kind, the page, the editor
+        for (String n : new String[]{"Five daily prayers", "10,000 steps", "Quit smoking", "Morning routine"}) {
+            a.habits.startTemplate(n);
+            Ui.tap(root, "Create habit");
+        }
+        Store.setNum(a, "tab", 0); Store.setNum(a, "goalsView", 1); a.showHome();
+        layout(root, w, h); overflow(root, w, tag + " habits", bad, false);
+        a.habits.showPage(Habits.all(a).get(0).id);
+        layout(root, w, h); overflow(root, w, tag + " habit page", bad, false);
+        a.habits.startTemplate("Custom");
+        layout(root, w, h); overflow(root, w, tag + " habit editor", bad, false);
+        a.showHome();
+        Store.setNum(a, "goalsView", 0);
         // sheets and screens
         a.showSettings(); layout(root, w, h); overflow(root, w, tag + " settings", bad, false);
         a.showHome();
