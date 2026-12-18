@@ -76,10 +76,6 @@ public class HabitReminders extends BroadcastReceiver {
         } else if (A_DONE.equals(act)) {
             nm.cancel(62000 + code(id, slot));
             apply(c, h, slot, today);
-        } else if (A_SLIP.equals(act)) {
-            nm.cancel(62000 + code(id, slot));
-            h.setSlip(today);
-            Habits.saveLog(c, h);
         }
     }
 
@@ -107,8 +103,8 @@ public class HabitReminders extends BroadcastReceiver {
                 .setContentIntent(content).setAutoCancel(true).setCategory(Notification.CATEGORY_REMINDER);
         if (!text.isEmpty()) b.setContentText(text);
         if (h.priv) b.setVisibility(Notification.VISIBILITY_SECRET);
-        if (h.kind == Habit.QUIT) b.addAction(new Notification.Action.Builder(null, "I slipped", PendingIntent.getActivity(c, 64000 + code(h.id, slot),
-                new Intent(c, MainActivity.class).putExtra("openHabit", h.id).putExtra("slip", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+        if (h.kind == Habit.QUIT) b.addAction(new Notification.Action.Builder(null, "I slipped", PendingIntent.getActivity(c, 1_000_000 + code(h.id, slot),
+                new Intent(c, MainActivity.class).putExtra("openHabit", h.id).putExtra("slip", true).putExtra("nid", 62000 + code(h.id, slot)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
         else b.addAction(new Notification.Action.Builder(null, h.kind == Habit.NUMBER ? "+" + h.step : "Done", pi(c, h.id, slot, A_DONE)).build());
         b.addAction(new Notification.Action.Builder(null, "Snooze 10 min", pi(c, h.id, slot, A_SNOOZE)).build());
         nm.notify(62000 + code(h.id, slot), b.build());

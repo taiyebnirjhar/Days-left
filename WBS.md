@@ -4,17 +4,17 @@ Status key: [ ] open, [x] done, [~] partly, [-] deferred (reason). Updated as wo
 Each phase: implement, run unit + host tests, reviewer agent on the diff, fix, commit. One release at the end (v4.61).
 
 ## P1 Reminders, notifications, clock
-- 1.1 Notification permission asked once (no loop on denial); result callback does not re-ask
-- 1.2 Ask notification permission when the first habit / journal reminder or nudge is saved; Settings banner when notifications are off
-- 1.3 Exact alarms: declare USE_EXACT_ALARM, open the grant screen when needed; Nudge uses an exact alarm too
-- 1.4 Re-arm all alarms on TIME_SET, TIMEZONE_CHANGED and exact-alarm permission change; BootReceiver not exported
-- 1.5 Journal reminder notifications are private on the lock screen (generic public text), respect the journal lock when tapped
-- 1.6 CountdownService stops cancelling every notification of the app
-- 1.7 12-hour clock: Nudge time stepper, Journal.stamp, any other 24-hour text
-- 1.8 Missed journal reminders (phone off at the time) are shown when the app/boot re-arms; 'Done' label on a past reminder reads clearly
-- 1.9 UpdateWatch.notifyNew does not mark a version as notified when notifications are blocked
-- 1.10 "I slipped" notification action asks nothing but gives an undo path (open app confirm)
-- 1.11 Habit reminders: day-roll window uses the right day; duplicate reminder times refused; "+ Add a time" never offers 24:00
+- [x] 1.1 Notification permission asked once (no loop on denial); result callback does not re-ask
+- [x] 1.2 Ask notification permission when the first habit / journal reminder or nudge is saved; Settings banner when notifications are off
+- [x] 1.3 Exact alarms: declare USE_EXACT_ALARM, open the grant screen when needed; Nudge uses an exact alarm too
+- [x] 1.4 Re-arm all alarms on TIME_SET, TIMEZONE_CHANGED and exact-alarm permission change; BootReceiver not exported
+- [x] 1.5 Journal reminder notifications are private on the lock screen (generic public text), respect the journal lock when tapped
+- [x] 1.6 CountdownService stops cancelling every notification of the app
+- [x] 1.7 12-hour clock: Nudge time stepper, Journal.stamp, any other 24-hour text
+- [x] 1.8 Missed journal reminders (phone off at the time) are shown when the app/boot re-arms; 'Done' label on a past reminder reads clearly
+- [x] 1.9 UpdateWatch.notifyNew does not mark a version as notified when notifications are blocked
+- [x] 1.10 "I slipped" notification action asks nothing but gives an undo path (open app confirm)
+- [~] 1.11 Habit reminder duplicates refused, 24:00 fixed; day-roll window is consistent by design (a 1:30 am reminder belongs to the previous habit day)
 
 ## P2 Habits correctness and UX
 - 2.1 Finished / archived habits stay reachable: Finished + Archived section with Restart, Unarchive, Delete

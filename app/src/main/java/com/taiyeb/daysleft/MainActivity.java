@@ -306,7 +306,7 @@ public class MainActivity extends Activity {
         final int[] held = {0};
         TextView value = tv(show.apply(val), 16, Ds.ORANGE, true);
         value.setGravity(Gravity.CENTER);
-        value.setMinWidth(dp(58));
+        value.setMinWidth(dp(Math.max(58, show.apply(val).length() * 9)));
         int span = max - min;
         Runnable[] mk = new Runnable[1];
         for (int dir = -1; dir <= 1; dir += 2) {
@@ -635,8 +635,10 @@ public class MainActivity extends Activity {
             int id = i.getIntExtra("openHabit", 0);
             i.removeExtra("openHabit");
             Habit hh = Habits.get(this, id);
-            boolean slip = i.getBooleanExtra("slip", false);
+            boolean slip = i.getBooleanExtra("slip", false) && (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0;
+            if (slip) getSystemService(android.app.NotificationManager.class).cancel(i.getIntExtra("nid", 0));
             i.removeExtra("slip");
+            i.removeExtra("nid");
             if (hh != null) { habits.showPage(id); if (slip) habits.slipSheet(hh, Habits.today(this)); }
             return;
         }

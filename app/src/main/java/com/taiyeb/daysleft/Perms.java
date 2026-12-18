@@ -58,7 +58,7 @@ final class Perms {
     /** What to call right after a reminder was saved. */
     static void afterReminderSaved(Activity a) {
         askNotifications(a, true);
-        askExact(a);
+        if (!Store.flag(a, "exactAsked", false)) { Store.setFlag(a, "exactAsked", true); askExact(a); }
     }
 
     /** One wake-up: exact when the phone allows it, otherwise as close as Android lets it be. */

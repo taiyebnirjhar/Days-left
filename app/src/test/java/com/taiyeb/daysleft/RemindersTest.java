@@ -28,6 +28,7 @@ public class RemindersTest {
 
     @Test public void aReminderThatCameDueWhileThePhoneWasOffShowsOnceAfterBoot() {
         Context c = RuntimeEnvironment.getApplication();
+        Store.setFlag(c, "remInit", true);
         entry(c, System.currentTimeMillis() - 3600_000L);
         Reminders.syncAll(c, true);
         assertEquals(1, shown(c));
@@ -36,9 +37,17 @@ public class RemindersTest {
         assertEquals("not shown twice", 0, shown(c));
     }
 
+    @Test public void remindersThatWentOffBeforeThisVersionAreNotShownAgain() {
+        Context c = RuntimeEnvironment.getApplication();
+        entry(c, System.currentTimeMillis() - 3600_000L);
+        Reminders.syncAll(c, true);
+        assertEquals(0, shown(c));
+    }
+
     @Test public void aClockChangeNeverShowsMissedReminders() {
         Context c = RuntimeEnvironment.getApplication();
         entry(c, System.currentTimeMillis() - 3600_000L);
+        Store.setFlag(c, "remInit", true);
         Reminders.syncAll(c, false);
         assertEquals(0, shown(c));
     }
@@ -49,7 +58,7 @@ public class RemindersTest {
         Entry e = entry(c, System.currentTimeMillis() - 1000);
         Reminders.post(c, e);
         Notification n = c.getSystemService(NotificationManager.class).getActiveNotifications()[0].getNotification();
-        assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility);
+        assertEquals(Notification.VISIBILITY_SECRET, n.visibility);
         assertNotNull(n.publicVersion);
         assertFalse(String.valueOf(n.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE)).contains("Call mum"));
     }

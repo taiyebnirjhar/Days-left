@@ -37,6 +37,10 @@ public class Reminders extends BroadcastReceiver {
     static void syncAll(Context c, boolean showMissed) {
         try {
             long now = System.currentTimeMillis();
+            if (!Store.flag(c, "remInit", false)) {   // first run of this version: what already went off before was seen
+                for (Entry e : Journal.all(c)) if (e.remindAt > 0 && e.remindAt <= now) Store.sp(c).edit().putLong("remFired_" + e.id, e.remindAt).apply();
+                Store.setFlag(c, "remInit", true);
+            }
             for (Entry e : Journal.all(c)) {
                 if (e.remindAt > now) sync(c, e);
                 else if (showMissed && e.remindAt > 0 && now - e.remindAt < 24 * 3600_000L && Store.sp(c).getLong("remFired_" + e.id, 0) != e.remindAt) post(c, e);
@@ -74,10 +78,10 @@ public class Reminders extends BroadcastReceiver {
                 .addAction(new Notification.Action.Builder(null, "Snooze 10 min", pi(c, e.id, A_SNOOZE)).build());
         if (!e.title.isEmpty() && !body.isEmpty()) b.setContentText(body);
         if (Store.flag(c, "jLock", false)) {   // the journal is locked: the lock screen shows nothing of the entry
-            b.setVisibility(Notification.VISIBILITY_PRIVATE);
+            b.setVisibility(Notification.VISIBILITY_SECRET);
             b.setPublicVersion(new Notification.Builder(c, CH).setColor(Ds.ORANGE).setSmallIcon(R.drawable.ic_fg).setContentTitle("Journal reminder").build());
         }
-        Store.sp(c).edit().putLong("remFired_" + e.id, e.remindAt).apply();
+        if (Perms.notificationsOn(c)) Store.sp(c).edit().putLong("remFired_" + e.id, e.remindAt).apply();
         nm.notify(41000 + e.id, b.build());
     }
 }
