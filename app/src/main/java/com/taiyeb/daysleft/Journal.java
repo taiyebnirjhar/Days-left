@@ -71,7 +71,9 @@ final class Journal {
         try {
             JSONArray a = new JSONArray(raw);
             for (int i = 0; i < a.length(); i++) {
-                try { out.add(Entry.from(a.getJSONObject(i))); } catch (Exception bad) { /* one damaged entry must not hide the others */ }
+                try { out.add(Entry.from(a.getJSONObject(i))); } catch (Exception bad) {   // one damaged entry must not hide the others, and a copy is kept
+                    if (!Store.sp(c).contains("journal_damaged")) Store.sp(c).edit().putString("journal_damaged", raw).apply();
+                }
             }
         } catch (JSONException broken) {
             // keep the damaged text once, so nothing is lost for good, and start from an empty list instead of crashing

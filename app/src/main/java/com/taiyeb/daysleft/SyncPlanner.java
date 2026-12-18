@@ -608,11 +608,11 @@ final class SyncPlanner {
         boolean fwd = r.kind == 1;
         if (!ok) {
             if (r.heard < 6) { if (fwd) voids.add(new double[]{r.start, r.start + r.len + 20}); else voids.add(new double[]{r.start - 20, r.start + r.len}); }
-            if (fwd) { fwdFails++; fwdCursor += 20; fwdStride = Math.max(0, fwdStride / 2); if (fwdFails >= EXT_FAILS_GIVE_UP) { fwdDone = true; lost = true; if (fwdCursor > total - 900 && !anchors.isEmpty()) edgeHiAt = anchors.lastKey(); } }   // giving up in the last 15 minutes = an outro that is not in the book: remembered
+            if (fwd) { fwdFails++; fwdCursor += 20; fwdStride = Math.max(0, fwdStride / 2); if (fwdFails >= EXT_FAILS_GIVE_UP) { fwdDone = true; lost = anchors.size() < 3 || fwdCursor <= total - 900; if (fwdCursor > total - 900 && !anchors.isEmpty()) edgeHiAt = anchors.lastKey(); } }   // giving up in the last 15 minutes = an outro that is not in the book: remembered
             else {
                 bwdFails++; bwdEnd -= 20; bwdStride = Math.max(0, bwdStride / 2);
                 if (r.start < 40) { bwdDone = true; if (!anchors.isEmpty()) edgeLoAt = anchors.firstKey(); }   // the start of the audio is usually an intro that is not in the book
-                else if (bwdFails >= EXT_FAILS_GIVE_UP) { bwdDone = true; lost = anchors.size() < 3; if (bwdEnd < 900 && !anchors.isEmpty()) edgeLoAt = anchors.firstKey(); }   // text before the first match that the book does not have (an intro) is not 'lost'
+                else if (bwdFails >= EXT_FAILS_GIVE_UP) { bwdDone = true; lost = anchors.size() < 3 || bwdEnd >= 900; if (bwdEnd < 900 && !anchors.isEmpty()) edgeLoAt = anchors.firstKey(); }   // text before the first match that the book does not have (an intro) is not 'lost'
             }
             return 0;
         }

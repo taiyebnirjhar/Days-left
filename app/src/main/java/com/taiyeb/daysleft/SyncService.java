@@ -167,6 +167,7 @@ public class SyncService extends Service {
     @Override public void onTimeout(int startId, int fgsType) {
         error = "Android pauses long background jobs. Open the book and it carries on.";
         cancel = true;
+        Whisper.abort(true);   // the worker thread ends and its finally block stops the service
     }
 
     private Notification note(String text, int pct, boolean indeterminate) {

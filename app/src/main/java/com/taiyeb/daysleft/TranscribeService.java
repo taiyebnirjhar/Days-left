@@ -111,7 +111,7 @@ public class TranscribeService extends Service {
         return START_NOT_STICKY;
     }
 
-    @Override public void onTimeout(int startId, int fgsType) { cancel = true; }
+    @Override public void onTimeout(int startId, int fgsType) { cancel = true; Whisper.abort(true); }
 
     private Notification note(String text) {
         PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, TranscribeService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);

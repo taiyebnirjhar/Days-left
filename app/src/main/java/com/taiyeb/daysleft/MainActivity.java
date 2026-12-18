@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
 
     final Runnable refresher = new Runnable() {
         @Override public void run() {
-            boolean typing = getCurrentFocus() instanceof android.widget.EditText;   // never rebuild a screen under the keyboard
+            boolean typing = screen == 6 || (getCurrentFocus() instanceof android.widget.EditText && android.os.Build.VERSION.SDK_INT >= 30 && getWindow().getDecorView().getRootWindowInsets() != null && getWindow().getDecorView().getRootWindowInsets().isVisible(android.view.WindowInsets.Type.ime()));   // never rebuild a screen under the keyboard
             if (screen == 0 && listBox != null && !typing) renderList();
             h.postDelayed(this, 30000);
         }
@@ -702,7 +702,7 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (tour != null) return;
-        if (screen == 6) journal.close(); else if (screen == 5) showSettings(); else if (screen == 8) habits.editor.back(); else if (screen != 0) { if (screen == 7) { Store.setNum(this, "tab", 0); Store.setNum(this, "goalsView", 1); } showHome(); } else super.onBackPressed();
+        if (screen == 6) journal.close(); else if (screen == 5) showSettings(); else if (screen == 8) habits.editor.back(); else if (screen != 0) { if (screen == 7) { Store.setNum(this, "tab", 0); Store.setNum(this, "goalsView", 1); } showHome(); } else if (tab() != 1) { Store.setNum(this, "tab", 1); renderList(); } else super.onBackPressed();
     }
 
     View topBar(String title) {
