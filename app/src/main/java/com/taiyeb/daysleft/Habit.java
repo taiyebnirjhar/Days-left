@@ -26,6 +26,9 @@ final class Habit {
     }
 
     int id, kind, color, days = 127, perWeek, target = 1, step = 1, cd, plan;
+    int nextPart;      // the next part bit to hand out: a bit is never used twice, so old ticks of a removed part cannot land on a new one
+    /** Parts that were removed: {bit, since, until}. They still count on the days before they were removed, so history is not rewritten. */
+    final List<long[]> gone = new ArrayList<>();
     int prevTarget;   // the target before the last change, used for days before targetFrom (history is not re-scored)
     long targetFrom;
     /** First column of a week, 0 = Monday ... 6 = Sunday (set from the setting). */
@@ -81,29 +84,41 @@ final class Habit {
     int fullMask(long day) {
         int m = 0;
         for (int i = 0; i < parts.size(); i++) if (parts.get(i).since <= day) m |= 1 << (bit(i) & 31);
+        for (long[] g : gone) if (g[1] <= day && day < g[2]) m |= 1 << ((int) g[0] & 31);
         return m;
     }
 
-    int partCount(long day) { int n = 0; for (Part p : parts) if (p.since <= day) n++; return n; }
+    int partCount(long day) { int n = 0; for (Part p : parts) if (p.since <= day) n++; for (long[] g : gone) if (g[1] <= day && day < g[2]) n++; return n; }
 
     int partsDone(long day) { int[] l = log.get(day); return l == null ? 0 : Integer.bitCount(l[1] & fullMask(day)); }
 
+    /** The parts that were in the habit before and are not any more: they stay as history until today. */
+    void retire(List<Part> before, long today) {
+        for (Part o : before) {
+            if (o.id < 0) continue;
+            boolean still = false;
+            for (Part p : parts) if (p.id == o.id) still = true;
+            if (!still) { gone.add(new long[]{o.id, o.since, today}); nextPart = Math.max(nextPart, o.id + 1); }
+        }
+    }
+
     /** Gives every new part its own bit (and, in an existing habit, the day it starts counting). Call before saving. */
     void settleParts(long today, boolean isNew) {
-        boolean[] used = new boolean[32];
-        for (Part p : parts) if (p.id >= 0 && p.id < 32) used[p.id] = true;
+        int next = nextPart;
+        for (Part p : parts) next = Math.max(next, p.id + 1);
+        for (long[] g : gone) next = Math.max(next, (int) g[0] + 1);
         for (int i = 0; i < parts.size(); i++) {
             Part p = parts.get(i);
             if (p.id >= 0) continue;
-            int f = 0; while (f < 31 && used[f]) f++;
-            p.id = f; used[f] = true;
+            p.id = Math.min(next, 31); next++;   // (an editor allows 20 parts, so 31 is never reached in practice)
             if (!isNew) p.since = today;
         }
+        nextPart = next;
     }
 
     int value(long day) { int[] l = log.get(day); return l == null || l[0] < 0 ? 0 : l[0]; }
 
-    boolean partDone(long day, int i) { int[] l = log.get(day); return l != null && i < parts.size() && (l[1] >> (bit(i) & 31) & 1) != 0; }
+    boolean partDone(long day, int i) { int[] l = log.get(day); return l != null && i < parts.size() && parts.get(i).since <= day && (l[1] >> (bit(i) & 31) & 1) != 0; }
 
     /** 0..1 for rings: how much of the day is done. */
     float fraction(long day, long today) {
@@ -124,7 +139,7 @@ final class Habit {
     void setSlip(long day) { log.put(day, new int[]{SLIP_V, 0}); }
 
     void setPart(long day, int i, boolean on) {
-        if (i < 0 || i >= parts.size()) return;
+        if (i < 0 || i >= parts.size() || parts.get(i).since > day) return;
         int[] l = log.get(day);
         int m = l == null || l[0] == SKIP_V ? 0 : l[1];
         m = on ? m | (1 << (bit(i) & 31)) : m & ~(1 << (bit(i) & 31));
@@ -290,7 +305,13 @@ final class Habit {
         return new JSONObject().put("id", id).put("name", name).put("emoji", emoji).put("kind", kind).put("color", color).put("days", days)
                 .put("week", perWeek).put("target", target).put("step", step).put("unit", unit).put("parts", pa).put("rm", new JSONArray(remindMins))
                 .put("remind", remind).put("priv", priv).put("arch", archived).put("start", start).put("end", end).put("cd", cd).put("plan", plan)
-                .put("created", created).put("updated", updated).put("pt", prevTarget).put("tf", targetFrom);
+                .put("created", created).put("updated", updated).put("pt", prevTarget).put("tf", targetFrom).put("np", nextPart).put("gone", goneJson());
+    }
+
+    private JSONArray goneJson() throws JSONException {
+        JSONArray a = new JSONArray();
+        for (long[] g : gone) a.put(new JSONArray().put(g[0]).put(g[1]).put(g[2]));
+        return a;
     }
 
     static Habit from(JSONObject o) {
@@ -299,7 +320,9 @@ final class Habit {
         h.days = o.optInt("days", 127); h.perWeek = o.optInt("week"); h.target = Math.max(1, o.optInt("target", 1)); h.step = Math.max(1, o.optInt("step", 1));
         h.unit = o.optString("unit"); h.remind = o.optBoolean("remind"); h.priv = o.optBoolean("priv"); h.archived = o.optBoolean("arch");
         h.start = o.optLong("start"); h.end = o.optLong("end"); h.cd = o.optInt("cd"); h.plan = o.optInt("plan");
-        h.created = o.optLong("created"); h.updated = o.optLong("updated"); h.prevTarget = o.optInt("pt"); h.targetFrom = o.optLong("tf");
+        h.created = o.optLong("created"); h.updated = o.optLong("updated"); h.prevTarget = o.optInt("pt"); h.targetFrom = o.optLong("tf"); h.nextPart = o.optInt("np");
+        JSONArray ga = o.optJSONArray("gone");
+        if (ga != null) for (int i = 0; i < ga.length(); i++) { JSONArray g = ga.optJSONArray(i); if (g != null && g.length() == 3) h.gone.add(new long[]{g.optLong(0), g.optLong(1), g.optLong(2)}); }
         JSONArray pa = o.optJSONArray("parts");
         if (pa != null) for (int i = 0; i < pa.length(); i++) { JSONObject p = pa.optJSONObject(i); if (p != null) { Part pp = new Part(p.optString("n"), p.optInt("m", -1)); pp.id = p.optInt("i", i); pp.since = p.optLong("s"); h.parts.add(pp); } }
         JSONArray ra = o.optJSONArray("rm");

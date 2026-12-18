@@ -142,7 +142,10 @@ public class HabitE2ETest {
         a.habits.showPage(h.id);
         Ui.tap(root(), "Start again");
         Ui.tap(Ui.dialogRoot(), "Start again");
-        Habit again = fresh(h);
+        assertEquals("the old run keeps its days", today() - 40, fresh(h).start);
+        Habit again = null;
+        for (Habit x : Habits.all(a)) if (x.id != h.id && x.name.equals("Quit smoking")) again = x;
+        assertNotNull("a new run exists", again);
         assertEquals(today(), again.start);
         assertEquals(30, again.length());
     }

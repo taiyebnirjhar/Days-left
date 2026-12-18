@@ -47,6 +47,8 @@ final class HabitEditor {
         isNew = fresh;
         final String snap = json(h), name0 = h.name, emoji0 = h.emoji;
         final int target0 = h.target;
+        final java.util.List<Habit.Part> parts0 = new java.util.ArrayList<>();
+        for (Habit.Part p0 : h.parts) { Habit.Part q = new Habit.Part(p0.name, p0.min); q.id = p0.id; q.since = p0.since; parts0.add(q); }
         a.screen = 8;
         a.root.removeAllViews();
         LinearLayout page = a.col();
@@ -186,8 +188,8 @@ final class HabitEditor {
             if (h.end > 0 && h.end < h.start) h.end = h.start;
             if (h.kind != Habit.PARTS) h.parts.clear();
             Collections.sort(h.remindMins);
-            if (h.kind == Habit.PARTS) h.settleParts(Habits.today(a), fresh);
-            if (!fresh && h.kind == Habit.NUMBER && h.target != target0) { h.prevTarget = target0; h.targetFrom = Habits.today(a); }   // earlier days keep the target they were judged by
+            if (h.kind == Habit.PARTS) { if (!fresh) h.retire(parts0, Habits.today(a)); h.settleParts(Habits.today(a), fresh); }
+            if (!fresh && h.kind == Habit.NUMBER && h.target != target0) { if (h.targetFrom != Habits.today(a)) h.prevTarget = target0; h.targetFrom = Habits.today(a); }   // earlier days keep the target they were judged by
             dirty = null;
             Habits.put(a, h);
             if (h.remind && !h.reminders().isEmpty()) { Perms.afterReminderSaved(a); a.sync(); }

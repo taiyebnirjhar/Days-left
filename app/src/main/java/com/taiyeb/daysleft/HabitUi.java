@@ -275,7 +275,8 @@ final class HabitUi {
                 rf.setBackground(g);
             }
             rf.setPadding(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
-            rf.addView(r, new FrameLayout.LayoutParams(a.dp(36), a.dp(36)));
+            int ringDp = a.getResources().getConfiguration().screenWidthDp < 340 ? 30 : 36;
+            rf.addView(r, new FrameLayout.LayoutParams(a.dp(ringDp), a.dp(ringDp)));
             cell.addView(rf, a.lp(-2, -2, 0, 4, 0, 0));
             cell.setContentDescription(dayName(day, today));
             cell.setOnClickListener(v -> { sel = day; a.renderList(); });
@@ -356,8 +357,10 @@ final class HabitUi {
         card.addView(top);
         if (h.kind == Habit.PARTS && !h.parts.isEmpty()) {
             LinearLayout line = null;
+            int shown = 0;
             for (int i = 0; i < h.parts.size(); i++) {
-                if (i % 3 == 0) { line = a.hrow(); card.addView(line, a.lp(-1, -2, 0, i == 0 ? 10 : 6, 0, 0)); }
+                if (h.parts.get(i).since > day) continue;   // this part did not exist yet on that day
+                if (shown % 3 == 0) { line = a.hrow(); card.addView(line, a.lp(-1, -2, 0, shown == 0 ? 10 : 6, 0, 0)); }
                 final int pi = i;
                 boolean on = h.partDone(day, i);
                 Habit.Part pt = h.parts.get(i);
@@ -376,9 +379,10 @@ final class HabitUi {
                     Habits.saveLog(a, f);
                     a.renderList();
                 });
-                line.addView(chip, a.wt(i % 3 == 0 ? 0 : 3, 0, i % 3 == 2 ? 0 : 3, 0));
+                line.addView(chip, a.wt(shown % 3 == 0 ? 0 : 3, 0, shown % 3 == 2 ? 0 : 3, 0));
+                shown++;
             }
-            if (h.parts.size() % 3 != 0) for (int k = h.parts.size() % 3; k < 3; k++) { LinearLayout.LayoutParams fp = a.wt(3, 0, k == 2 ? 0 : 3, 0); fp.height = 1; line.addView(new View(a), fp); }
+            if (shown % 3 != 0) for (int k = shown % 3; k < 3; k++) { LinearLayout.LayoutParams fp = a.wt(3, 0, k == 2 ? 0 : 3, 0); fp.height = 1; line.addView(new View(a), fp); }
         }
         card.setOnClickListener(v -> showPage(h.id));
         return card;
@@ -431,6 +435,14 @@ final class HabitUi {
 
     // ====================== a day: correct it ======================
     /** Saves a change to a past day. A day before the start moves the start back, but only now, when the change is really made. */
+    /** Reads the habit again, applies one change to a day and saves it (a notification may have ticked something while the sheet was open). */
+    void change(int id, long day, java.util.function.Consumer<Habit> c, boolean adds) {
+        Habit f = Habits.get(a, id);
+        if (f == null) return;
+        c.accept(f);
+        if (adds) commitDay(f, day); else Habits.saveLog(a, f);
+    }
+
     void commitDay(Habit h, long day) {
         if (day < h.start) { h.start = day; Habits.put(a, h); toast("Start moved back to " + a.fmt(LocalDate.ofEpochDay(day))); }
         else Habits.saveLog(a, h);
@@ -450,10 +462,11 @@ final class HabitUi {
             for (int i = 0; i < h.parts.size(); i++) {
                 final int pi = i;
                 Habit.Part pt = h.parts.get(i);
+                if (pt.since > day) continue;
                 Switch sw = new Switch(a);
                 a.tint(sw);
                 sw.setChecked(h.partDone(day, i));
-                sw.setOnCheckedChangeListener((x, on) -> { h.setPart(day, pi, on); commitDay(h, day); });
+                sw.setOnCheckedChangeListener((x, on) -> change(id, day, f -> f.setPart(day, pi, on), on));
                 b.addView(a.row(pt.name.isEmpty() ? "Part " + (i + 1) : pt.name, pt.min >= 0 ? Habit.clock(pt.min) : null, sw, v -> sw.toggle()), a.lp(-1, -2, 0, 0, 0, 8));
             }
         } else if (h.kind == Habit.NUMBER) {
@@ -466,7 +479,7 @@ final class HabitUi {
             f.setTextColor(MainActivity.TXT);
             f.setBackground(a.rr(MainActivity.CARD2, 16));
             f.setPadding(a.dp(14), a.dp(12), a.dp(14), a.dp(12));
-            b.addView(a.tv("Total for the day" + (h.unit.isEmpty() ? "" : " (" + h.unit + ")") + ", target " + num(h.target), 13, MainActivity.SUB, false), a.lp(-1, -2, 0, 0, 0, 8));
+            b.addView(a.tv("Total for the day" + (h.unit.isEmpty() ? "" : " (" + h.unit + ")") + ", target " + num(h.targetOn(day)), 13, MainActivity.SUB, false), a.lp(-1, -2, 0, 0, 0, 8));
             LinearLayout line = a.hrow();
             TextView minus = a.button("-" + num(h.step), MainActivity.CARD2, MainActivity.TXT), plus = a.button("+" + num(h.step), MainActivity.CARD2, MainActivity.TXT);
             minus.setOnClickListener(v -> f.setText(String.valueOf(Math.max(0, parse(f) - h.step))));
@@ -476,26 +489,26 @@ final class HabitUi {
             line.addView(plus, new LinearLayout.LayoutParams(a.dp(86), -2));
             b.addView(line, a.lp(-1, -2, 0, 0, 0, 10));
             TextView save = a.button("Save", Ds.ORANGE, MainActivity.DARK);
-            save.setOnClickListener(v -> { h.setValue(day, parse(f)); commitDay(h, day); done.run(); });
+            save.setOnClickListener(v -> { int val = parse(f); change(id, day, g -> g.setValue(day, val), val > 0); done.run(); });
             b.addView(save, a.lp(-1, -2, 0, 0, 0, 10));
         } else if (h.kind == Habit.QUIT) {
             TextView clean = a.button("Clean day", c == 0 ? Ds.ORANGE : a.alpha(c, 0x33), c == 0 ? MainActivity.DARK : c);
-            clean.setOnClickListener(v -> { h.clear(day); commitDay(h, day); done.run(); });
+            clean.setOnClickListener(v -> { change(id, day, g -> g.clear(day), false); done.run(); });
             TextView slip = a.button("I slipped", a.alpha(Ds.DANGER, 0x33), Ds.DANGER);
-            slip.setOnClickListener(v -> { h.setSlip(day); commitDay(h, day); done.run(); });
+            slip.setOnClickListener(v -> { change(id, day, g -> g.setSlip(day), true); done.run(); });
             LinearLayout line = a.hrow();
             line.addView(clean, a.wt(0, 0, 6, 0));
             line.addView(slip, a.wt(6, 0, 0, 0));
             b.addView(line, a.lp(-1, -2, 0, 0, 0, 10));
         } else {
             TextView ok = a.button("Done", Ds.ORANGE, MainActivity.DARK);
-            ok.setOnClickListener(v -> { h.setCheck(day, true); commitDay(h, day); done.run(); });
+            ok.setOnClickListener(v -> { change(id, day, g -> g.setCheck(day, true), true); done.run(); });
             b.addView(ok, a.lp(-1, -2, 0, 0, 0, 10));
         }
         LinearLayout more = a.hrow();
         TextView skip = a.button("Skip this day", MainActivity.CARD2, MainActivity.TXT), clear = a.button("Clear", MainActivity.CARD2, MainActivity.TXT);
-        skip.setOnClickListener(v -> { h.setSkip(day); commitDay(h, day); done.run(); });
-        clear.setOnClickListener(v -> { h.clear(day); commitDay(h, day); done.run(); });
+        skip.setOnClickListener(v -> { change(id, day, g -> g.setSkip(day), true); done.run(); });
+        clear.setOnClickListener(v -> { change(id, day, g -> g.clear(day), false); done.run(); });
         more.addView(skip, a.wt(0, 0, 6, 0));
         if (h.kind != Habit.QUIT) more.addView(clear, a.wt(6, 0, 0, 0));
         b.addView(more);
@@ -585,14 +598,21 @@ final class HabitUi {
                 life.addView(un, a.wt(0, 0, 6, 0));
             } else {
                 TextView again = a.button("Start again", MainActivity.CARD, MainActivity.TXT);
-                again.setOnClickListener(v -> a.confirm("Start " + h.name + " again?", "A new run starts today" + (h.end > 0 ? " for " + h.length() + " days" : "") + ". Your past days stay in the calendar.", "Start again", () -> {
+                again.setOnClickListener(v -> a.confirm("Start " + h.name + " again?", "A new run starts today" + (h.end > 0 ? " for " + h.length() + " days" : "") + " with the same settings. This one stays in Finished with all its days.", "Start again", () -> {
                     Habit f = Habits.get(a, id);
                     if (f == null) return;
-                    int len = f.length();
-                    f.start = today;
-                    f.end = len > 0 ? today + len - 1 : 0;
-                    Habits.put(a, f);
-                    showPage(id);
+                    try {
+                        Habit n = Habit.from(f.toJson());
+                        n.id = 0; n.log.clear(); n.gone.clear(); n.archived = false;
+                        n.created = 0; n.prevTarget = 0; n.targetFrom = 0;
+                        for (Habit.Part p : n.parts) p.since = 0;
+                        int len = f.length();
+                        n.start = today;
+                        n.end = len > 0 ? today + len - 1 : 0;
+                        Habits.put(a, n);
+                        Store.setNum(a, "goalsView", 1);
+                        showPage(n.id);
+                    } catch (Exception e) { toast("Could not start it again"); }
                 }));
                 life.addView(again, a.wt(0, 0, 6, 0));
             }

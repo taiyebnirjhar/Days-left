@@ -226,6 +226,21 @@ public class HabitCheck {
         eq(pp.partCount(T - 4), 4, "old days are measured by the parts they had");
         eq(pp.partCount(T), 5, "today by all of them");
 
+        // removed parts are remembered, their bit is never handed out again
+        Habit rp = Habit.template("Five daily prayers", T - 10);
+        rp.settleParts(T - 10, true);
+        java.util.List<Habit.Part> before = new java.util.ArrayList<>();
+        for (Habit.Part q9 : rp.parts) { Habit.Part c9 = new Habit.Part(q9.name, q9.min); c9.id = q9.id; c9.since = q9.since; before.add(c9); }
+        for (int i = 0; i < 5; i++) rp.setPart(T - 3, i, true);
+        int goneId = rp.parts.get(4).id;
+        rp.parts.remove(4);
+        rp.retire(before, T);
+        Habit.Part nw = new Habit.Part("Witr", -1); rp.parts.add(nw);
+        rp.settleParts(T, false);
+        ok(nw.id != goneId, "a new part never takes a removed part's bit");
+        eq(rp.state(T - 3, T), Habit.DONE, "removing the last part keeps the old day finished");
+        ok(!rp.partDone(T, rp.parts.size() - 1), "the new part starts unticked");
+
         // ---- N per week: first day of the week and the target ----
         Habit pwk = h(Habit.CHECK, T - 30);
         pwk.perWeek = 2;
