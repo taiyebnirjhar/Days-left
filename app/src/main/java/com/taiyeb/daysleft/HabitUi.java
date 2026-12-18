@@ -309,6 +309,15 @@ final class HabitUi {
         ring.setContentDescription(desc);
         ring.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); tick(h, day, today); });
         ring.setOnLongClickListener(v -> { daySheet(h.id, day); return true; });
+        if (h.kind == Habit.NUMBER && h.value(day) > 0 && day <= today) {
+            TextView minus = a.tv("\u2212", 20, MainActivity.TXT, true);
+            minus.setGravity(Gravity.CENTER);
+            minus.setBackground(a.rr(MainActivity.CARD2, 30));
+            minus.setContentDescription("Take off " + h.step);
+            minus.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); h.setValue(day, Math.max(0, h.value(day) - h.step)); Habits.saveLog(a, h); a.renderList(); });
+            top.addView(minus, new LinearLayout.LayoutParams(a.dp(36), a.dp(36)));
+            ((LinearLayout.LayoutParams) minus.getLayoutParams()).rightMargin = a.dp(8);
+        }
         top.addView(ring, new LinearLayout.LayoutParams(a.dp(SIZE[0]), a.dp(SIZE[0])));
         card.addView(top);
         if (h.kind == Habit.PARTS && !h.parts.isEmpty()) {

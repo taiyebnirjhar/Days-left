@@ -114,6 +114,21 @@ public class HabitE2ETest {
         assertEquals(Habit.DONE, fresh(h).state(today(), today()));
     }
 
+    private boolean hasDesc(String d) { try { Ui.byDesc(root(), d); return true; } catch (AssertionError e) { return false; } }
+
+    @Test public void aStepCountCanBeTakenBackFromTheCard() {
+        Habit h = create("10,000 steps");
+        assertFalse(hasDesc("Take off 1000"));
+        for (int i = 0; i < 10; i++) Ui.tap(Ui.byDesc(root(), "Add 1000"));
+        assertEquals(Habit.DONE, fresh(h).state(today(), today()));
+        Ui.tap(Ui.byDesc(root(), "Take off 1000"));
+        assertEquals(9000, fresh(h).value(today()));
+        assertEquals(Habit.DONE != fresh(h).state(today(), today()), true);
+        for (int i = 0; i < 9; i++) Ui.tap(Ui.byDesc(root(), "Take off 1000"));
+        assertEquals(0, fresh(h).value(today()));
+        assertFalse(hasDesc("Take off 1000"));
+    }
+
     @Test public void quittingIsCleanUntilYouSlipAndOneTapUndoesIt() {
         Habit h = create("Quit smoking");
         assertEquals(Habit.QUIT, h.kind);
