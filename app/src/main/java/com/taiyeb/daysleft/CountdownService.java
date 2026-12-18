@@ -96,7 +96,7 @@ public class CountdownService extends Service {
         h.removeCallbacks(tick);
         if (rx != null) { try { unregisterReceiver(rx); } catch (Exception ignored) {} rx = null; }
         removeOverlay();
-        getSystemService(NotificationManager.class).cancelAll();
+        try { NotificationManager nm = getSystemService(NotificationManager.class); for (StatusBarNotification n : nm.getActiveNotifications()) if (n.getId() < 6000) nm.cancel(n.getId()); } catch (Exception ignored) {}
         super.onDestroy();
     }
 

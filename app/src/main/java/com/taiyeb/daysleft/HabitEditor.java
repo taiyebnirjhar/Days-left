@@ -174,7 +174,7 @@ final class HabitEditor {
             if (h.kind != Habit.PARTS) h.parts.clear();
             Collections.sort(h.remindMins);
             Habits.put(a, h);
-            if (h.remind && !h.reminders().isEmpty()) a.sync();   // asks for the notification permission when it is missing
+            if (h.remind && !h.reminders().isEmpty()) { Perms.afterReminderSaved(a); a.sync(); }
             if (fresh) { Store.setNum(a, "tab", 0); Store.setNum(a, "goalsView", 1); a.showHome(); }
             else ui.showPage(h.id);
         });
@@ -355,7 +355,7 @@ final class HabitEditor {
         }
         if (h.remindMins.size() < 10) {
             TextView add = a.button("+ Add a time", MainActivity.CARD2, Ds.ORANGE);
-            add.setOnClickListener(v -> pickTime(h.remindMins.isEmpty() ? 19 * 60 : h.remindMins.get(h.remindMins.size() - 1) + 60, false, m -> { h.remindMins.add(m % 1440); paintReminders(box); }));
+            add.setOnClickListener(v -> pickTime(h.remindMins.isEmpty() ? 19 * 60 : (h.remindMins.get(h.remindMins.size() - 1) + 60) % 1440, false, m -> { if (h.remindMins.contains(m % 1440)) { Toast.makeText(a, "You already have a reminder at that time", Toast.LENGTH_SHORT).show(); return; } h.remindMins.add(m % 1440); paintReminders(box); }));
             box.addView(add, a.lp(-1, -2, 0, 2, 0, 0));
         }
     }

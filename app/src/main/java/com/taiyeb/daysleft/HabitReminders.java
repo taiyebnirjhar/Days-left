@@ -31,11 +31,7 @@ public class HabitReminders extends BroadcastReceiver {
     }
 
     static void arm(Context c, long at, PendingIntent p) {
-        AlarmManager am = c.getSystemService(AlarmManager.class);
-        try {
-            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
-            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
-        } catch (Exception ignored) {}
+        Perms.alarm(c, at, p);
     }
 
     static long nextAt(int minute, long now) { return Habit.nextAt(minute, now); }
@@ -111,7 +107,8 @@ public class HabitReminders extends BroadcastReceiver {
                 .setContentIntent(content).setAutoCancel(true).setCategory(Notification.CATEGORY_REMINDER);
         if (!text.isEmpty()) b.setContentText(text);
         if (h.priv) b.setVisibility(Notification.VISIBILITY_SECRET);
-        if (h.kind == Habit.QUIT) b.addAction(new Notification.Action.Builder(null, "I slipped", pi(c, h.id, slot, A_SLIP)).build());
+        if (h.kind == Habit.QUIT) b.addAction(new Notification.Action.Builder(null, "I slipped", PendingIntent.getActivity(c, 64000 + code(h.id, slot),
+                new Intent(c, MainActivity.class).putExtra("openHabit", h.id).putExtra("slip", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
         else b.addAction(new Notification.Action.Builder(null, h.kind == Habit.NUMBER ? "+" + h.step : "Done", pi(c, h.id, slot, A_DONE)).build());
         b.addAction(new Notification.Action.Builder(null, "Snooze 10 min", pi(c, h.id, slot, A_SNOOZE)).build());
         nm.notify(62000 + code(h.id, slot), b.build());

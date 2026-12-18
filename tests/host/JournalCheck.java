@@ -101,8 +101,8 @@ public class JournalCheck {
         ok(Journal.quote(w, tk, 5, 2, 400).isEmpty(), "empty range");
 
         // stamp
-        ok(Journal.stamp(at(today, 9), today).equals("Today 9:00"), "stamp today");
-        ok(Journal.stamp(at(today.minusDays(1), 18), today).equals("Yesterday 18:00"), "stamp yesterday");
+        ok(Journal.stamp(at(today, 9), today).equals("Today 9:00 AM"), "stamp today");
+        ok(Journal.stamp(at(today.minusDays(1), 18), today).equals("Yesterday 6:00 PM"), "stamp yesterday");
         ok(Journal.stamp(at(LocalDate.of(2025, 3, 2), 9), today).equals("2 Mar 2025"), "stamp other year");
 
         // library search

@@ -32,7 +32,7 @@ public class NudgeReceiver extends BroadcastReceiver {
         LocalDateTime t = LocalDate.now().atTime(Store.num(c, "nudgeH", 19), 0);
         if (!t.isAfter(LocalDateTime.now().plusMinutes(1))) t = t.plusDays(1);
         long ms = t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, alarmIntent(c)); } catch (Exception ignored) {}
+        Perms.alarm(c, ms, alarmIntent(c));
     }
 
     /** Returns false when there is nothing to do. */

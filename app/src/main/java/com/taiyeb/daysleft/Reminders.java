@@ -27,16 +27,21 @@ public class Reminders extends BroadcastReceiver {
         if (e == null || e.id == 0) return;
         cancel(c, e.id);
         if (e.remindAt <= System.currentTimeMillis()) return;
-        AlarmManager am = c.getSystemService(AlarmManager.class);
-        try {
-            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, e.remindAt, pi(c, e.id, A_FIRE));
-            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, e.remindAt, pi(c, e.id, A_FIRE));
-        } catch (Exception ignored) {}
+        Perms.alarm(c, e.remindAt, pi(c, e.id, A_FIRE));
     }
 
     /** After a restart or an app start: every future reminder gets its alarm again (alarms do not survive a reboot). */
-    static void syncAll(Context c) {
-        try { for (Entry e : Journal.all(c)) if (e.remindAt > System.currentTimeMillis()) sync(c, e); } catch (Exception ignored) {}
+    static void syncAll(Context c) { syncAll(c, true); }
+
+    /** showMissed: a reminder that came due while the phone was off (up to a day ago) is shown now, once. */
+    static void syncAll(Context c, boolean showMissed) {
+        try {
+            long now = System.currentTimeMillis();
+            for (Entry e : Journal.all(c)) {
+                if (e.remindAt > now) sync(c, e);
+                else if (showMissed && e.remindAt > 0 && now - e.remindAt < 24 * 3600_000L && Store.sp(c).getLong("remFired_" + e.id, 0) != e.remindAt) post(c, e);
+            }
+        } catch (Exception ignored) {}
     }
 
     @Override public void onReceive(Context c, Intent i) {
@@ -68,6 +73,11 @@ public class Reminders extends BroadcastReceiver {
                 .setAutoCancel(true)
                 .addAction(new Notification.Action.Builder(null, "Snooze 10 min", pi(c, e.id, A_SNOOZE)).build());
         if (!e.title.isEmpty() && !body.isEmpty()) b.setContentText(body);
+        if (Store.flag(c, "jLock", false)) {   // the journal is locked: the lock screen shows nothing of the entry
+            b.setVisibility(Notification.VISIBILITY_PRIVATE);
+            b.setPublicVersion(new Notification.Builder(c, CH).setColor(Ds.ORANGE).setSmallIcon(R.drawable.ic_fg).setContentTitle("Journal reminder").build());
+        }
+        Store.sp(c).edit().putLong("remFired_" + e.id, e.remindAt).apply();
         nm.notify(41000 + e.id, b.build());
     }
 }

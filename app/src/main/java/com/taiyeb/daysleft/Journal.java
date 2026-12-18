@@ -327,7 +327,8 @@ final class Journal {
     /** "3 min ago", "Today 9:41", "Mon 8 Dec" style short stamp of an entry. */
     static String stamp(long millis, LocalDate today) {
         LocalDateTime t = LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault());
-        String hm = String.format(Locale.US, "%d:%02d", t.getHour(), t.getMinute());
+        int h12 = t.getHour() % 12 == 0 ? 12 : t.getHour() % 12;
+        String hm = h12 + ":" + String.format(Locale.US, "%02d", t.getMinute()) + (t.getHour() < 12 ? " AM" : " PM");
         LocalDate d = t.toLocalDate();
         if (d.equals(today)) return "Today " + hm;
         if (d.equals(today.minusDays(1))) return "Yesterday " + hm;

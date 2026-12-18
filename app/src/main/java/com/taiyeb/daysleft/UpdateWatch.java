@@ -44,6 +44,7 @@ public class UpdateWatch extends JobService {
     static void notifyNew(Context c, Updater.Info n) {
         try {
             if (n.version.equals(Store.sp(c).getString("updNotified", ""))) return;
+            if (!Perms.notificationsOn(c)) return;   // not marked as told: it is tried again next time
             Store.sp(c).edit().putString("updNotified", n.version).apply();
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             nm.createNotificationChannel(new NotificationChannel("update", "App update", NotificationManager.IMPORTANCE_DEFAULT));

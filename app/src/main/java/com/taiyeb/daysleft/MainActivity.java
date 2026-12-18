@@ -291,7 +291,9 @@ public class MainActivity extends Activity {
      * values are easy to hit and the large ones still reachable.
      */
     /** A setting with - / + buttons: a tap is one step, holding keeps stepping (faster the longer), and every step is applied at once. */
-    LinearLayout stepper(String title, String sub, int val, int min, int max, int step, String unit, IntConsumer cb) {
+    LinearLayout stepper(String title, String sub, int val, int min, int max, int step, String unit, IntConsumer cb) { return stepper(title, sub, val, min, max, step, v -> v + unit, cb); }
+
+    LinearLayout stepper(String title, String sub, int val, int min, int max, int step, java.util.function.IntFunction<String> show, IntConsumer cb) {
         LinearLayout box = col();
         box.setBackground(rr(CARD, 18));
         box.setPadding(dp(16), dp(12), dp(12), dp(12));
@@ -302,7 +304,7 @@ public class MainActivity extends Activity {
         top.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
         final int[] cur = {val};
         final int[] held = {0};
-        TextView value = tv(val + unit, 16, Ds.ORANGE, true);
+        TextView value = tv(show.apply(val), 16, Ds.ORANGE, true);
         value.setGravity(Gravity.CENTER);
         value.setMinWidth(dp(58));
         int span = max - min;
@@ -321,7 +323,7 @@ public class MainActivity extends Activity {
                 int v = Math.max(min, Math.min(max, cur[0] + d * step * mult));
                 if (v == cur[0]) return;
                 cur[0] = v;
-                value.setText(v + unit);
+                value.setText(show.apply(v));
                 cb.accept(v);
             };
             holdRepeat(btn, one, () -> held[0] = 0);
@@ -387,12 +389,11 @@ public class MainActivity extends Activity {
     String fmt(LocalDate d) { return CountdownService.fmt(d); }
 
     void sync() {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        Perms.askNotifications(this, false);   // once; the answer below never asks again
         try { CountdownService.sync(this); } catch (Exception ignored) {}
     }
 
-    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { sync(); }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { try { CountdownService.sync(this); } catch (Exception ignored) {} }
 
     // ====================== sheets ======================
     Dialog sheet(String title, View body) {
@@ -626,13 +627,17 @@ public class MainActivity extends Activity {
             int id = i.getIntExtra("openEntry", 0);
             i.removeExtra("openEntry");
             Entry e = Journal.get(this, id);
-            if (e != null) { journal.backTo = null; journal.open(e); }
+            if (e != null && !journal.locked()) { journal.backTo = null; journal.open(e); }
+            else if (e != null) { Store.setNum(this, "tab", 4); showHome(); }
             return;
         }
         if (i != null && i.hasExtra("openHabit")) {   // a habit reminder was tapped
             int id = i.getIntExtra("openHabit", 0);
             i.removeExtra("openHabit");
-            if (Habits.get(this, id) != null) habits.showPage(id);
+            Habit hh = Habits.get(this, id);
+            boolean slip = i.getBooleanExtra("slip", false);
+            i.removeExtra("slip");
+            if (hh != null) { habits.showPage(id); if (slip) habits.slipSheet(hh, Habits.today(this)); }
             return;
         }
         if (i == null || !i.hasExtra("noteItem")) return;
@@ -1374,6 +1379,14 @@ public class MainActivity extends Activity {
         LinearLayout c = col();
         c.setPadding(dp(20), dp(0), dp(20), dp(40));
 
+        if (!Perms.notificationsOn(this) || !Perms.exactOk(this)) {   // reminders cannot reach you: say so, and fix it in one tap
+            boolean notif = !Perms.notificationsOn(this);
+            TextView warn = tv(notif ? "Notifications are off, so reminders cannot show. Tap to turn them on." : "Reminders may arrive late. Tap to allow exact alarms.", 14, Ds.DANGER, true);
+            warn.setPadding(dp(16), dp(12), dp(16), dp(12));
+            warn.setBackground(rr(alpha(Ds.DANGER, 0x22), 16));
+            warn.setOnClickListener(v -> { if (notif) Perms.openNotificationSettings(this); else Perms.askExact(this); });
+            c.addView(warn, lp(-1, -2, 0, 8, 0, 4));
+        }
         c.addView(label("Look"));
         c.addView(choice("Appearance", "Light, dark, or whatever your phone uses. The reader keeps its own page themes",
                 new String[]{"Phone", "Light", "Dark"}, Store.num(this, "theme", 0), i -> { Store.setNum(this, "theme", i); recreate(); }), lp(-1, -2, 0, 0, 0, 10));
@@ -1449,8 +1462,8 @@ public class MainActivity extends Activity {
         c.addView(row("Export journal", "Save every entry as one Markdown file", null, v -> journal.export()), lp(-1, -2, 0, 0, 0, 10));
 
         c.addView(label("Learning"));
-        c.addView(switchRow("Daily nudge", "One “Up next” reminder a day from your plans and inbox", Store.flag(this, "nudge", true), v -> { Store.setFlag(this, "nudge", v); NudgeReceiver.schedule(this); sync(); }), lp(-1, -2, 0, 0, 0, 10));
-        c.addView(stepper("Nudge time", "Hour of the day", Store.num(this, "nudgeH", 19), 0, 23, 1, ":00", x -> { Store.setNum(this, "nudgeH", x); NudgeReceiver.schedule(this); }), lp(-1, -2, 0, 0, 0, 10));
+        c.addView(switchRow("Daily nudge", "One “Up next” reminder a day from your plans and inbox", Store.flag(this, "nudge", true), v -> { Store.setFlag(this, "nudge", v); NudgeReceiver.schedule(this); if (v) Perms.afterReminderSaved(this); sync(); }), lp(-1, -2, 0, 0, 0, 10));
+        c.addView(stepper("Nudge time", "Hour of the day", Store.num(this, "nudgeH", 19), 0, 23, 1, (java.util.function.IntFunction<String>) hh -> Habit.clock(hh * 60), x -> { Store.setNum(this, "nudgeH", x); NudgeReceiver.schedule(this); }), lp(-1, -2, 0, 0, 0, 10));
         c.addView(row("Send a test nudge", "See what it looks like now", null, v -> {
             sync();
             if (!NudgeReceiver.post(this)) Toast.makeText(this, "Add something to a plan or the inbox first", Toast.LENGTH_SHORT).show();

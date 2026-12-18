@@ -921,7 +921,7 @@ final class JournalUi {
         remindBox.removeAllViews();
         boolean set = cur.remindAt > 0;
         boolean past = set && cur.remindAt <= System.currentTimeMillis();
-        TextView val = a.tv(set ? (past ? "Done" : "Change") : "Set", 14, Ds.ORANGE, true);
+        TextView val = a.tv(set ? (past ? "Set again" : "Change") : "Set", 14, Ds.ORANGE, true);
         LinearLayout row = a.row(set ? remindText(cur.remindAt) : "Remind me", set ? (past ? "This reminder already went off" : "You will get a notification") : "Optional date and time, with a notification", val, v -> remindSheet());
         row.setBackground(a.rr(MainActivity.CARD, 18));
         remindBox.addView(row);
@@ -978,6 +978,7 @@ final class JournalUi {
             if (at <= System.currentTimeMillis()) { Toast.makeText(a, "That time has passed", Toast.LENGTH_SHORT).show(); return; }
             cur.remindAt = at;
             saveNow();   // an entry needs an id for its alarm
+            Perms.afterReminderSaved(a);
             paintRemind();
             d[0].dismiss();
             Toast.makeText(a, "Reminder set for " + remindText(at).toLowerCase(Locale.ROOT).replace("today", "today").trim(), Toast.LENGTH_SHORT).show();
