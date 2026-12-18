@@ -363,7 +363,7 @@ final class HabitEditor {
     interface Mins { void got(int m); }
 
     void pickTime(int min, boolean allowNone, Mins cb) {
-        TimePickerDialog d = new TimePickerDialog(a, (pk, hh, mm) -> cb.got(hh * 60 + mm), Math.max(0, min) / 60, Math.max(0, min) % 60, android.text.format.DateFormat.is24HourFormat(a));
+        TimePickerDialog d = new TimePickerDialog(a, (pk, hh, mm) -> cb.got(hh * 60 + mm), Math.max(0, min) / 60, Math.max(0, min) % 60, false);
         if (allowNone) d.setButton(android.content.DialogInterface.BUTTON_NEUTRAL, "No time", (x, w) -> cb.got(-1));
         d.show();
     }

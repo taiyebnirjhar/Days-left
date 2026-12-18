@@ -242,7 +242,7 @@ final class Habit {
         return b.toString();
     }
 
-    static String clock(int min) { return String.format(Locale.US, "%02d:%02d", min / 60, min % 60); }
+    static String clock(int min) { int h = min / 60 % 24, m = min % 60; return String.format(Locale.US, "%d:%02d %s", h % 12 == 0 ? 12 : h % 12, m, h < 12 ? "AM" : "PM"); }
 
     // ---------- json ----------
     JSONObject toJson() throws JSONException {

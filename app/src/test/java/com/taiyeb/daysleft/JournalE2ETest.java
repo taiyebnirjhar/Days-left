@@ -381,7 +381,7 @@ public class JournalE2ETest {
         a.journal.saveNow();
         Entry e = Journal.all(a).get(0);
         assertEquals(at, e.remindAt);
-        assertTrue(JournalUi.remindText(at).startsWith("Tomorrow at 09:30"));
+        assertTrue(JournalUi.remindText(at).startsWith("Tomorrow at 9:30 AM"));
         assertNotNull("an alarm exists for it", org.robolectric.Shadows.shadowOf(a.getSystemService(android.app.AlarmManager.class)).getNextScheduledAlarm());
         // no date: the next time the clock reaches that time
         long n = JournalUi.fireAt(null, 3, 0);

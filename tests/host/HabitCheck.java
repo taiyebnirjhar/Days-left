@@ -152,7 +152,7 @@ public class HabitCheck {
         eq(tx.scheduleText().equals("Mon, Wed, Fri") ? 1 : 0, 1, "weekday text");
         tx.perWeek = 3;
         eq(tx.scheduleText().equals("3 times a week") ? 1 : 0, 1, "per week text");
-        eq(Habit.clock(5 * 60 + 7).equals("05:07") ? 1 : 0, 1, "clock");
+        eq(Habit.clock(5 * 60 + 7).equals("5:07 AM") ? 1 : 0, 1, "clock");
 
         // ---- templates ----
         for (String[] t : Habit.TEMPLATES) {

@@ -913,7 +913,7 @@ final class JournalUi {
         LocalDateTime t = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault());
         LocalDate d = t.toLocalDate(), today = LocalDate.now();
         String day = d.equals(today) ? "Today" : d.equals(today.plusDays(1)) ? "Tomorrow" : d.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.getDefault()) + " " + d.getDayOfMonth() + " " + d.getMonth().getDisplayName(TextStyle.SHORT, Locale.getDefault()) + (d.getYear() != today.getYear() ? " " + d.getYear() : "");
-        return day + " at " + String.format("%02d:%02d", t.getHour(), t.getMinute());
+        return day + " at " + Habit.clock(t.getHour() * 60 + t.getMinute());
     }
 
     /** One quiet row under the text: 'Remind me' (tap to set) or the time it is set for (tap to change). */
@@ -947,7 +947,7 @@ final class JournalUi {
         Runnable[] paint = new Runnable[1];
         paint[0] = () -> {
             dv.setText(date[0] == null ? "Any day" : date[0].getDayOfMonth() + " " + date[0].getMonth().getDisplayName(TextStyle.SHORT, Locale.getDefault()) + " " + date[0].getYear());
-            tvv.setText(String.format("%02d:%02d", hm[0], hm[1]));
+            tvv.setText(Habit.clock(hm[0] * 60 + hm[1]));
             clear.setVisibility(date[0] == null ? View.GONE : View.VISIBLE);
             long at = fireAt(date[0], hm[0], hm[1]);
             preview.setText(at <= System.currentTimeMillis() ? "That time has passed. Pick a later date or time." : "Will notify you " + remindText(at).replace("Today at", "today at").replace("Tomorrow at", "tomorrow at"));
@@ -957,7 +957,7 @@ final class JournalUi {
             new android.app.DatePickerDialog(a, (pk, y, m, day) -> { date[0] = LocalDate.of(y, m + 1, day); paint[0].run(); }, d0.getYear(), d0.getMonthValue() - 1, d0.getDayOfMonth()).show();
         });
         dRow.setBackground(a.rr(MainActivity.CARD2, 18));
-        LinearLayout tRow = a.row("Time", "", tvv, v -> new android.app.TimePickerDialog(a, (pk, h, m) -> { hm[0] = h; hm[1] = m; paint[0].run(); }, hm[0], hm[1], android.text.format.DateFormat.is24HourFormat(a)).show());
+        LinearLayout tRow = a.row("Time", "", tvv, v -> new android.app.TimePickerDialog(a, (pk, h, m) -> { hm[0] = h; hm[1] = m; paint[0].run(); }, hm[0], hm[1], false).show());
         tRow.setBackground(a.rr(MainActivity.CARD2, 18));
         b.addView(dRow);
         clear.setPadding(a.dp(4), a.dp(8), a.dp(4), a.dp(2));
