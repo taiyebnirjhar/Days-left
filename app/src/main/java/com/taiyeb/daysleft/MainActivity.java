@@ -35,7 +35,8 @@ public class MainActivity extends Activity {
 
     final Runnable refresher = new Runnable() {
         @Override public void run() {
-            if (screen == 0 && listBox != null) renderList();
+            boolean typing = getCurrentFocus() instanceof android.widget.EditText;   // never rebuild a screen under the keyboard
+            if (screen == 0 && listBox != null && !typing) renderList();
             h.postDelayed(this, 30000);
         }
     };

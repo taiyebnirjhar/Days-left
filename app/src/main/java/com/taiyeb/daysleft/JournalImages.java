@@ -34,6 +34,16 @@ final class JournalImages {
             Bitmap b;
             try (InputStream in = c.getContentResolver().openInputStream(u)) { b = BitmapFactory.decodeStream(in, null, d); }
             if (b == null) return null;
+            int rot = 0;
+            try (InputStream in = c.getContentResolver().openInputStream(u)) {
+                int o2 = new android.media.ExifInterface(in).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1);
+                rot = o2 == 6 ? 90 : o2 == 3 ? 180 : o2 == 8 ? 270 : 0;
+            } catch (Exception ignored) {}
+            if (rot != 0) {
+                android.graphics.Matrix m = new android.graphics.Matrix(); m.postRotate(rot);
+                Bitmap r = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+                if (r != b) { b.recycle(); b = r; }
+            }
             String name = "img_" + System.currentTimeMillis() + ".jpg";
             try (FileOutputStream out = new FileOutputStream(file(c, name))) { b.compress(Bitmap.CompressFormat.JPEG, 85, out); }
             b.recycle();
@@ -42,7 +52,20 @@ final class JournalImages {
     }
 
     /** A small version for lists (longest side about px). */
+    private static final android.util.LruCache<String, Bitmap> CACHE = new android.util.LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
+    };
+
     static Bitmap thumb(Context c, String name, int px) {
+        String key = name + "@" + px;
+        Bitmap hit = CACHE.get(key);
+        if (hit != null && !hit.isRecycled()) return hit;
+        Bitmap b = thumbRaw(c, name, px);
+        if (b != null) CACHE.put(key, b);
+        return b;
+    }
+
+    private static Bitmap thumbRaw(Context c, String name, int px) {
         try {
             File f = file(c, name);
             BitmapFactory.Options o = new BitmapFactory.Options();

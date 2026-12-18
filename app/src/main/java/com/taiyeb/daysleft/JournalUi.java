@@ -108,6 +108,7 @@ final class JournalUi {
     // ====================== export ======================
     /** Settings: pick where to save the Markdown file (the phone's own file picker, nothing is uploaded). */
     void export() {
+        if (locked()) { Toast.makeText(a, "Unlock the journal first", Toast.LENGTH_SHORT).show(); return; }
         if (Journal.all(a).isEmpty()) { Toast.makeText(a, "Nothing to export yet", Toast.LENGTH_SHORT).show(); return; }
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Lockin-journal.md");
         try { a.startActivityForResult(i, 79); } catch (Exception e) { Toast.makeText(a, "No file picker found", Toast.LENGTH_SHORT).show(); }
@@ -426,6 +427,7 @@ final class JournalUi {
     }
 
     void open(Entry e) {
+        if (locked()) { Toast.makeText(a, "The journal is locked", Toast.LENGTH_SHORT).show(); return; }   // habit and plan note lists reach here too
         cur = e;
         editing = true;
         a.screen = 6;

@@ -67,10 +67,16 @@ final class Journal {
     // ---------- storage ----------
     static List<Entry> all(Context c) {
         List<Entry> out = new ArrayList<>();
+        String raw = Store.sp(c).getString("journal", "[]");
         try {
-            JSONArray a = new JSONArray(Store.sp(c).getString("journal", "[]"));
-            for (int i = 0; i < a.length(); i++) out.add(Entry.from(a.getJSONObject(i)));
-        } catch (JSONException ignored) {}
+            JSONArray a = new JSONArray(raw);
+            for (int i = 0; i < a.length(); i++) {
+                try { out.add(Entry.from(a.getJSONObject(i))); } catch (Exception bad) { /* one damaged entry must not hide the others */ }
+            }
+        } catch (JSONException broken) {
+            // keep the damaged text once, so nothing is lost for good, and start from an empty list instead of crashing
+            if (!Store.sp(c).contains("journal_damaged")) Store.sp(c).edit().putString("journal_damaged", raw).apply();
+        }
         return out;
     }
 
@@ -90,9 +96,10 @@ final class Journal {
         List<Entry> l = all(c);
         long now = System.currentTimeMillis();
         if (e.id == 0) {
-            int max = 0;
+            int max = Store.sp(c).getInt("journalNext", 0);   // ids are never handed out twice, even after the newest entry was deleted
             for (Entry x : l) max = Math.max(max, x.id);
             e.id = max + 1;
+            Store.sp(c).edit().putInt("journalNext", e.id).apply();
             if (e.created == 0) e.created = now;
             l.add(e);
         } else {
