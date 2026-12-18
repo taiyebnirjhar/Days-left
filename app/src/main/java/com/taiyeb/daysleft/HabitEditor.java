@@ -26,7 +26,18 @@ final class HabitEditor {
     HabitEditor(MainActivity a, HabitUi ui) { this.a = a; this.ui = ui; }
 
     /** Back from the editor: a new habit returns to the list, an existing one to its page. */
+    java.util.function.BooleanSupplier dirty;
+
+    static String json(Habit h) { try { return h.toJson().toString(); } catch (Exception e) { return ""; } }
+
+    /** Back asks first when something was changed; the way out itself is leave(). */
     void back() {
+        if (dirty != null && dirty.getAsBoolean()) a.confirm("Discard your changes?", "What you changed on this screen has not been saved.", "Discard", this::leave);
+        else leave();
+    }
+
+    void leave() {
+        dirty = null;
         if (isNew || cur == null || Habits.get(a, cur.id) == null) { Store.setNum(a, "tab", 0); Store.setNum(a, "goalsView", 1); a.showHome(); }
         else ui.showPage(cur.id);
     }
@@ -34,6 +45,8 @@ final class HabitEditor {
     void show(Habit h, boolean fresh) {
         cur = h;
         isNew = fresh;
+        final String snap = json(h), name0 = h.name, emoji0 = h.emoji;
+        final int target0 = h.target;
         a.screen = 8;
         a.root.removeAllViews();
         LinearLayout page = a.col();
@@ -173,12 +186,16 @@ final class HabitEditor {
             if (h.end > 0 && h.end < h.start) h.end = h.start;
             if (h.kind != Habit.PARTS) h.parts.clear();
             Collections.sort(h.remindMins);
+            if (h.kind == Habit.PARTS) h.settleParts(Habits.today(a), fresh);
+            if (!fresh && h.kind == Habit.NUMBER && h.target != target0) { h.prevTarget = target0; h.targetFrom = Habits.today(a); }   // earlier days keep the target they were judged by
+            dirty = null;
             Habits.put(a, h);
             if (h.remind && !h.reminders().isEmpty()) { Perms.afterReminderSaved(a); a.sync(); }
             if (fresh) { Store.setNum(a, "tab", 0); Store.setNum(a, "goalsView", 1); a.showHome(); }
             else ui.showPage(h.id);
         });
         bottom.addView(save, new LinearLayout.LayoutParams(0, -2, 1f));
+        dirty = () -> !json(h).equals(snap) || !name.getText().toString().trim().equals(name0.trim()) || !em.getText().toString().trim().equals(emoji0.trim());
         page.addView(bottom);
         a.root.addView(page, new FrameLayout.LayoutParams(-1, -1));
     }

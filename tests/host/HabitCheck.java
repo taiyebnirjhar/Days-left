@@ -208,6 +208,46 @@ public class HabitCheck {
         t.done = true;
         ok(t.showToday(T, T) && !t.showToday(T, T - 1), "a task done today shows, one done earlier does not");
 
+        // ---- stable part ids: removing or adding a part never rewrites history ----
+        Habit pp = Habit.template("Five daily prayers", T - 10);
+        pp.settleParts(T - 10, true);
+        for (long d = T - 5; d <= T - 3; d++) for (int i = 0; i < 5; i++) pp.setPart(d, i, true);
+        pp.setPart(T - 2, 3, true); pp.setPart(T - 2, 4, true);   // Maghrib and Isha only
+        eq(pp.state(T - 4, T), Habit.DONE, "all five ticked = done");
+        pp.parts.remove(2);   // drop Asr
+        eq(pp.state(T - 4, T), Habit.DONE, "removing a part keeps a finished day finished");
+        ok(pp.partDone(T - 2, 2) && pp.partDone(T - 2, 3), "Maghrib and Isha are still Maghrib and Isha after Asr is removed");
+        ok(!pp.partDone(T - 2, 0) && !pp.partDone(T - 2, 1), "Fajr and Dhuhr are still unticked");
+        Habit.Part extra = new Habit.Part("Witr", -1);
+        pp.parts.add(extra);
+        pp.settleParts(T, false);
+        ok(extra.id >= 0 && extra.since == T, "a new part gets its own id and counts from today");
+        eq(pp.state(T - 4, T), Habit.DONE, "adding a part does not turn an old finished day into a partial one");
+        eq(pp.partCount(T - 4), 4, "old days are measured by the parts they had");
+        eq(pp.partCount(T), 5, "today by all of them");
+
+        // ---- N per week: first day of the week and the target ----
+        Habit pwk = h(Habit.CHECK, T - 30);
+        pwk.perWeek = 2;
+        long monD = T - 2;   // Monday 14 Dec
+        pwk.setCheck(monD, true); pwk.setCheck(monD + 1, true);
+        Habit.WEEK = 0;
+        ok(pwk.weekMet(T, T), "two done in the Monday week meets 2 a week");
+        ok(!pwk.due(0, T), "no reminder once the weekly target is reached");
+        Habit.WEEK = 6;   // weeks start on Sunday: Sunday 13 Dec starts the week that holds the 14th..19th
+        eq(Habit.weekStartOf(T), monD - 1, "Sunday-first week starts the day before Monday");
+        Habit.WEEK = 0;
+
+        // ---- changing a Number target does not re-score history ----
+        Habit nb = h(Habit.NUMBER, T - 10);
+        nb.target = 5000;
+        nb.setValue(T - 3, 6000);
+        eq(nb.state(T - 3, T), Habit.DONE, "6000 reached 5000");
+        nb.prevTarget = 5000; nb.targetFrom = T; nb.target = 10000;
+        eq(nb.state(T - 3, T), Habit.DONE, "raising the target later leaves the old day done");
+        nb.setValue(T, 6000);
+        eq(nb.state(T, T), Habit.PART, "today is judged by the new target");
+
         System.out.println(fails == 0 ? "HabitCheck OK" : "HabitCheck FAILED: " + fails);
         if (fails > 0) System.exit(1);
     }

@@ -129,6 +129,91 @@ public class HabitE2ETest {
         assertFalse(hasDesc("Take off 1000"));
     }
 
+    @Test public void aFinishedHabitStaysReachableAndCanStartAgain() {
+        Habit h = create("Quit smoking");
+        Habit f = fresh(h);
+        f.start = today() - 40; f.end = today() - 11;
+        Habits.put(a, f);
+        goHabits();
+        assertTrue(Ui.has(root(), "FINISHED AND ARCHIVED · 1"));
+        Store.setFlag(a, "hOldOpen", true);
+        a.renderList();
+        assertTrue("the finished habit is listed", Ui.has(root(), "Quit smoking"));
+        a.habits.showPage(h.id);
+        Ui.tap(root(), "Start again");
+        Ui.tap(Ui.dialogRoot(), "Start again");
+        Habit again = fresh(h);
+        assertEquals(today(), again.start);
+        assertEquals(30, again.length());
+    }
+
+    @Test public void anArchivedHabitCanComeBack() {
+        Habit h = create("Study daily");
+        Habit f = fresh(h);
+        f.archived = true;
+        Habits.put(a, f);
+        goHabits();
+        Store.setFlag(a, "hOldOpen", true);
+        a.renderList();
+        a.habits.showPage(h.id);
+        Ui.tap(root(), "Bring it back");
+        assertFalse(fresh(h).archived);
+    }
+
+    @Test public void lookingAtAPastDayBeforeTheStartDoesNotMoveTheStart() {
+        Habit h = create("Study daily");
+        long start = fresh(h).start;
+        a.habits.daySheet(h.id, start - 3);
+        assertEquals("the sheet alone changes nothing", start, fresh(h).start);
+        Ui.tap(Ui.dialogRoot(), "Done");
+        assertEquals("a real change moves it", start - 3, fresh(h).start);
+    }
+
+    @Test public void removingAPrayerKeepsTheOtherTicksOnTheirOwnPrayer() {
+        Habit h = create("Five daily prayers");
+        Habit f = fresh(h);
+        f.setPart(today(), 3, true);   // Maghrib
+        Habits.put(a, f);
+        a.habits.editor.show(fresh(h), false);
+        a.habits.editor.cur.parts.remove(2);   // Asr
+        Ui.tap(root(), "Save changes");
+        Habit g = fresh(h);
+        assertEquals(4, g.parts.size());
+        assertEquals("Maghrib", g.parts.get(2).name);
+        assertTrue("Maghrib is still ticked", g.partDone(today(), 2));
+        assertFalse(g.partDone(today(), 3));
+    }
+
+    @Test public void leavingTheEditorAfterAChangeAsksFirst() {
+        Habit h = create("Study daily");
+        a.habits.editor.show(fresh(h), false);
+        a.habits.editor.cur.name = "Study hard";
+        a.habits.editor.back();
+        assertEquals("still in the editor, a question is open", 8, a.screen);
+        a.habits.editor.dirty = null;
+        a.habits.editor.back();
+        assertEquals(7, a.screen);
+    }
+
+    @Test public void aWeeklyHabitReadsHowManyThisWeekAndIsDoneOnceTheTargetIsMet() {
+        Habit h = create("Study daily");
+        Habit f = fresh(h);
+        f.perWeek = 1; f.days = 127;
+        Habits.put(a, f);
+        goHabits();
+        assertTrue(Ui.has(root(), "0 of 1 this week"));
+        f = fresh(h);
+        long ws = Habit.weekStartOf(today());
+        f.setCheck(ws, true);
+        f.start = ws - 7;
+        Habits.put(a, f);
+        goHabits();
+        assertTrue("target reached", fresh(h).weekMet(today(), today()));
+        assertTrue(Ui.has(root(), "1 of 1 this week"));
+        assertTrue("counts as done for the day", HabitUi.dayOk(fresh(h), today(), today()));
+        assertFalse("no more reminders once met", fresh(h).due(0, today()));
+    }
+
     @Test public void quittingIsCleanUntilYouSlipAndOneTapUndoesIt() {
         Habit h = create("Quit smoking");
         assertEquals(Habit.QUIT, h.kind);
@@ -304,6 +389,7 @@ public class HabitE2ETest {
         // and one can be dropped
         Ui.tap(root(), "Send the report");
         Ui.tap(Ui.dialogRoot(), "Delete");
+        Ui.tap(Ui.dialogRoot(), "Delete");   // asks first
         assertEquals(2, Habits.tasks(app).size());
     }
 

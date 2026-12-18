@@ -21,9 +21,9 @@ final class Habits {
     /** 0 = Monday ... 6 = Sunday: the first column of weeks and calendars. */
     static int weekStart(Context c) {
         int s = Store.num(c, "hWeek", 0);
-        if (s == 1) return 0;
-        if (s == 2) return 6;
-        return WeekFields.of(Locale.getDefault()).getFirstDayOfWeek().getValue() - 1;
+        int w = s == 1 ? 0 : s == 2 ? 6 : WeekFields.of(Locale.getDefault()).getFirstDayOfWeek().getValue() - 1;
+        Habit.WEEK = w;   // the weekly streaks follow the same first day
+        return w;
     }
 
     /** First day of the week that holds this day. */
@@ -32,6 +32,7 @@ final class Habits {
     // ---------- habits ----------
     static List<Habit> all(Context c) {
         List<Habit> out = new ArrayList<>();
+        weekStart(c);
         try {
             JSONArray a = new JSONArray(Store.sp(c).getString("habits", "[]"));
             for (int i = 0; i < a.length(); i++) {

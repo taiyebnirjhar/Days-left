@@ -27,7 +27,7 @@ final class HabitUi {
 
     HabitUi(MainActivity a) { this.a = a; this.editor = new HabitEditor(a, this); }
 
-    static final int[] SIZE = {40};
+    static final int[] SIZE = {44};
 
     // ====================== small views ======================
     /** A ring with a glyph: a tick box, a progress circle for a count, a number of the week strip. */
@@ -100,6 +100,9 @@ final class HabitUi {
         }
     }
 
+    /** Done for the day: ticked, or (N per week) this week's target is already reached. */
+    static boolean dayOk(Habit h, long day, long today) { return h.state(day, today) == Habit.DONE || h.weekMet(day, today); }
+
     int col(Habit h) { return MainActivity.ACC[h.color % MainActivity.ACC.length]; }
 
     static String num(int n) { return NumberFormat.getIntegerInstance(Locale.US).format(n); }
@@ -135,7 +138,7 @@ final class HabitUi {
             if (i == 1) {
                 long t = today();
                 int open = 0, all = 0;
-                for (Habit h : Habits.active(a)) if (h.inRange(t) && h.scheduled(t)) { all++; if (h.state(t, t) != Habit.DONE && h.state(t, t) != Habit.SKIP) open++; }
+                for (Habit h : Habits.active(a)) if (h.inRange(t) && h.scheduled(t)) { all++; if (!dayOk(h, t, t) && h.state(t, t) != Habit.SKIP) open++; }
                 if (all > 0) label = "Habits · " + (all - open) + "/" + all;
             }
             TextView tv = a.tv(label, 14, i == cur ? Color.WHITE : MainActivity.SUB, true);
@@ -155,7 +158,9 @@ final class HabitUi {
         if (sel == 0 || sel > today + 7) sel = today;
         List<Habit> hs = Habits.active(a);
         Habits.pruneTasks(a);
-        if (hs.isEmpty() && Habits.tasks(a).isEmpty()) { empty(box); return; }
+        List<Habit> old = new ArrayList<>();
+        for (Habit h : Habits.all(a)) if (h.archived || h.finished(today)) old.add(h);
+        if (hs.isEmpty() && Habits.tasks(a).isEmpty() && old.isEmpty()) { empty(box); return; }
         if (!hs.isEmpty()) {
             box.addView(weekStrip(hs, today), a.lp(-1, -2, 0, 0, 0, 12));
             List<Habit> rows = new ArrayList<>(), later = new ArrayList<>();
@@ -165,7 +170,7 @@ final class HabitUi {
                 if (h.scheduled(sel) || has) rows.add(h);
             }
             int done = 0;
-            for (Habit h : rows) if (h.state(sel, today) == Habit.DONE) done++;
+            for (Habit h : rows) if (dayOk(h, sel, today)) done++;
             LinearLayout head = a.hrow();
             head.addView(a.tv(dayName(sel, today), 20, MainActivity.TXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
             if (!rows.isEmpty()) head.addView(a.tv(done + " of " + rows.size() + " done", 13, MainActivity.SUB, true));
@@ -184,6 +189,34 @@ final class HabitUi {
             }
         }
         tasks(box, today);
+        if (!old.isEmpty()) finishedSection(box, old, today);
+    }
+
+    /** Habits that are over or archived stay reachable here: open one to restart it, bring it back or delete it. */
+    void finishedSection(LinearLayout box, List<Habit> old, long today) {
+        boolean open = Store.flag(a, "hOldOpen", false);
+        LinearLayout head = a.hrow();
+        head.setPadding(a.dp(4), a.dp(18), a.dp(4), a.dp(8));
+        head.addView(a.tv("FINISHED AND ARCHIVED · " + old.size(), 12, MainActivity.SUB, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(a.tv(open ? "Hide" : "Show", 13, Ds.ORANGE, true));
+        head.setMinimumHeight(a.dp(44));
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setOnClickListener(v -> { Store.setFlag(a, "hOldOpen", !open); a.renderList(); });
+        box.addView(head);
+        if (!open) return;
+        for (Habit h : old) {
+            LinearLayout r = a.hrow();
+            r.setBackground(a.rr(MainActivity.CARD, 18));
+            r.setPadding(a.dp(14), a.dp(10), a.dp(14), a.dp(10));
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.addView(a.learn.tile(h.emoji, 18, 36), new LinearLayout.LayoutParams(a.dp(36), a.dp(36)));
+            LinearLayout n = a.col();
+            n.addView(a.tv(h.name, 15, MainActivity.TXT, true));
+            n.addView(a.tv(h.archived ? "Archived · best streak " + h.best(today) : "Finished · " + h.totalDone(today) + " days done", 12, MainActivity.SUB, false));
+            r.addView(n, a.wt(12, 0, 0, 0));
+            r.setOnClickListener(v -> showPage(h.id));
+            box.addView(r, a.lp(-1, -2, 0, 0, 0, 8));
+        }
     }
 
     void empty(LinearLayout box) {
@@ -242,7 +275,7 @@ final class HabitUi {
                 rf.setBackground(g);
             }
             rf.setPadding(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
-            rf.addView(r, new FrameLayout.LayoutParams(a.dp(34), a.dp(34)));
+            rf.addView(r, new FrameLayout.LayoutParams(a.dp(36), a.dp(36)));
             cell.addView(rf, a.lp(-2, -2, 0, 4, 0, 0));
             cell.setContentDescription(dayName(day, today));
             cell.setOnClickListener(v -> { sel = day; a.renderList(); });
@@ -260,10 +293,11 @@ final class HabitUi {
         List<String> p = new ArrayList<>();
         int s = h.state(day, today);
         if (h.end > 0 && h.inRange(day)) p.add("Day " + h.dayN(day) + " of " + h.length());
+        if (h.perWeek > 0 && h.kind != Habit.QUIT) p.add(h.weekCount(day, today) + " of " + h.perWeek + " this week");
         if (h.kind == Habit.QUIT) p.add(s == Habit.SLIP ? "Slipped, streak restarts" : h.streak(today) + (h.streak(today) == 1 ? " day clean" : " days clean"));
-        else if (h.kind == Habit.NUMBER) p.add(num(h.value(day)) + " / " + num(h.target) + (h.unit.isEmpty() ? "" : " " + h.unit));
-        else if (h.kind == Habit.PARTS) p.add(h.partsDone(day) + " of " + h.parts.size());
-        if (h.kind != Habit.QUIT && h.streak(today) >= 2) p.add((h.perWeek > 0 ? h.streak(today) + " weeks" : "Streak " + h.streak(today)));
+        else if (h.kind == Habit.NUMBER) p.add(num(h.value(day)) + " / " + num(h.targetOn(day)) + (h.unit.isEmpty() ? "" : " " + h.unit));
+        else if (h.kind == Habit.PARTS) p.add(h.partsDone(day) + " of " + h.partCount(day));
+        if (h.kind != Habit.QUIT && h.streak(today) >= 2) p.add((h.perWeek > 0 ? h.streak(today) + " weeks in a row" : "Streak " + h.streak(today)));
         if (s == Habit.SKIP) p.add("Skipped");
         if (p.isEmpty()) p.add(h.scheduleText());
         return TextUtils.join(" · ", p.subList(0, Math.min(2, p.size())));
@@ -295,7 +329,7 @@ final class HabitUi {
                 desc = s == Habit.SLIP ? "Undo the slip" : "I slipped";
                 break;
             case Habit.PARTS:
-                ring.set(h.fraction(day, today), c, s == Habit.DONE, s == Habit.DONE ? 1 : 5, h.partsDone(day) + "/" + h.parts.size());
+                ring.set(h.fraction(day, today), c, s == Habit.DONE, s == Habit.DONE ? 1 : 5, h.partsDone(day) + "/" + h.partCount(day));
                 desc = s == Habit.DONE ? "Clear all parts" : "Tick all parts";
                 break;
             case Habit.NUMBER:
@@ -314,8 +348,8 @@ final class HabitUi {
             minus.setGravity(Gravity.CENTER);
             minus.setBackground(a.rr(MainActivity.CARD2, 30));
             minus.setContentDescription("Take off " + h.step);
-            minus.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); h.setValue(day, Math.max(0, h.value(day) - h.step)); Habits.saveLog(a, h); a.renderList(); });
-            top.addView(minus, new LinearLayout.LayoutParams(a.dp(36), a.dp(36)));
+            minus.setOnClickListener(v -> { v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); Habit f = Habits.get(a, h.id); if (f == null) return; f.setValue(day, Math.max(0, f.value(day) - f.step)); Habits.saveLog(a, f); a.renderList(); });
+            top.addView(minus, new LinearLayout.LayoutParams(a.dp(44), a.dp(44)));
             ((LinearLayout.LayoutParams) minus.getLayoutParams()).rightMargin = a.dp(8);
         }
         top.addView(ring, new LinearLayout.LayoutParams(a.dp(SIZE[0]), a.dp(SIZE[0])));
@@ -330,13 +364,16 @@ final class HabitUi {
                 TextView chip = a.tv(pt.name.isEmpty() ? "Part " + (i + 1) : pt.name, 13, on ? Color.WHITE : MainActivity.TXT, true);
                 chip.setGravity(Gravity.CENTER);
                 chip.setMaxLines(1);
+                chip.setEllipsize(TextUtils.TruncateAt.END);
                 chip.setPadding(a.dp(4), a.dp(9), a.dp(4), a.dp(9));
                 chip.setBackground(a.rr(on ? c : MainActivity.CARD2, 12));
                 chip.setContentDescription((on ? "Untick " : "Tick ") + pt.name);
                 chip.setOnClickListener(v -> {
                     if (day > today) { toast("That day has not come yet"); return; }
-                    h.setPart(day, pi, !h.partDone(day, pi));
-                    Habits.saveLog(a, h);
+                    Habit f = Habits.get(a, h.id);   // read again: a notification may have ticked something meanwhile
+                    if (f == null) return;
+                    f.setPart(day, pi, !f.partDone(day, pi));
+                    Habits.saveLog(a, f);
                     a.renderList();
                 });
                 line.addView(chip, a.wt(i % 3 == 0 ? 0 : 3, 0, i % 3 == 2 ? 0 : 3, 0));
@@ -348,7 +385,9 @@ final class HabitUi {
     }
 
     /** The one-tap action of a row. */
-    void tick(Habit h, long day, long today) {
+    void tick(Habit h0, long day, long today) {
+        Habit h = h0;
+        { Habit f = Habits.get(a, h0.id); if (f != null) h = f; }
         if (day > today) { toast("That day has not come yet"); return; }
         if (!h.inRange(day)) { daySheet(h.id, day); return; }
         int s = h.state(day, today);
@@ -391,13 +430,18 @@ final class HabitUi {
     }
 
     // ====================== a day: correct it ======================
+    /** Saves a change to a past day. A day before the start moves the start back, but only now, when the change is really made. */
+    void commitDay(Habit h, long day) {
+        if (day < h.start) { h.start = day; Habits.put(a, h); toast("Start moved back to " + a.fmt(LocalDate.ofEpochDay(day))); }
+        else Habits.saveLog(a, h);
+    }
+
     void daySheet(int id, long day) {
         Habit h = Habits.get(a, id);
         if (h == null) return;
         long today = today();
         if (day > today) { toast("That day has not come yet"); return; }
         if (h.end > 0 && day > h.end) { toast("This habit ended on " + a.fmt(LocalDate.ofEpochDay(h.end))); return; }
-        if (day < h.start) { h.start = day; Habits.put(a, h); toast("Start moved back to " + a.fmt(LocalDate.ofEpochDay(day))); }
         Dialog[] d = new Dialog[1];
         LinearLayout b = a.col();
         Runnable done = () -> { if (d[0] != null) d[0].dismiss(); refreshHere(); };
@@ -409,7 +453,7 @@ final class HabitUi {
                 Switch sw = new Switch(a);
                 a.tint(sw);
                 sw.setChecked(h.partDone(day, i));
-                sw.setOnCheckedChangeListener((x, on) -> { h.setPart(day, pi, on); Habits.saveLog(a, h); });
+                sw.setOnCheckedChangeListener((x, on) -> { h.setPart(day, pi, on); commitDay(h, day); });
                 b.addView(a.row(pt.name.isEmpty() ? "Part " + (i + 1) : pt.name, pt.min >= 0 ? Habit.clock(pt.min) : null, sw, v -> sw.toggle()), a.lp(-1, -2, 0, 0, 0, 8));
             }
         } else if (h.kind == Habit.NUMBER) {
@@ -432,26 +476,26 @@ final class HabitUi {
             line.addView(plus, new LinearLayout.LayoutParams(a.dp(86), -2));
             b.addView(line, a.lp(-1, -2, 0, 0, 0, 10));
             TextView save = a.button("Save", Ds.ORANGE, MainActivity.DARK);
-            save.setOnClickListener(v -> { h.setValue(day, parse(f)); Habits.saveLog(a, h); done.run(); });
+            save.setOnClickListener(v -> { h.setValue(day, parse(f)); commitDay(h, day); done.run(); });
             b.addView(save, a.lp(-1, -2, 0, 0, 0, 10));
         } else if (h.kind == Habit.QUIT) {
             TextView clean = a.button("Clean day", c == 0 ? Ds.ORANGE : a.alpha(c, 0x33), c == 0 ? MainActivity.DARK : c);
-            clean.setOnClickListener(v -> { h.clear(day); Habits.saveLog(a, h); done.run(); });
+            clean.setOnClickListener(v -> { h.clear(day); commitDay(h, day); done.run(); });
             TextView slip = a.button("I slipped", a.alpha(Ds.DANGER, 0x33), Ds.DANGER);
-            slip.setOnClickListener(v -> { h.setSlip(day); Habits.saveLog(a, h); done.run(); });
+            slip.setOnClickListener(v -> { h.setSlip(day); commitDay(h, day); done.run(); });
             LinearLayout line = a.hrow();
             line.addView(clean, a.wt(0, 0, 6, 0));
             line.addView(slip, a.wt(6, 0, 0, 0));
             b.addView(line, a.lp(-1, -2, 0, 0, 0, 10));
         } else {
             TextView ok = a.button("Done", Ds.ORANGE, MainActivity.DARK);
-            ok.setOnClickListener(v -> { h.setCheck(day, true); Habits.saveLog(a, h); done.run(); });
+            ok.setOnClickListener(v -> { h.setCheck(day, true); commitDay(h, day); done.run(); });
             b.addView(ok, a.lp(-1, -2, 0, 0, 0, 10));
         }
         LinearLayout more = a.hrow();
         TextView skip = a.button("Skip this day", MainActivity.CARD2, MainActivity.TXT), clear = a.button("Clear", MainActivity.CARD2, MainActivity.TXT);
-        skip.setOnClickListener(v -> { h.setSkip(day); Habits.saveLog(a, h); done.run(); });
-        clear.setOnClickListener(v -> { h.clear(day); Habits.saveLog(a, h); done.run(); });
+        skip.setOnClickListener(v -> { h.setSkip(day); commitDay(h, day); done.run(); });
+        clear.setOnClickListener(v -> { h.clear(day); commitDay(h, day); done.run(); });
         more.addView(skip, a.wt(0, 0, 6, 0));
         if (h.kind != Habit.QUIT) more.addView(clear, a.wt(6, 0, 0, 0));
         b.addView(more);
@@ -533,6 +577,36 @@ final class HabitUi {
         acts.addView(note, a.wt(6, 0, 0, 0));
         box.addView(acts, a.lp(-1, -2, 0, 0, 0, 12));
 
+        if (h.archived || h.finished(today)) {
+            LinearLayout life = a.hrow();
+            if (h.archived) {
+                TextView un = a.button("Bring it back", MainActivity.CARD, MainActivity.TXT);
+                un.setOnClickListener(v -> { Habit f = Habits.get(a, id); if (f == null) return; f.archived = false; Habits.put(a, f); showPage(id); });
+                life.addView(un, a.wt(0, 0, 6, 0));
+            } else {
+                TextView again = a.button("Start again", MainActivity.CARD, MainActivity.TXT);
+                again.setOnClickListener(v -> a.confirm("Start " + h.name + " again?", "A new run starts today" + (h.end > 0 ? " for " + h.length() + " days" : "") + ". Your past days stay in the calendar.", "Start again", () -> {
+                    Habit f = Habits.get(a, id);
+                    if (f == null) return;
+                    int len = f.length();
+                    f.start = today;
+                    f.end = len > 0 ? today + len - 1 : 0;
+                    Habits.put(a, f);
+                    showPage(id);
+                }));
+                life.addView(again, a.wt(0, 0, 6, 0));
+            }
+            TextView rm = a.button("Delete", a.alpha(Ds.DANGER, 0x22), Ds.DANGER);
+            rm.setOnClickListener(v -> a.confirm("Delete this habit?", "\"" + h.name + "\" and all its days will be removed for good. Notes you wrote stay in the journal.", "Delete", () -> {
+                Habits.delete(a, id);
+                Store.setNum(a, "tab", 0);
+                Store.setNum(a, "goalsView", 1);
+                a.showHome();
+            }));
+            life.addView(rm, a.wt(6, 0, 0, 0));
+            box.addView(life, a.lp(-1, -2, 0, 0, 0, 12));
+        }
+
         // calendar
         box.addView(calendar(h, today), a.lp(-1, -2, 0, 0, 0, 12));
 
@@ -602,9 +676,9 @@ final class HabitUi {
         next.setOnClickListener(v -> { month = ym.plusMonths(1); showPage(h.id); });
         TextView title = a.tv(ym.getMonth().getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + ym.getYear(), 16, MainActivity.TXT, true);
         title.setGravity(Gravity.CENTER);
-        nav.addView(prev, new LinearLayout.LayoutParams(a.dp(40), a.dp(40)));
+        nav.addView(prev, new LinearLayout.LayoutParams(a.dp(44), a.dp(44)));
         nav.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        nav.addView(next, new LinearLayout.LayoutParams(a.dp(40), a.dp(40)));
+        nav.addView(next, new LinearLayout.LayoutParams(a.dp(44), a.dp(44)));
         card.addView(nav, a.lp(-1, -2, 0, 0, 0, 8));
         int ws = Habits.weekStart(a);
         LinearLayout wk = a.hrow();
@@ -643,7 +717,7 @@ final class HabitUi {
                 t.setBackground(g);
                 t.setContentDescription(dayName(day, today) + (s == Habit.DONE ? ", done" : s == Habit.MISS ? ", missed" : s == Habit.SKIP ? ", skipped" : s == Habit.SLIP ? ", slipped" : ""));
                 t.setOnClickListener(v -> daySheet(h.id, day));
-                cell.addView(t, new FrameLayout.LayoutParams(a.dp(34), a.dp(34), Gravity.CENTER));
+                cell.addView(t, new FrameLayout.LayoutParams(a.dp(38), a.dp(38), Gravity.CENTER));
             }
             line.addView(cell, new LinearLayout.LayoutParams(0, a.dp(38), 1f));
         }
@@ -698,7 +772,7 @@ final class HabitUi {
             Habits.putTask(a, t);
             a.renderList();
         });
-        r.addView(box, new LinearLayout.LayoutParams(a.dp(28), a.dp(28)));
+        r.addView(box, new LinearLayout.LayoutParams(a.dp(36), a.dp(36)));
         LinearLayout n = a.col();
         TextView tx = a.tv(t.text, 15, t.done ? MainActivity.SUB : MainActivity.TXT, false);
         if (t.done) tx.setPaintFlags(tx.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
@@ -718,11 +792,21 @@ final class HabitUi {
         long today = today();
         Dialog[] d = new Dialog[1];
         LinearLayout b = a.col();
-        b.addView(a.tv(task.text, 15, MainActivity.SUB, false), a.lp(-1, -2, 0, 0, 0, 14));
+        EditText tf = new EditText(a);
+        tf.setText(task.text);
+        tf.setTextColor(MainActivity.TXT);
+        tf.setTextSize(15);
+        tf.setBackground(a.rr(MainActivity.CARD2, 14));
+        tf.setPadding(a.dp(14), a.dp(10), a.dp(14), a.dp(10));
+        tf.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        b.addView(tf, a.lp(-1, -2, 0, 0, 0, 14));
+        TextView saveText = a.button("Save text", Ds.ORANGE, MainActivity.DARK);
+        saveText.setOnClickListener(v -> { String nt = tf.getText().toString().trim(); if (nt.isEmpty()) { toast("A task needs some text"); return; } task.text = nt; Habits.putTask(a, task); d[0].dismiss(); a.renderList(); });
+        b.addView(saveText, a.lp(-1, -2, 0, 0, 0, 8));
         if (task.day != today) b.addView(opt("Do it today", () -> { task.day = today; Habits.putTask(a, task); d[0].dismiss(); a.renderList(); }), a.lp(-1, -2, 0, 0, 0, 8));
         if (task.day != today + 1) b.addView(opt("Move to tomorrow", () -> { task.day = today + 1; Habits.putTask(a, task); d[0].dismiss(); a.renderList(); }), a.lp(-1, -2, 0, 0, 0, 8));
         TextView del = a.button("Delete", a.alpha(Ds.DANGER, 0x22), Ds.DANGER);
-        del.setOnClickListener(v -> { Habits.deleteTask(a, task.id); d[0].dismiss(); a.renderList(); });
+        del.setOnClickListener(v -> a.confirm("Delete this task?", "\"" + task.text + "\" will be removed.", "Delete", () -> { Habits.deleteTask(a, task.id); d[0].dismiss(); a.renderList(); }));
         b.addView(del);
         d[0] = a.sheet("Task", b);
         d[0].show();

@@ -19,11 +19,17 @@ final class Habit {
     static final class Part {
         String name = "";
         int min = -1;   // minute of the day for a reminder, -1 none
+        int id = -1;     // stable: the bit this part owns in every day's mask, never reused for another part (-1 = not saved yet)
+        long since;      // the first day this part counts (0 = from the start), so adding a part does not turn finished days into partial ones
         Part() {}
         Part(String n, int m) { name = n; min = m; }
     }
 
     int id, kind, color, days = 127, perWeek, target = 1, step = 1, cd, plan;
+    int prevTarget;   // the target before the last change, used for days before targetFrom (history is not re-scored)
+    long targetFrom;
+    /** First column of a week, 0 = Monday ... 6 = Sunday (set from the setting). */
+    static int WEEK = 0;
     String name = "", emoji = "✅", unit = "";
     List<Part> parts = new ArrayList<>();
     List<Integer> remindMins = new ArrayList<>();   // reminder times of the kinds that have no parts
@@ -47,6 +53,8 @@ final class Habit {
     int[] at(long day) { return log.get(day); }
 
     // ---------- one day ----------
+    int targetOn(long day) { return prevTarget > 0 && day < targetFrom ? prevTarget : target; }
+
     int state(long day, long today) {
         if (!inRange(day) || day > today) return NONE;
         int[] l = log.get(day);
@@ -55,11 +63,11 @@ final class Habit {
         if (l != null) {
             if (kind == CHECK) { if (l[0] >= 1) return DONE; }
             else if (kind == PARTS) {
-                int n = Integer.bitCount(l[1] & fullMask());
-                if (!parts.isEmpty() && n == parts.size()) return DONE;
+                int n = Integer.bitCount(l[1] & fullMask(day));
+                if (!parts.isEmpty() && n == partCount(day) && n > 0) return DONE;
                 if (n > 0) return PART;
             } else if (kind == NUMBER) {
-                if (l[0] >= target) return DONE;
+                if (l[0] >= targetOn(day)) return DONE;
                 if (l[0] > 0) return PART;
             }
         }
@@ -67,20 +75,42 @@ final class Habit {
         return scheduled(day) && perWeek == 0 ? MISS : NONE;
     }
 
-    int fullMask() { return parts.size() >= 31 ? -1 : (1 << parts.size()) - 1; }
+    int bit(int idx) { int i = parts.get(idx).id; return i >= 0 ? i : idx; }
 
-    int partsDone(long day) { int[] l = log.get(day); return l == null ? 0 : Integer.bitCount(l[1] & fullMask()); }
+    /** The parts that count on this day, as a mask of their own bits. */
+    int fullMask(long day) {
+        int m = 0;
+        for (int i = 0; i < parts.size(); i++) if (parts.get(i).since <= day) m |= 1 << (bit(i) & 31);
+        return m;
+    }
+
+    int partCount(long day) { int n = 0; for (Part p : parts) if (p.since <= day) n++; return n; }
+
+    int partsDone(long day) { int[] l = log.get(day); return l == null ? 0 : Integer.bitCount(l[1] & fullMask(day)); }
+
+    /** Gives every new part its own bit (and, in an existing habit, the day it starts counting). Call before saving. */
+    void settleParts(long today, boolean isNew) {
+        boolean[] used = new boolean[32];
+        for (Part p : parts) if (p.id >= 0 && p.id < 32) used[p.id] = true;
+        for (int i = 0; i < parts.size(); i++) {
+            Part p = parts.get(i);
+            if (p.id >= 0) continue;
+            int f = 0; while (f < 31 && used[f]) f++;
+            p.id = f; used[f] = true;
+            if (!isNew) p.since = today;
+        }
+    }
 
     int value(long day) { int[] l = log.get(day); return l == null || l[0] < 0 ? 0 : l[0]; }
 
-    boolean partDone(long day, int i) { int[] l = log.get(day); return l != null && (l[1] >> i & 1) != 0; }
+    boolean partDone(long day, int i) { int[] l = log.get(day); return l != null && i < parts.size() && (l[1] >> (bit(i) & 31) & 1) != 0; }
 
     /** 0..1 for rings: how much of the day is done. */
     float fraction(long day, long today) {
         int s = state(day, today);
         if (s == DONE) return 1f;
-        if (kind == PARTS && !parts.isEmpty()) return partsDone(day) / (float) parts.size();
-        if (kind == NUMBER && target > 0) return Math.min(1f, value(day) / (float) target);
+        if (kind == PARTS && partCount(day) > 0) return partsDone(day) / (float) partCount(day);
+        if (kind == NUMBER && targetOn(day) > 0) return Math.min(1f, value(day) / (float) targetOn(day));
         return 0f;
     }
 
@@ -94,9 +124,10 @@ final class Habit {
     void setSlip(long day) { log.put(day, new int[]{SLIP_V, 0}); }
 
     void setPart(long day, int i, boolean on) {
+        if (i < 0 || i >= parts.size()) return;
         int[] l = log.get(day);
         int m = l == null || l[0] == SKIP_V ? 0 : l[1];
-        m = on ? m | (1 << i) : m & ~(1 << i);
+        m = on ? m | (1 << (bit(i) & 31)) : m & ~(1 << (bit(i) & 31));
         if (m == 0) log.remove(day); else log.put(day, new int[]{0, m});
     }
 
@@ -139,6 +170,13 @@ final class Habit {
         return best;
     }
 
+    static long weekStartOf(long day) { return day - Math.floorMod(dow(day) - WEEK, 7); }
+
+    /** Done days in the week that holds this day (N-per-week habits). */
+    int weekCount(long day, long today) { return weekDone(weekStartOf(day), today); }
+
+    boolean weekMet(long day, long today) { return perWeek > 0 && weekCount(day, today) >= perWeek; }
+
     private int weekDone(long weekStart, long today) {
         int n = 0;
         for (long d = weekStart; d < weekStart + 7; d++) if (d <= today && inRange(d) && state(d, today) == DONE) n++;
@@ -146,8 +184,8 @@ final class Habit {
     }
 
     private int weekStreak(long today, boolean best) {
-        long thisWeek = today - dow(today);
-        long first = start - dow(start);
+        long thisWeek = weekStartOf(today);
+        long first = weekStartOf(start);
         int run = 0, top = 0;
         if (best) {
             for (long w = first; w <= thisWeek; w += 7) {
@@ -215,6 +253,7 @@ final class Habit {
     /** Is there something to remind about for this slot on this day? Not when it is done, skipped, slipped, not scheduled or the habit is archived or over. */
     boolean due(int slot, long today) {
         if (archived || !inRange(today) || !scheduled(today)) return false;
+        if (weekMet(today, today)) return false;   // this week's target is reached: no more nagging
         int s = state(today, today);
         if (s == DONE || s == SKIP || s == SLIP) return false;
         return !(kind == PARTS && slot < 20 && partDone(today, slot));
@@ -247,11 +286,11 @@ final class Habit {
     // ---------- json ----------
     JSONObject toJson() throws JSONException {
         JSONArray pa = new JSONArray();
-        for (Part p : parts) pa.put(new JSONObject().put("n", p.name).put("m", p.min));
+        for (Part p : parts) pa.put(new JSONObject().put("n", p.name).put("m", p.min).put("i", p.id).put("s", p.since));
         return new JSONObject().put("id", id).put("name", name).put("emoji", emoji).put("kind", kind).put("color", color).put("days", days)
                 .put("week", perWeek).put("target", target).put("step", step).put("unit", unit).put("parts", pa).put("rm", new JSONArray(remindMins))
                 .put("remind", remind).put("priv", priv).put("arch", archived).put("start", start).put("end", end).put("cd", cd).put("plan", plan)
-                .put("created", created).put("updated", updated);
+                .put("created", created).put("updated", updated).put("pt", prevTarget).put("tf", targetFrom);
     }
 
     static Habit from(JSONObject o) {
@@ -260,9 +299,9 @@ final class Habit {
         h.days = o.optInt("days", 127); h.perWeek = o.optInt("week"); h.target = Math.max(1, o.optInt("target", 1)); h.step = Math.max(1, o.optInt("step", 1));
         h.unit = o.optString("unit"); h.remind = o.optBoolean("remind"); h.priv = o.optBoolean("priv"); h.archived = o.optBoolean("arch");
         h.start = o.optLong("start"); h.end = o.optLong("end"); h.cd = o.optInt("cd"); h.plan = o.optInt("plan");
-        h.created = o.optLong("created"); h.updated = o.optLong("updated");
+        h.created = o.optLong("created"); h.updated = o.optLong("updated"); h.prevTarget = o.optInt("pt"); h.targetFrom = o.optLong("tf");
         JSONArray pa = o.optJSONArray("parts");
-        if (pa != null) for (int i = 0; i < pa.length(); i++) { JSONObject p = pa.optJSONObject(i); if (p != null) h.parts.add(new Part(p.optString("n"), p.optInt("m", -1))); }
+        if (pa != null) for (int i = 0; i < pa.length(); i++) { JSONObject p = pa.optJSONObject(i); if (p != null) { Part pp = new Part(p.optString("n"), p.optInt("m", -1)); pp.id = p.optInt("i", i); pp.since = p.optLong("s"); h.parts.add(pp); } }
         JSONArray ra = o.optJSONArray("rm");
         if (ra != null) for (int i = 0; i < ra.length(); i++) h.remindMins.add(ra.optInt(i));
         return h;
