@@ -202,3 +202,6 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-offset:
 .au-mark{position:relative;display:block;flex:none;height:auto}
 .au-mark img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%}
 @media(max-width:700px){.au-mark{width:132px;height:132px;aspect-ratio:auto}}
+.au-mark{border-radius:50%;background:var(--card2)}
+.au-mark img{object-position:center 12%}
+@media(max-width:700px){.au-mark{border-radius:50%}}
