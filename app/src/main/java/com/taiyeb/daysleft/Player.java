@@ -290,7 +290,8 @@ class Player {
         Dbg.i("Player", "recovering: reopening at " + (int) at + " s" + (autoplay ? ", will play" : ""));
         synchronized (Player.class) {
             if (mp != null) { try { mp.release(); } catch (Exception ignored) {} }
-            mp = null; ready = false; itemId = -1; uri = "";
+            main.removeCallbacks(sleepTick); sleepAt = 0; sleepSet = 0;
+        mp = null; ready = false; itemId = -1; uri = "";
         }
         pendingSeek = Math.max(0, at);
         playWhenReady = autoplay;
@@ -310,6 +311,30 @@ class Player {
         saveNow(app);
         PlaybackService.sync(app);
     }
+
+    // ---- sleep timer: fades the sound over the last 20 s, then pauses ----
+    static long sleepAt = 0;
+    static int sleepSet = 0;
+    private static final Runnable sleepTick = new Runnable() {
+        @Override public void run() {
+            if (sleepAt == 0) { setVol(1f); return; }
+            long left = sleepAt - System.currentTimeMillis();
+            Context app = appRef;
+            if (left <= 0 || app == null) { sleepAt = 0; setVol(1f); if (app != null) pause(app); return; }
+            setVol(left < 20000 && isPlaying() ? Math.max(0.05f, left / 20000f) : 1f);   // a pause during the fade leaves the volume normal
+            main.postDelayed(this, left < 20000 ? 500 : 5000);
+        }
+    };
+    private static void setVol(float v) { try { if (mp != null && ready) mp.setVolume(v, v); } catch (Exception ignored) {} }
+    /** 0 = off. */
+    static void setSleep(Context c, int minutes) {
+        appRef = c.getApplicationContext();
+        main.removeCallbacks(sleepTick);
+        sleepSet = minutes;
+        sleepAt = minutes <= 0 ? 0 : System.currentTimeMillis() + minutes * 60000L;
+        if (sleepAt == 0) setVol(1f); else main.post(sleepTick);
+    }
+    static int sleepLeftMin() { return sleepAt == 0 ? 0 : (int) Math.max(1, (sleepAt - System.currentTimeMillis() + 59999) / 60000); }
 
     static void toggle(Context c) { if (isPlaying()) pause(c); else play(c); }
 

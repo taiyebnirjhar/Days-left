@@ -79,7 +79,11 @@ public class SyncService extends Service {
     private PowerManager.WakeLock wl;
     private NotificationManager nm;
 
+    static boolean mismatched(Context c, int id) { return Store.sp(c).getBoolean("syncMismatch_" + id, false); }
+
+    /** Every automatic restart (Play, opening the book, following the playhead) comes through here: a book already found not to match its audio is left alone until the user taps Sync. */
     static void start(Context c, int id) {
+        if (mismatched(c, id)) { error = "This audio did not match the book. Tap Sync to try again."; return; }
         Intent i = new Intent(c, SyncService.class).putExtra("id", id);
         c.startForegroundService(i);
     }
@@ -300,6 +304,11 @@ public class SyncService extends Service {
                 startedFrom = core.startedFrom; startedMs = core.startedMs;
                 if (Player.ready) hereWord = core.hereWord;
                 if (goalWordReq >= 0) goalTimeOut = core.goalTime;
+                if (rc == SyncCore.MISMATCH) {
+                    error = "This audio does not seem to match the book (a different edition, or the book's text is garbled). Syncing stopped so it doesn't drain the battery. Check the files, or long-press Sync to try anyway.";
+                    Store.sp(this).edit().putBoolean("syncMismatch_" + id, true).putBoolean("syncWant_" + id, false).apply();
+                    break;
+                }
                 if (rc == SyncCore.LOST) break;
                 long nowMs = System.currentTimeMillis();
                 if (rc == SyncCore.IDLE) {

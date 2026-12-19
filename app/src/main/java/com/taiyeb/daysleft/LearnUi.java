@@ -1146,11 +1146,12 @@ final class LearnUi {
             it.mins = mins[0];
             it.planId = pid[0];
             boolean changedPdf = !pdf[0].equals(it.pdf);
+            if (changedPdf) Store.sp(a).edit().remove("syncMismatch_" + it.id).apply();
             boolean prepared = speak[0] && aud[0].isEmpty() && prepFor[0].equals(pdf[0]) && prepId[0] > 0;
             if (changedPdf) { it.page = 0; it.pages = 0; it.sync = ""; if (!isNew) BookText.forget(a, it.id); }
             it.pdf = pdf[0];
             it.pdfName = pdfName[0];
-            if (!aud[0].equals(it.audio)) { it.apos = 0; it.sync = ""; BookText.clearAudioData(a, it.id); }
+            if (!aud[0].equals(it.audio)) { Store.sp(a).edit().remove("syncMismatch_" + it.id).apply(); it.apos = 0; it.sync = ""; BookText.clearAudioData(a, it.id); }
             it.audio = aud[0];
             it.audioName = audName[0];
             it.speak = speak[0] && aud[0].isEmpty() && !pdf[0].isEmpty();

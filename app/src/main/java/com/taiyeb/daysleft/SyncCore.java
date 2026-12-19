@@ -32,7 +32,16 @@ final class SyncCore {
     }
 
     /** Return values of step(). */
-    static final int WORKED = 0, IDLE = 1, LOST = 2;
+    static final int WORKED = 0, IDLE = 1, LOST = 2, MISMATCH = 3;
+    /** Probes that heard real speech, and how many of them matched the book: a book and an audio that do not belong together match almost nothing. */
+    int speechProbes, matchedProbes;
+    boolean everReady;
+    /** True when the audio clearly is not this book (a different text, or a garbled text layer): listening on would only burn battery. */
+    boolean mismatch() {
+        if (everReady || coverage >= 0.03) return false;
+        // under 20% of what was heard matched; the thresholds are high because an audio can open with minutes that are not in the book
+        return (speechProbes >= 50 && matchedProbes * 5 < speechProbes) || (probes >= 45 && anchorCount == 0 && speechProbes >= 30);
+    }
 
     /** First a ring around the playhead (usable quickly), then the wide window. */
     static final double[] STAGES = {150, 600, Double.POSITIVE_INFINITY};   // around the playhead first, then outward until the whole book is done
@@ -121,6 +130,7 @@ final class SyncCore {
             if (o != null) sink.anchors(o.pos, o.time);
             q.heard = h.times.length;
             int kept = pl.feed(q, o);
+            if (h.times.length >= 6) { speechProbes++; if (o != null && kept > 0) matchedProbes++; }
             probes++; listened += q.len;
             sum.append("\n   ").append(q.why).append(" at ").append((int) q.start).append(" s: heard ").append(h.times.length).append(" words, ")
                     .append(o == null ? "no match (" + (pcm[i].length < 16000 * 3 ? "clip too short" : Aligner.lastWhy) + ")" : "matched " + o.pos.length + " (votes " + o.votes + ")").append(", kept ").append(kept)
@@ -130,6 +140,8 @@ final class SyncCore {
         if (goalReq >= 0) goalTime = pl.goalTime;
         publish(nowMs, playhead, playheadKnown);
         updateReady(nowMs);
+        if (ready) everReady = true;
+        if (mismatch()) { sink.log("the audio does not match the book: " + matchedProbes + " of " + speechProbes + " probes with speech matched"); return MISMATCH; }
         return WORKED;
     }
 

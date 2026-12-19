@@ -871,6 +871,7 @@ public class ReaderActivity extends Activity {
             return;
         }
         if (SyncService.fullFor(this, item.id)) { Toast.makeText(this, "This book is synced. Hold the icon to sync it again.", Toast.LENGTH_SHORT).show(); return; }
+        if (SyncService.mismatched(this, item.id)) { Store.sp(this).edit().remove("syncMismatch_" + item.id).apply(); Toast.makeText(this, "Trying again, although it did not match before.", Toast.LENGTH_SHORT).show(); }
         startSyncNow(true);
     }
 
@@ -908,6 +909,7 @@ public class ReaderActivity extends Activity {
             @Override public void run() {
                 if (isFinishing()) return;
                 if (SyncService.running && System.currentTimeMillis() - t0 < 6000) { h.postDelayed(this, 300); return; }   // let the running pass end first
+                Store.sp(ReaderActivity.this).edit().remove("syncMismatch_" + item.id).apply();
                 BookText.clearAudioData(ReaderActivity.this, item.id);
                 al = new Alignment(); mt.reset(); hlFrom = hlTo = -1; sawSyncRunning = false; toldSynced = false;
                 if (sp != null) sp.pictureReady();
@@ -1649,6 +1651,16 @@ public class ReaderActivity extends Activity {
             LinearLayout rt = new LinearLayout(this);
             rt.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
             speedBtn = pill("1x", this::cycleSpeed);
+            final TextView sleepBtn = pill(Player.sleepLeftMin() > 0 ? Player.sleepLeftMin() + " min" : "Sleep", () -> {});
+            sleepBtn.setOnClickListener(v -> {
+                int[] steps = {15, 30, 60, 0};
+                int next = steps[0];
+                if (Player.sleepLeftMin() > 0) next = Player.sleepSet == 15 ? 30 : Player.sleepSet == 30 ? 60 : 0;
+                Player.setSleep(this, next);
+                sleepBtn.setText(next == 0 ? "Sleep" : next + " min");
+                Toast.makeText(this, next == 0 ? "Sleep timer off" : "Pauses in " + next + " minutes" + (Player.virtual ? "" : ", fading out at the end"), Toast.LENGTH_SHORT).show();
+            });
+            rt.addView(sleepBtn);
             rt.addView(speedBtn);
             tr.addView(rt, new LinearLayout.LayoutParams(0, -2, 1f));
             controlsCol.addView(tr);
