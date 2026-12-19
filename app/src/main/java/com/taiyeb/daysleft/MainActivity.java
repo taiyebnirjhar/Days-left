@@ -738,10 +738,48 @@ public class MainActivity extends Activity {
         try { startActivityForResult(i, 77); } catch (Exception e) { Toast.makeText(this, "No file picker found", Toast.LENGTH_SHORT).show(); }
     }
 
+    void toast(String s) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show(); }
+
+    void backupTo(Uri u) {
+        toast("Saving the backup…");
+        new Thread(() -> {
+            String msg;
+            try (java.io.OutputStream o = getContentResolver().openOutputStream(u)) {
+                int[] n = Backup.write(this, o);
+                msg = "Backup saved: " + n[0] + " settings, " + n[1] + " files";
+            } catch (Throwable e) { msg = "Couldn't save the backup: " + e.getMessage(); }
+            final String m = msg;
+            h.post(() -> toast(m));
+        }, "backup").start();
+    }
+
+    void restoreFrom(Uri u) {
+        confirm("Restore this backup?", "Everything now on this phone (goals, habits, journal, plans, settings) is replaced by what is in the file. This can't be undone.", "Restore", () -> {
+            toast("Restoring…");
+            new Thread(() -> {
+                int[] n = null; String err = null;
+                try (java.io.InputStream in = getContentResolver().openInputStream(u)) { n = Backup.restore(this, in); }
+                catch (Throwable e) { err = e.getMessage(); }
+                final int[] res = n; final String bad = err;
+                h.post(() -> {
+                    if (res == null) { toast("Couldn't restore: " + bad); return; }
+                    Reminders.syncAll(this, false);
+                    HabitReminders.syncAll(this);
+                    NudgeReceiver.schedule(this);
+                    sync();
+                    toast("Restored " + res[0] + " settings and " + res[1] + " files. Re-attach PDFs and audio where a book asks for them.");
+                    recreate();
+                });
+            }, "restore").start();
+        });
+    }
+
     @Override protected void onActivityResult(int rc, int res, Intent d) {
         super.onActivityResult(rc, res, d);
         if (rc == 78) { journal.unlockResult(res == RESULT_OK); return; }
         if (rc == 80) { if (res == RESULT_OK && d != null && d.getData() != null) journal.imagePicked(d.getData()); return; }
+        if (rc == 81) { if (res == RESULT_OK && d != null && d.getData() != null) backupTo(d.getData()); return; }
+        if (rc == 82) { if (res == RESULT_OK && d != null && d.getData() != null) restoreFrom(d.getData()); return; }
         if (rc == 79) { if (res == RESULT_OK && d != null && d.getData() != null) journal.exportTo(d.getData()); return; }
         if (rc != 77 || res != RESULT_OK || d == null || d.getData() == null || pickCb == null) return;
         Uri u = d.getData();
@@ -1463,6 +1501,16 @@ public class MainActivity extends Activity {
         c.addView(label("Journal"));
         c.addView(switchRow("Lock the journal", "Ask for your fingerprint, face or PIN to open it", journal.lockOn(), v -> { if (!journal.setLock(v)) showSettings(); }), lp(-1, -2, 0, 0, 0, 10));
         c.addView(row("Export journal", "Save every entry as one Markdown file", null, v -> journal.export()), lp(-1, -2, 0, 0, 0, 10));
+
+        c.addView(label("Backup"));
+        c.addView(row("Back up everything", "One file with your goals, habits, journal, plans and settings", null, v -> {
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, "Lockin-backup-" + java.time.LocalDate.now() + ".zip");
+            try { startActivityForResult(i, 81); } catch (Exception e) { toast("No file picker found"); }
+        }), lp(-1, -2, 0, 0, 0, 10));
+        c.addView(row("Restore from a backup", "Replaces what is on this phone. Re-attach your PDFs and audio files afterwards", null, v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            try { startActivityForResult(i, 82); } catch (Exception e) { toast("No file picker found"); }
+        }), lp(-1, -2, 0, 0, 0, 10));
 
         c.addView(label("Learning"));
         c.addView(switchRow("Daily nudge", "One “Up next” reminder a day from your plans and inbox", Store.flag(this, "nudge", true), v -> { Store.setFlag(this, "nudge", v); NudgeReceiver.schedule(this); if (v) Perms.afterReminderSaved(this); sync(); }), lp(-1, -2, 0, 0, 0, 10));
