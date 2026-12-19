@@ -10,6 +10,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# two pushes in a row must not build/publish at the same time (the second waits, nothing is cancelled)
+concurrency:
+  group: release
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -57,7 +61,12 @@ jobs:
           want=$(keytool -list -v -keystore "$RUNNER_TEMP/dl.keystore" -storepass android | grep -m1 "SHA256:" | sed 's/.*SHA256: *//' | tr -d ':' | tr 'A-F' 'a-f')
           AS=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
           got=$($AS verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -m1 "SHA-256 digest" | sed 's/.*: *//' | tr 'A-F' 'a-f')
-          echo "key in secret: $want"; echo "key in APK:    $got"
+          # The fingerprint of the key every installed copy of the app was signed with (read from release v4.62).
+          # If the keystore in the repo or the secret is ever swapped, the build stops here instead of publishing an APK that cannot update the installed ones.
+          pinned=4d6a11103ac493c2017750328cc4c8528087060121ec3f21d8638d5971c285a6
+          echo "pinned:        $pinned"; echo "key in secret: $want"; echo "key in APK:    $got"
+          [ "$want" = "$pinned" ] || { echo "::error::the keystore is not the key the app has always been signed with (pinned SHA-256 differs)"; exit 1; }
+          [ "$got" = "$pinned" ] || { echo "::error::APK certificate differs from the pinned key"; exit 1; }
           [ "$want" = "$got" ] || { echo "::error::APK is not signed with the key from SIGNING_PASSPHRASE"; exit 1; }
       - if: steps.v.outputs.skip == 'false'
         # DaysLeft-<tag>.apk is the name the installed builds (<= v4.1) look for in the redirect-based updater: without it they get a 404 and can never update
