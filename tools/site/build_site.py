@@ -58,13 +58,13 @@ def main():
         others = [q for q in ps if q is not p][:3]
         ld = ('<script type="application/ld+json">{"@context":"https://schema.org","@graph":['
               '{"@type":"BlogPosting","headline":%s,"description":%s,"datePublished":"%s","dateModified":"%s","mainEntityOfPage":"%s/blog/%s/","image":"%s/img/og.png",'
-              '"author":{"@type":"Person","name":"Taiyeb Nirjhor","url":"%s/#author"},"publisher":{"@type":"Organization","name":"Lockin","logo":{"@type":"ImageObject","url":"%s/icon.svg"}}},'
+              '"author":{"@type":"Person","name":"Taiyeb Nirjhor","url":"%s/#author","jobTitle":"Senior software engineer"},"publisher":{"@type":"Organization","name":"Lockin","logo":{"@type":"ImageObject","url":"%s/icon.svg"}}},'
               '{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"%s/"},{"@type":"ListItem","position":2,"name":"Blog","item":"%s/blog/"},{"@type":"ListItem","position":3,"name":%s}]}]}</script>'
               % (jstr(p['title']), jstr(p['description']), p['date'], p['date'], SITE, p['slug'], SITE, SITE, SITE, SITE, SITE, jstr(p['title'])))
         body = (f'<article class="article"><p class="crumbs"><a href="/">Home</a> / <a href="/blog/">Blog</a></p><h1>{E(p["title"])}</h1>'
                 f'<p class="meta">By Taiyeb Nirjhor · {nice(p["date"])} · {max(1, round(p["words"]/200))} min read</p>'
                 f'<p class="lede" style="margin-top:22px">{E(p["lede"])}</p>{p["body"]}'
-                f'<p class="meta" style="margin-top:30px">Written by <a href="/#author">Taiyeb Nirjhor</a>, the developer of Lockin.</p></article>'
+                f'<div class="byline"><img src="/img/author.webp" alt="Taiyeb Nirjhor" width="48" height="48" loading="lazy"><p class="meta" style="margin:0">Written by <a href="/#author">Taiyeb Nirjhor</a>, senior software engineer and the developer of Lockin.</p></div></article>'
                 f'<div class="related"><h2 style="font-size:28px">More to read</h2><div class="posts">{"".join(card(q) for q in others)}</div></div>')
         write(f'/blog/{p["slug"]}/index.html', page(p['title'] + ' | Lockin', p['description'], f'/blog/{p["slug"]}/', body, ld, 'article'))
     # blog index

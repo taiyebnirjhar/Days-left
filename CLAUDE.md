@@ -1,6 +1,6 @@
 # Lockin, formerly Days Left (personal Android app)
 
-Owner: Taiyeb Nirjhor, senior frontend engineer. Personal-use app, Samsung SM-M145F (Snapdragon 680 / SM6225: 4 fast Cortex-A73 cores at 2.4 GHz = cpu4-7, 4 slow A53 at 1.9 GHz = cpu0-3; NO int8 dot-product instructions; 5.5 GB RAM; the file used to say Exynos 1330, wrong, found by the v3.73 speed test), Android 15, arm64 only.
+Owner: Taiyeb Nirjhor, senior software engineer (his own words). Personal-use app, Samsung SM-M145F (Snapdragon 680 / SM6225: 4 fast Cortex-A73 cores at 2.4 GHz = cpu4-7, 4 slow A53 at 1.9 GHz = cpu0-3; NO int8 dot-product instructions; 5.5 GB RAM; the file used to say Exynos 1330, wrong, found by the v3.73 speed test), Android 15, arm64 only.
 Plain Java, no androidx, all views built in code. Keep it that way. Package `com.taiyeb.daysleft`.
 
 ## Build
