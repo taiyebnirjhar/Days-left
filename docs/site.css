@@ -14,7 +14,7 @@ h2{font-size:clamp(32px,5vw,60px)}
 h3{font-size:22px;letter-spacing:-.02em}
 .mute{color:var(--sub)}
 em{font-style:italic;color:var(--sub);font-weight:500}
-section{padding:clamp(64px,10vw,130px) 0}
+section{padding:clamp(72px,11vw,144px) 0}
 /* buttons */
 .btn{display:inline-flex;align-items:center;gap:10px;border-radius:99px;padding:16px 26px;font-weight:600;font-size:16px;background:var(--ink);color:#fff;transition:transform .2s,background .2s;cursor:pointer;border:0}
 .btn:hover{transform:translateY(-2px);background:#3a3535}
@@ -176,14 +176,14 @@ footer{padding:44px 0 60px;color:var(--sub);font-size:14px}
 .post-card h3{margin:14px 0 10px}.post-card p{color:var(--sub);flex:1}
 .post-card .meta,.meta{color:var(--sub);font-size:13px}
 .post-card .more{margin-top:18px;font-weight:600;color:var(--or)}
-.article{max-width:1000px;margin:0 auto;padding:clamp(32px,6vw,72px) var(--pad) 40px}
-.article h1{font-size:clamp(34px,6vw,56px);margin:18px 0 14px}
-.article .lede{font-size:clamp(18px,2.2vw,22px);color:var(--ink2);margin-bottom:28px}
-.article h2{font-size:clamp(24px,3.4vw,32px);margin:40px 0 12px;letter-spacing:-.025em}
-.article p,.article li{font-size:18px;line-height:1.7;color:var(--ink2)}
-.article p{margin:0 0 18px}.article ul,.article ol{margin:0 0 20px;padding-left:1.3em}.article li{margin:6px 0}
+.article{max-width:1000px;margin:0 auto;padding:clamp(40px,7vw,88px) var(--pad) 56px}
+.article h1{font-size:clamp(34px,6vw,56px);margin:22px 0 18px}
+.article .lede{font-size:clamp(18px,2.2vw,22px);color:var(--ink2);margin-bottom:36px}
+.article h2{font-size:clamp(24px,3.4vw,32px);margin:52px 0 16px;letter-spacing:-.025em}
+.article p,.article li{font-size:18px;line-height:1.75;color:var(--ink2)}
+.article p{margin:0 0 22px}.article ul,.article ol{margin:0 0 26px;padding-left:1.3em}.article li{margin:9px 0}
 .article a{color:var(--or);text-decoration:underline;text-underline-offset:3px}
-.article .cta-box{background:var(--card);border-radius:var(--r);padding:28px;margin:40px 0}
+.article .cta-box{background:var(--card);border-radius:var(--r);padding:32px;margin:52px 0}
 .article .cta-box p{color:var(--ink)}.article .cta-box .btn{color:#fff;text-decoration:none}
 .crumbs{font-size:13px;color:var(--sub)}.crumbs a{text-decoration:underline;text-underline-offset:3px}
 .related{max-width:1240px;margin:0 auto;padding:0 var(--pad) 40px}
