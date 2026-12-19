@@ -199,3 +199,6 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-offset:
 .au-mark{overflow:hidden;background:var(--card2)}.au-mark img{width:100%;height:100%;object-fit:cover}
 .byline{display:flex;align-items:center;gap:12px;margin-top:30px}.byline img{width:48px;height:48px;border-radius:50%;object-fit:cover}
 .article .byline p{font-size:14px;line-height:1.5}
+.au-mark{position:relative;display:block;flex:none;height:auto}
+.au-mark img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%}
+@media(max-width:700px){.au-mark{width:132px;height:132px;aspect-ratio:auto}}
